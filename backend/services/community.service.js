@@ -1,0 +1,330 @@
+const Post = require('../models/Post');
+const Comment = require('../models/Comment');
+const ApiError = require('../utils/apiError');
+const logger = require('../utils/logger');
+const { PAGINATION } = require('../utils/constants');
+
+/**
+ * Community Service — business logic for posts, comments, and likes.
+ *
+ * Note: Post model uses `author` (not userId) and `isVisible` for moderation.
+ *       Comment model uses `author` (not userId) and `isVisible` for moderation.
+ */
+class CommunityService {
+  // ─── Posts ─────────────────────────────────────────────
+
+  /**
+   * Create a new community post.
+   */
+  async createPost(userId, { title, content, type = 'discussion', tags = [] }) {
+    const post = await Post.create({
+      author: userId,
+      title,
+      content,
+      type,
+      tags: tags.map((t) => t.toLowerCase().trim()),
+    });
+
+    logger.info(`Post created: ${post._id} by user ${userId}`);
+    return post;
+  }
+
+  /**
+   * Get a single post by ID with author info.
+   */
+  async getPost(postId) {
+    const post = await Post.findById(postId)
+      .populate('author', 'name')
+      .lean();
+
+    if (!post) {
+      throw ApiError.notFound('Post not found');
+    }
+
+    // Get comment count
+    const commentCount = await Comment.countDocuments({ postId, isVisible: true });
+
+    return {
+      ...post,
+      commentCount,
+      likeCount: post.likes ? post.likes.length : 0,
+    };
+  }
+
+  /**
+   * List posts with pagination, type filter, and tag filter.
+   */
+  async listPosts({ page = 1, limit = 10, type, tag } = {}) {
+    const clampedLimit = Math.min(limit, PAGINATION.MAX_LIMIT);
+    const skip = (page - 1) * clampedLimit;
+
+    const filter = { isVisible: true };
+    if (type) filter.type = type;
+    if (tag) filter.tags = tag.toLowerCase();
+
+    const [posts, total] = await Promise.all([
+      Post.find(filter)
+        .populate('author', 'name')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(clampedLimit)
+        .lean(),
+      Post.countDocuments(filter),
+    ]);
+
+    // Batch get comment counts
+    const postIds = posts.map((p) => p._id);
+    const commentCounts = await Comment.aggregate([
+      { $match: { postId: { $in: postIds }, isVisible: true } },
+      { $group: { _id: '$postId', count: { $sum: 1 } } },
+    ]);
+    const countMap = {};
+    commentCounts.forEach((c) => (countMap[c._id.toString()] = c.count));
+
+    const enrichedPosts = posts.map((p) => ({
+      ...p,
+      commentCount: countMap[p._id.toString()] || 0,
+      likeCount: p.likes ? p.likes.length : 0,
+    }));
+
+    return {
+      posts: enrichedPosts,
+      pagination: {
+        page,
+        limit: clampedLimit,
+        total,
+        totalPages: Math.ceil(total / clampedLimit),
+      },
+    };
+  }
+
+  /**
+   * Update a post (only by the author).
+   */
+  async updatePost(userId, postId, updates) {
+    const post = await Post.findById(postId);
+
+    if (!post) {
+      throw ApiError.notFound('Post not found');
+    }
+
+    if (post.author.toString() !== userId) {
+      throw ApiError.forbidden('You can only edit your own posts');
+    }
+
+    const allowedFields = ['title', 'content', 'tags'];
+    for (const key of allowedFields) {
+      if (updates[key] !== undefined) {
+        post[key] = key === 'tags' ? updates[key].map((t) => t.toLowerCase().trim()) : updates[key];
+      }
+    }
+
+    await post.save();
+    logger.info(`Post updated: ${postId}`);
+    return post;
+  }
+
+  /**
+   * Delete a post (soft delete via isVisible, only by author).
+   */
+  async deletePost(userId, postId) {
+    const post = await Post.findById(postId);
+
+    if (!post) {
+      throw ApiError.notFound('Post not found');
+    }
+
+    if (post.author.toString() !== userId) {
+      throw ApiError.forbidden('You can only delete your own posts');
+    }
+
+    post.isVisible = false;
+    await post.save();
+
+    logger.info(`Post deleted (hidden): ${postId}`);
+    return { message: 'Post deleted successfully' };
+  }
+
+  // ─── Likes ─────────────────────────────────────────────
+
+  /**
+   * Toggle like on a post.
+   */
+  async toggleLike(userId, postId) {
+    const post = await Post.findById(postId);
+
+    if (!post) {
+      throw ApiError.notFound('Post not found');
+    }
+
+    const userIdStr = userId.toString();
+    const likeIndex = post.likes.findIndex((id) => id.toString() === userIdStr);
+    let liked;
+
+    if (likeIndex === -1) {
+      post.likes.push(userId);
+      liked = true;
+    } else {
+      post.likes.splice(likeIndex, 1);
+      liked = false;
+    }
+
+    post.likeCount = post.likes.length;
+    await post.save();
+
+    return {
+      liked,
+      likeCount: post.likes.length,
+    };
+  }
+
+  // ─── Comments ──────────────────────────────────────────
+
+  /**
+   * Add a comment to a post.
+   */
+  async addComment(userId, postId, content) {
+    const post = await Post.findById(postId);
+
+    if (!post) {
+      throw ApiError.notFound('Post not found');
+    }
+
+    const comment = await Comment.create({
+      postId,
+      author: userId,
+      content,
+    });
+
+    // Update post comment count
+    post.commentCount = await Comment.countDocuments({ postId, isVisible: true });
+    await post.save();
+
+    logger.info(`Comment added: ${comment._id} on post ${postId}`);
+    return comment;
+  }
+
+  /**
+   * Get comments for a post with pagination.
+   */
+  async getComments(postId, { page = 1, limit = 20 } = {}) {
+    const clampedLimit = Math.min(limit, PAGINATION.MAX_LIMIT);
+    const skip = (page - 1) * clampedLimit;
+
+    const [comments, total] = await Promise.all([
+      Comment.find({ postId, isVisible: true })
+        .populate('author', 'name')
+        .sort({ createdAt: 1 })
+        .skip(skip)
+        .limit(clampedLimit)
+        .lean(),
+      Comment.countDocuments({ postId, isVisible: true }),
+    ]);
+
+    const enrichedComments = comments.map((c) => ({
+      ...c,
+      likeCount: c.likes ? c.likes.length : 0,
+    }));
+
+    return {
+      comments: enrichedComments,
+      pagination: {
+        page,
+        limit: clampedLimit,
+        total,
+        totalPages: Math.ceil(total / clampedLimit),
+      },
+    };
+  }
+
+  /**
+   * Delete a comment (soft delete, only by the comment author).
+   */
+  async deleteComment(userId, postId, commentId) {
+    const comment = await Comment.findOne({ _id: commentId, postId });
+
+    if (!comment) {
+      throw ApiError.notFound('Comment not found');
+    }
+
+    if (comment.author.toString() !== userId) {
+      throw ApiError.forbidden('You can only delete your own comments');
+    }
+
+    comment.isVisible = false;
+    await comment.save();
+
+    // Update post comment count
+    const post = await Post.findById(postId);
+    if (post) {
+      post.commentCount = await Comment.countDocuments({ postId, isVisible: true });
+      await post.save();
+    }
+
+    return { message: 'Comment deleted successfully' };
+  }
+
+  /**
+   * Toggle like on a comment.
+   */
+  async toggleCommentLike(userId, postId, commentId) {
+    const comment = await Comment.findOne({ _id: commentId, postId });
+
+    if (!comment) {
+      throw ApiError.notFound('Comment not found');
+    }
+
+    const userIdStr = userId.toString();
+    const likeIndex = comment.likes.findIndex((id) => id.toString() === userIdStr);
+    let liked;
+
+    if (likeIndex === -1) {
+      comment.likes.push(userId);
+      liked = true;
+    } else {
+      comment.likes.splice(likeIndex, 1);
+      liked = false;
+    }
+
+    comment.likeCount = comment.likes.length;
+    await comment.save();
+
+    return {
+      liked,
+      likeCount: comment.likes.length,
+    };
+  }
+
+  // ─── User Posts ────────────────────────────────────────
+
+  /**
+   * Get all posts by a specific user.
+   */
+  async getUserPosts(userId, { page = 1, limit = 10 } = {}) {
+    const clampedLimit = Math.min(limit, PAGINATION.MAX_LIMIT);
+    const skip = (page - 1) * clampedLimit;
+
+    const filter = { author: userId, isVisible: true };
+
+    const [posts, total] = await Promise.all([
+      Post.find(filter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(clampedLimit)
+        .lean(),
+      Post.countDocuments(filter),
+    ]);
+
+    return {
+      posts,
+      pagination: {
+        page,
+        limit: clampedLimit,
+        total,
+        totalPages: Math.ceil(total / clampedLimit),
+      },
+    };
+  }
+}
+
+module.exports = new CommunityService();

@@ -1,0 +1,529 @@
+const Interview = require('../models/Interview');
+const Response = require('../models/Response');
+const Report = require('../models/Report');
+const PerformanceMetrics = require('../models/PerformanceMetrics');
+const aiService = require('./ai.service');
+const ApiError = require('../utils/apiError');
+const logger = require('../utils/logger');
+const { INTERVIEW_STATUS, PAGINATION } = require('../utils/constants');
+
+/**
+ * Interview Service — manages the full interview lifecycle.
+ *
+ * Flow: start → answer (repeated) → complete → report generated
+ *
+ * Also handles listing, fetching, cancellation, and report retrieval.
+ */
+class InterviewService {
+  /**
+   * Start a new interview session.
+   * Generates questions via Gemini AI and creates the Interview document.
+   *
+   * @param {string} userId
+   * @param {object} data - { category, role, difficulty, totalQuestions }
+   * @returns {object} - Interview document with generated questions
+   */
+  async startInterview(userId, { category, role, difficulty = 'beginner', totalQuestions = 5 }) {
+    // Check if user has an in-progress interview
+    const activeInterview = await Interview.findOne({
+      userId,
+      status: INTERVIEW_STATUS.IN_PROGRESS,
+    });
+
+    if (activeInterview) {
+      throw ApiError.conflict(
+        'You already have an active interview. Complete or cancel it before starting a new one.'
+      );
+    }
+
+    // Generate questions via Gemini AI
+    const questions = await aiService.generateInterviewQuestions({
+      category,
+      role,
+      difficulty,
+      count: totalQuestions,
+    });
+
+    // Number the questions
+    const numberedQuestions = questions.map((q, index) => ({
+      questionNumber: index + 1,
+      questionText: q.questionText,
+      expectedTopics: q.expectedTopics || [],
+      difficulty: q.difficulty || difficulty,
+    }));
+
+    // Create interview document
+    const interview = await Interview.create({
+      userId,
+      category,
+      role,
+      difficulty,
+      totalQuestions,
+      questions: numberedQuestions,
+      status: INTERVIEW_STATUS.IN_PROGRESS,
+      startedAt: new Date(),
+      currentQuestionIndex: 0,
+    });
+
+    logger.info(`Interview started: ${interview._id} by user ${userId} [${category}/${role}/${difficulty}]`);
+
+    return {
+      interview: {
+        _id: interview._id,
+        category: interview.category,
+        role: interview.role,
+        difficulty: interview.difficulty,
+        totalQuestions: interview.totalQuestions,
+        status: interview.status,
+        startedAt: interview.startedAt,
+        currentQuestionIndex: interview.currentQuestionIndex,
+      },
+      currentQuestion: {
+        questionNumber: numberedQuestions[0].questionNumber,
+        questionText: numberedQuestions[0].questionText,
+        totalQuestions: interview.totalQuestions,
+      },
+    };
+  }
+
+  /**
+   * Submit an answer to the current question.
+   * Evaluates via Gemini AI and advances to the next question.
+   *
+   * @param {string} userId
+   * @param {string} interviewId
+   * @param {object} data - { answerText, inputMethod }
+   * @returns {object} - Evaluation result + next question (or completion signal)
+   */
+  async submitAnswer(userId, interviewId, { answerText, inputMethod = 'text' }) {
+    const interview = await Interview.findById(interviewId);
+
+    if (!interview) {
+      throw ApiError.notFound('Interview not found');
+    }
+
+    if (interview.userId.toString() !== userId) {
+      throw ApiError.forbidden('You do not have access to this interview');
+    }
+
+    if (interview.status !== INTERVIEW_STATUS.IN_PROGRESS) {
+      throw ApiError.badRequest(`Interview is ${interview.status}. Cannot submit answers.`);
+    }
+
+    const currentIndex = interview.currentQuestionIndex;
+    if (currentIndex >= interview.questions.length) {
+      throw ApiError.badRequest('All questions have been answered. Complete the interview.');
+    }
+
+    const currentQuestion = interview.questions[currentIndex];
+
+    // Evaluate the answer via Gemini AI
+    const evaluation = await aiService.evaluateAnswer({
+      questionText: currentQuestion.questionText,
+      answerText,
+      expectedTopics: currentQuestion.expectedTopics,
+      category: interview.category,
+      idealAnswer: currentQuestion.idealAnswer,
+    });
+
+    // Store the response
+    const response = await Response.create({
+      interviewId: interview._id,
+      userId,
+      questionId: currentQuestion._id,
+      questionNumber: currentQuestion.questionNumber,
+      questionText: currentQuestion.questionText,
+      answerText,
+      inputMethod,
+      evaluation,
+    });
+
+    // Advance to next question
+    interview.currentQuestionIndex = currentIndex + 1;
+    await interview.save();
+
+    // Determine if there are more questions
+    const isLastQuestion = interview.currentQuestionIndex >= interview.questions.length;
+
+    const result = {
+      evaluation: {
+        score: evaluation.score,
+        relevance: evaluation.relevance,
+        clarity: evaluation.clarity,
+        completeness: evaluation.completeness,
+        feedback: evaluation.feedback,
+        suggestions: evaluation.suggestions,
+        keyTopicsCovered: evaluation.keyTopicsCovered,
+        keyTopicsMissed: evaluation.keyTopicsMissed,
+      },
+      questionNumber: currentQuestion.questionNumber,
+      totalQuestions: interview.totalQuestions,
+      isLastQuestion,
+    };
+
+    // Include next question if not the last
+    if (!isLastQuestion) {
+      const nextQuestion = interview.questions[interview.currentQuestionIndex];
+      result.nextQuestion = {
+        questionNumber: nextQuestion.questionNumber,
+        questionText: nextQuestion.questionText,
+        totalQuestions: interview.totalQuestions,
+      };
+    }
+
+    logger.info(
+      `Answer submitted: interview ${interviewId}, Q${currentQuestion.questionNumber}, score ${evaluation.score}`
+    );
+
+    return result;
+  }
+
+  /**
+   * Complete an interview and generate the report.
+   * Aggregates all response evaluations, generates overall analysis,
+   * creates the Report document, and updates PerformanceMetrics.
+   *
+   * @param {string} userId
+   * @param {string} interviewId
+   * @returns {object} - Generated report
+   */
+  async completeInterview(userId, interviewId) {
+    const interview = await Interview.findById(interviewId);
+
+    if (!interview) {
+      throw ApiError.notFound('Interview not found');
+    }
+
+    if (interview.userId.toString() !== userId) {
+      throw ApiError.forbidden('You do not have access to this interview');
+    }
+
+    if (interview.status === INTERVIEW_STATUS.COMPLETED) {
+      // Return existing report
+      const existingReport = await Report.findOne({ interviewId });
+      if (existingReport) return existingReport;
+      throw ApiError.badRequest('Interview is already completed but report is missing.');
+    }
+
+    if (interview.status !== INTERVIEW_STATUS.IN_PROGRESS) {
+      throw ApiError.badRequest(`Cannot complete interview with status: ${interview.status}`);
+    }
+
+    // Fetch all responses for this interview
+    const responses = await Response.find({ interviewId }).sort({ questionNumber: 1 });
+
+    if (responses.length === 0) {
+      throw ApiError.badRequest('Cannot complete interview — no answers have been submitted.');
+    }
+
+    // Compute aggregate scores
+    const scores = {
+      overall: this._average(responses.map((r) => r.evaluation.score)),
+      relevance: this._average(responses.map((r) => r.evaluation.relevance)),
+      clarity: this._average(responses.map((r) => r.evaluation.clarity)),
+      completeness: this._average(responses.map((r) => r.evaluation.completeness)),
+    };
+
+    // Build per-question summaries
+    const questionSummaries = responses.map((r) => ({
+      questionNumber: r.questionNumber,
+      questionText: r.questionText,
+      score: r.evaluation.score,
+      feedback: r.evaluation.feedback,
+      strengths: r.evaluation.keyTopicsCovered,
+      improvements: r.evaluation.suggestions,
+    }));
+
+    // Generate overall analysis via Gemini AI
+    const analysis = await aiService.generateOverallAnalysis({
+      category: interview.category,
+      role: interview.role,
+      difficulty: interview.difficulty,
+      questionSummaries,
+    });
+
+    // Calculate duration
+    const duration = Math.round((Date.now() - interview.startedAt.getTime()) / 1000);
+
+    // Create the report
+    const report = await Report.create({
+      interviewId: interview._id,
+      userId,
+      category: interview.category,
+      role: interview.role,
+      difficulty: interview.difficulty,
+      totalQuestions: interview.totalQuestions,
+      scores,
+      questionSummaries,
+      strengths: analysis.strengths || [],
+      weaknesses: analysis.weaknesses || [],
+      recommendations: analysis.recommendations || [],
+      overallFeedback: analysis.overallFeedback || '',
+      duration,
+    });
+
+    // Update interview status
+    interview.status = INTERVIEW_STATUS.COMPLETED;
+    interview.completedAt = new Date();
+    interview.overallScore = scores.overall;
+    interview.duration = duration;
+    await interview.save();
+
+    // Update performance metrics
+    await this._updatePerformanceMetrics(userId, interview, scores.overall);
+
+    logger.info(
+      `Interview completed: ${interviewId}, overall score: ${scores.overall.toFixed(1)}`
+    );
+
+    return report;
+  }
+
+  /**
+   * Cancel an active interview.
+   *
+   * @param {string} userId
+   * @param {string} interviewId
+   */
+  async cancelInterview(userId, interviewId) {
+    const interview = await Interview.findById(interviewId);
+
+    if (!interview) {
+      throw ApiError.notFound('Interview not found');
+    }
+
+    if (interview.userId.toString() !== userId) {
+      throw ApiError.forbidden('You do not have access to this interview');
+    }
+
+    if (interview.status === INTERVIEW_STATUS.COMPLETED) {
+      throw ApiError.badRequest('Cannot cancel a completed interview');
+    }
+
+    if (interview.status === INTERVIEW_STATUS.CANCELLED) {
+      throw ApiError.badRequest('Interview is already cancelled');
+    }
+
+    interview.status = INTERVIEW_STATUS.CANCELLED;
+    interview.completedAt = new Date();
+    await interview.save();
+
+    logger.info(`Interview cancelled: ${interviewId}`);
+
+    return { message: 'Interview cancelled successfully' };
+  }
+
+  /**
+   * Get a single interview by ID (with or without questions based on status).
+   *
+   * @param {string} userId
+   * @param {string} interviewId
+   * @returns {object} Interview document
+   */
+  async getInterview(userId, interviewId) {
+    const interview = await Interview.findById(interviewId);
+
+    if (!interview) {
+      throw ApiError.notFound('Interview not found');
+    }
+
+    if (interview.userId.toString() !== userId) {
+      throw ApiError.forbidden('You do not have access to this interview');
+    }
+
+    const result = interview.toObject();
+
+    // If interview is in progress, only return up to current question
+    if (interview.status === INTERVIEW_STATUS.IN_PROGRESS) {
+      result.questions = result.questions.slice(0, interview.currentQuestionIndex + 1);
+    }
+
+    return result;
+  }
+
+  /**
+   * List interviews for a user with pagination and filters.
+   *
+   * @param {string} userId
+   * @param {object} options - { page, limit, status, category }
+   * @returns {object} - { interviews, pagination }
+   */
+  async listInterviews(userId, { page = 1, limit = 10, status, category } = {}) {
+    const clampedLimit = Math.min(limit, PAGINATION.MAX_LIMIT);
+    const skip = (page - 1) * clampedLimit;
+
+    const filter = { userId };
+    if (status) filter.status = status;
+    if (category) filter.category = category;
+
+    const [interviews, total] = await Promise.all([
+      Interview.find(filter)
+        .select('-questions') // Don't return full question set in list view
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(clampedLimit)
+        .lean(),
+      Interview.countDocuments(filter),
+    ]);
+
+    return {
+      interviews,
+      pagination: {
+        page,
+        limit: clampedLimit,
+        total,
+        totalPages: Math.ceil(total / clampedLimit),
+      },
+    };
+  }
+
+  /**
+   * Get the report for a completed interview.
+   *
+   * @param {string} userId
+   * @param {string} interviewId
+   * @returns {object} Report document
+   */
+  async getReport(userId, interviewId) {
+    const report = await Report.findOne({ interviewId });
+
+    if (!report) {
+      throw ApiError.notFound('Report not found. The interview may not be completed yet.');
+    }
+
+    if (report.userId.toString() !== userId) {
+      throw ApiError.forbidden('You do not have access to this report');
+    }
+
+    return report;
+  }
+
+  /**
+   * Get all responses for an interview (detailed Q&A view).
+   *
+   * @param {string} userId
+   * @param {string} interviewId
+   * @returns {Array} Response documents
+   */
+  async getResponses(userId, interviewId) {
+    const interview = await Interview.findById(interviewId);
+
+    if (!interview) {
+      throw ApiError.notFound('Interview not found');
+    }
+
+    if (interview.userId.toString() !== userId) {
+      throw ApiError.forbidden('You do not have access to this interview');
+    }
+
+    const responses = await Response.find({ interviewId }).sort({ questionNumber: 1 });
+    return responses;
+  }
+
+  // ─── Private Helpers ──────────────────────────────────
+
+  /**
+   * Update the user's PerformanceMetrics after an interview completion.
+   */
+  async _updatePerformanceMetrics(userId, interview, score) {
+    try {
+      let metrics = await PerformanceMetrics.findOne({ userId });
+
+      if (!metrics) {
+        metrics = await PerformanceMetrics.create({ userId });
+      }
+
+      // Update core metrics
+      metrics.totalInterviews += 1;
+      metrics.averageScore =
+        (metrics.averageScore * (metrics.totalInterviews - 1) + score) /
+        metrics.totalInterviews;
+      metrics.highestScore = Math.max(metrics.highestScore, score);
+      metrics.lowestScore = Math.min(metrics.lowestScore, score);
+
+      // Update recent scores (keep last 20)
+      metrics.recentScores.push({
+        interviewId: interview._id,
+        score,
+        category: interview.category,
+        date: new Date(),
+      });
+      if (metrics.recentScores.length > 20) {
+        metrics.recentScores = metrics.recentScores.slice(-20);
+      }
+
+      // Update category performance
+      const categoryEntry = metrics.categoryPerformance.find(
+        (c) => c.category === interview.category
+      );
+      if (categoryEntry) {
+        categoryEntry.totalAttempts += 1;
+        categoryEntry.averageScore =
+          (categoryEntry.averageScore * (categoryEntry.totalAttempts - 1) + score) /
+          categoryEntry.totalAttempts;
+        categoryEntry.highestScore = Math.max(categoryEntry.highestScore, score);
+        categoryEntry.lastAttemptDate = new Date();
+      } else {
+        metrics.categoryPerformance.push({
+          category: interview.category,
+          totalAttempts: 1,
+          averageScore: score,
+          highestScore: score,
+          lastAttemptDate: new Date(),
+        });
+      }
+
+      // Update streak
+      const now = new Date();
+      const lastDate = metrics.lastInterviewDate;
+      if (lastDate) {
+        const diffHours = (now - lastDate) / (1000 * 60 * 60);
+        if (diffHours <= 48) {
+          // Within 2 days = continues the streak
+          metrics.currentStreak += 1;
+        } else {
+          metrics.currentStreak = 1;
+        }
+      } else {
+        metrics.currentStreak = 1;
+      }
+      metrics.longestStreak = Math.max(metrics.longestStreak, metrics.currentStreak);
+      metrics.lastInterviewDate = now;
+
+      // Update total duration
+      if (interview.duration) {
+        metrics.totalDuration += interview.duration;
+      }
+
+      // Update strengths/weaknesses based on category performance
+      const sorted = [...metrics.categoryPerformance].sort(
+        (a, b) => b.averageScore - a.averageScore
+      );
+      metrics.strengths = sorted
+        .filter((c) => c.averageScore >= 7 && c.totalAttempts >= 2)
+        .map((c) => c.category)
+        .slice(0, 5);
+      metrics.weaknesses = sorted
+        .filter((c) => c.averageScore < 5 && c.totalAttempts >= 2)
+        .map((c) => c.category)
+        .slice(0, 5);
+
+      await metrics.save();
+      logger.info(`Performance metrics updated for user ${userId}`);
+    } catch (error) {
+      // Don't fail the interview completion if metrics update fails
+      logger.error(`Failed to update performance metrics: ${error.message}`);
+    }
+  }
+
+  /**
+   * Compute the average of an array of numbers, rounded to 1 decimal.
+   */
+  _average(arr) {
+    if (arr.length === 0) return 0;
+    const sum = arr.reduce((a, b) => a + (b || 0), 0);
+    return Math.round((sum / arr.length) * 10) / 10;
+  }
+}
+
+module.exports = new InterviewService();

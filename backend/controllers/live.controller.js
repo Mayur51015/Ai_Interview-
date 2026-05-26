@@ -1,0 +1,75 @@
+const liveService = require('../services/live.service');
+const ApiResponse = require('../utils/apiResponse');
+
+class LiveController {
+  async createSession(req, res, next) {
+    try {
+      const { category, role, difficulty, totalQuestions } = req.body;
+      const result = await liveService.createSession(req.user._id, {
+        category,
+        role,
+        difficulty,
+        totalQuestions,
+      });
+      return ApiResponse.created(res, 'Live interview session created successfully', result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async startSession(req, res, next) {
+    try {
+      const { roomId } = req.params;
+      const result = await liveService.startSession(req.user._id, roomId);
+      return ApiResponse.success(res, 200, 'Live interview started', result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async submitResponse(req, res, next) {
+    try {
+      const { roomId } = req.params;
+      const { answerText, inputMethod } = req.body;
+      const result = await liveService.submitResponse(req.user._id, roomId, {
+        answerText,
+        inputMethod,
+      });
+      return ApiResponse.success(res, 200, 'Answer submitted successfully', result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async completeSession(req, res, next) {
+    try {
+      const { roomId } = req.params;
+      const result = await liveService.completeSession(req.user._id, roomId);
+      return ApiResponse.success(res, 200, 'Live interview completed successfully', result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async cancelSession(req, res, next) {
+    try {
+      const { roomId } = req.params;
+      const result = await liveService.cancelSession(req.user._id, roomId);
+      return ApiResponse.success(res, 200, result.message);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getSession(req, res, next) {
+    try {
+      const { roomId } = req.params;
+      const session = await liveService.getSession(req.user._id, roomId);
+      return ApiResponse.success(res, 200, 'Live interview session retrieved', session);
+    } catch (error) {
+      next(error);
+    }
+  }
+}
+
+module.exports = new LiveController();

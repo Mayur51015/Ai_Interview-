@@ -1,0 +1,103 @@
+const express = require('express');
+const helmet = require('helmet');
+const morgan = require('morgan');
+const env = require('./config/env');
+const corsMiddleware = require('./config/cors');
+const connectDB = require('./config/db');
+const routes = require('./routes');
+const errorHandler = require('./middleware/errorHandler');
+const { generalLimiter } = require('./middleware/rateLimiter');
+const logger = require('./utils/logger');
+
+/**
+ * MaVi AI Interview Platform — Server Entry Point
+ *
+ * Bootstraps Express with:
+ * 1. Security middleware (helmet, cors, rate limiting)
+ * 2. Request parsing (JSON, URL-encoded)
+ * 3. Logging (morgan in dev)
+ * 4. API routes under /api/v1
+ * 5. Global error handler
+ * 6. MongoDB connection
+ */
+
+const app = express();
+
+// ─── Security Middleware ────────────────────────────────
+app.use(helmet());              // Security headers
+app.use(corsMiddleware);        // CORS
+app.use(generalLimiter);        // General rate limiting
+
+// ─── Body Parsing ───────────────────────────────────────
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// ─── Request Logging ────────────────────────────────────
+if (env.NODE_ENV === 'development') {
+  app.use(morgan('dev'));
+}
+
+// ─── API Routes ─────────────────────────────────────────
+app.use('/api/v1', routes);
+
+// ─── Root Endpoint ──────────────────────────────────────
+app.get('/', (req, res) => {
+  res.json({
+    success: true,
+    message: 'Welcome to MaVi AI Interview Platform API',
+    version: '1.0.0',
+    docs: '/api/v1/health',
+  });
+});
+
+// ─── 404 Handler ────────────────────────────────────────
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    statusCode: 404,
+    message: `Route ${req.originalUrl} not found`,
+  });
+});
+
+// ─── Global Error Handler ───────────────────────────────
+app.use(errorHandler);
+
+const http = require('http');
+const attachLiveSignal = require('./sockets/liveSignal');
+
+// ─── Start Server ─────────────────────────────────────────
+const startServer = async () => {
+  try {
+    // Connect to MongoDB
+    await connectDB();
+
+    // Create HTTP server for Express + socket.io
+    const server = http.createServer(app);
+    attachLiveSignal(server);
+
+    server.listen(env.PORT, () => {
+      logger.info(`Server running in ${env.NODE_ENV} mode on port ${env.PORT}`);
+      logger.info(`API available at http://localhost:${env.PORT}/api/v1`);
+    });
+  } catch (error) {
+    logger.error(`Failed to start server: ${error.message}`);
+    process.exit(1);
+  }
+};
+
+// Handle unhandled promise rejections
+process.on('unhandledRejection', (err) => {
+  logger.error(`Unhandled Rejection: ${err.message}`);
+  // Close server gracefully then exit
+  process.exit(1);
+});
+
+// Handle uncaught exceptions
+process.on('uncaughtException', (err) => {
+  logger.error(`Uncaught Exception: ${err.message}`);
+  process.exit(1);
+});
+
+startServer();
+
+module.exports = app;
