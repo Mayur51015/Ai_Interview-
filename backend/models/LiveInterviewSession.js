@@ -104,6 +104,5 @@ const liveInterviewSessionSchema = new mongoose.Schema(
   }
 );
 
-liveInterviewSessionSchema.index({ roomId: 1 });
 
 module.exports = mongoose.model('LiveInterviewSession', liveInterviewSessionSchema);

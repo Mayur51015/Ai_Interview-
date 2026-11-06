@@ -4,19 +4,37 @@ export const authAPI = {
   register: (data) => api.post('/auth/register', data),
   login: (data) => api.post('/auth/login', data),
   logout: () => api.post('/auth/logout'),
-  getMe: () => api.get('/auth/me'),
+  getMe: (token) => api.get('/auth/me', token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
   refresh: (refreshToken) => api.post('/auth/refresh', { refreshToken }),
 };
 
 export const interviewAPI = {
   start: (data) => api.post('/interviews/start', data),
-  submitAnswer: (id, data) => api.post(`/interviews/${id}/answer`, data),
-  complete: (id) => api.post(`/interviews/${id}/complete`),
-  cancel: (id) => api.post(`/interviews/${id}/cancel`),
+  submitAnswer: (id, data) => {
+    if (!id || id === 'undefined' || id === 'null') return Promise.reject(new Error('Valid interview ID is required'));
+    return api.post(`/interviews/${encodeURIComponent(id)}/answer`, data);
+  },
+  complete: (id) => {
+    if (!id || id === 'undefined' || id === 'null') return Promise.reject(new Error('Valid interview ID is required'));
+    return api.post(`/interviews/${encodeURIComponent(id)}/complete`);
+  },
+  cancel: (id) => {
+    if (!id || id === 'undefined' || id === 'null') return Promise.reject(new Error('Valid interview ID is required'));
+    return api.post(`/interviews/${encodeURIComponent(id)}/cancel`);
+  },
   list: (params) => api.get('/interviews', { params }),
-  get: (id) => api.get(`/interviews/${id}`),
-  getReport: (id) => api.get(`/interviews/${id}/report`),
-  getResponses: (id) => api.get(`/interviews/${id}/responses`),
+  get: (id) => {
+    if (!id || id === 'undefined' || id === 'null') return Promise.reject(new Error('Valid interview ID is required'));
+    return api.get(`/interviews/${encodeURIComponent(id)}`);
+  },
+  getReport: (id) => {
+    if (!id || id === 'undefined' || id === 'null') return Promise.reject(new Error('Valid interview ID is required'));
+    return api.get(`/interviews/${encodeURIComponent(id)}/report`);
+  },
+  getResponses: (id) => {
+    if (!id || id === 'undefined' || id === 'null') return Promise.reject(new Error('Valid interview ID is required'));
+    return api.get(`/interviews/${encodeURIComponent(id)}/responses`);
+  },
 };
 
 export const progressAPI = {
@@ -46,11 +64,19 @@ export const profileAPI = {
 };
 
 export const resumeAPI = {
-  upload: (formData) => api.post('/resume/upload', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  }),
-  getSkillGap: (skills) => api.post('/resume/skill-gap', { skills }),
-  generateQuestions: (payload) => api.post('/resume/generate-questions', payload),
+  upload: (formData) => api.post('/resume/upload', formData),
+  getLatest: () => api.get('/resume/latest'),
+  matchJD: (data) => api.post('/resume/match-jd', data),
+  getTailoredQuestions: (data) => api.post('/resume/tailored-questions', data),
+  generateQuestions: (payload) => api.post('/resume/questions', payload),
+  getSkillGap: (skills) => api.post('/resume/gap-analysis', { skills }),
+};
+
+export const filesAPI = {
+  upload: (bucket, formData) => api.post(`/files/upload/${bucket}`, formData),
+  getAccessUrl: (fileId) => api.get(`/files/${fileId}/access`),
+  deleteFile: (fileId) => api.delete(`/files/${fileId}`),
+  listMine: (bucket) => api.get('/files/mine', { params: { bucket } }),
 };
 
 export const codeAPI = {
@@ -59,10 +85,93 @@ export const codeAPI = {
 
 export const hrAPI = {
   createSession: (data) => api.post('/hr/session', data),
-  startSession: (sessionId) => api.post(`/hr/session/${sessionId}/start`),
-  submitAnswer: (sessionId, data) => api.post(`/hr/session/${sessionId}/answer`, data),
-  completeSession: (sessionId) => api.post(`/hr/session/${sessionId}/complete`),
-  getSession: (sessionId) => api.get(`/hr/session/${sessionId}`),
+  startSession: (sessionId) => {
+    if (!sessionId || sessionId === 'undefined' || sessionId === 'null') {
+      return Promise.reject(new Error('Valid session ID is required'));
+    }
+    return api.post(`/hr/session/${encodeURIComponent(sessionId)}/start`);
+  },
+  submitAnswer: (sessionId, data) => {
+    if (!sessionId || sessionId === 'undefined' || sessionId === 'null') {
+      return Promise.reject(new Error('Valid session ID is required'));
+    }
+    return api.post(`/hr/session/${encodeURIComponent(sessionId)}/answer`, data);
+  },
+  completeSession: (sessionId) => {
+    if (!sessionId || sessionId === 'undefined' || sessionId === 'null') {
+      return Promise.reject(new Error('Valid session ID is required'));
+    }
+    return api.post(`/hr/session/${encodeURIComponent(sessionId)}/complete`);
+  },
+  getSession: (sessionId) => {
+    if (!sessionId || sessionId === 'undefined' || sessionId === 'null') {
+      return Promise.reject(new Error('Valid session ID is required'));
+    }
+    return api.get(`/hr/session/${encodeURIComponent(sessionId)}`);
+  },
+  getHistory: (params) => api.get('/hr/history', { params }),
+};
+
+export const recruiterAPI = {
+  apply: (data) => api.post('/recruiter/apply', data),
+  getProfile: () => api.get('/recruiter/profile'),
+  updateProfile: (data) => api.put('/recruiter/profile', data),
+  setAvailability: (status) => api.post('/recruiter/availability', { status }),
+  heartbeat: () => api.post('/recruiter/heartbeat'),
+  getPipeline: (params) => api.get('/recruiter/pipeline', { params }),
+  listVerified: () => api.get('/recruiter/verified'),
+  getStats: () => api.get('/recruiter/stats'),
+  getScheduledInterviews: () => api.get('/recruiter/interviews/scheduled'),
+  getRecentActivity: () => api.get('/recruiter/activity'),
+  updateCandidateStage: (candidateId, stage) => api.post(`/recruiter/candidates/${candidateId}/stage`, { stage }),
+  scheduleInterview: (candidateId, data) => api.post(`/recruiter/candidates/${candidateId}/schedule`, data),
+};
+
+export const liveConnectAPI = {
+  createRequest: (data) => api.post('/live-connect/request', data),
+  getRequestStatus: (requestId) => api.get(`/live-connect/request/${requestId}`),
+  cancelRequest: (requestId) => api.post(`/live-connect/request/${requestId}/cancel`),
+  getMyRequests: () => api.get('/live-connect/my-requests'),
+  getActiveOffer: () => api.get('/live-connect/offers/active'),
+  respondToOffer: (assignmentId, data) => api.post(`/live-connect/offers/${assignmentId}/respond`, data),
+};
+
+export const adminAPI = {
+  listRecruiters: (params) => api.get('/admin/recruiters', { params }),
+  verifyRecruiter: (userId, data) => api.patch(`/admin/recruiters/${userId}/verify`, data),
+  listUsers: (params) => api.get('/admin/users', { params }),
+  setUserStatus: (userId, status) => api.patch(`/admin/users/${userId}/status`, { status }),
+  getStats: () => api.get('/admin/stats'),
+  listInterviews: (params) => api.get('/admin/interviews', { params }),
+  getAnalytics: () => api.get('/admin/analytics'),
+  getSystemHealth: () => api.get('/admin/health'),
+  getSettings: () => api.get('/admin/settings'),
+  getAuditLogs: (params) => api.get('/admin/audit-logs', { params }),
+
+  // Permanent User Deletion
+  getUserRecordsSummary: (userId) => api.get(`/admin/users/${userId}/records-summary`),
+  deleteUserPermanently: (userId, data) => api.delete(`/admin/users/${userId}`, { data }),
+
+  // Complete Platform Reset (Isolated high-risk workflow)
+  getPlatformResetPreview: () => api.get('/admin/platform-reset/preview'),
+  executePlatformReset: (data) => api.post('/admin/platform-reset', data),
+
+  // Security Audit Logs
+  getSecurityAuditLogs: (params) => api.get('/admin/security-audit-logs', { params }),
+};
+
+export const evaluationAPI = {
+  submitEvaluation: (requestId, data) => api.post(`/evaluations/requests/${requestId}/evaluate`, data),
+  submitReview: (requestId, data) => api.post(`/evaluations/requests/${requestId}/review`, data),
+  getReport: (requestId) => api.get(`/evaluations/requests/${requestId}/report`),
+  getMyEvaluations: (params) => api.get('/evaluations/my-evaluations', { params }),
+};
+
+export const notificationAPI = {
+  getNotifications: (params) => api.get('/notifications', { params }),
+  markAsRead: (id) => api.patch(`/notifications/${id}/read`),
+  markAllAsRead: () => api.patch('/notifications/read-all'),
+  deleteNotification: (id) => api.delete(`/notifications/${id}`),
 };
 
 export { liveAPI } from './liveApi';

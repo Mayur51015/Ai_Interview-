@@ -12,6 +12,7 @@ const {
 
 router.use(authenticate);
 
+router.get('/ice-servers', liveController.getIceServers);
 router.post('/session', aiLimiter, createSessionRules, validate, liveController.createSession);
 router.post('/session/:roomId/start', liveSessionIdRules, validate, liveController.startSession);
 router.post('/session/:roomId/response', aiLimiter, submitResponseRules, validate, liveController.submitResponse);

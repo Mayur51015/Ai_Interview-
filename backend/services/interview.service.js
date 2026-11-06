@@ -102,7 +102,7 @@ class InterviewService {
       throw ApiError.notFound('Interview not found');
     }
 
-    if (interview.userId.toString() !== userId) {
+    if (interview.userId.toString() !== userId.toString()) {
       throw ApiError.forbidden('You do not have access to this interview');
     }
 
@@ -194,7 +194,7 @@ class InterviewService {
       throw ApiError.notFound('Interview not found');
     }
 
-    if (interview.userId.toString() !== userId) {
+    if (interview.userId.toString() !== userId.toString()) {
       throw ApiError.forbidden('You do not have access to this interview');
     }
 
@@ -292,7 +292,7 @@ class InterviewService {
       throw ApiError.notFound('Interview not found');
     }
 
-    if (interview.userId.toString() !== userId) {
+    if (interview.userId.toString() !== userId.toString()) {
       throw ApiError.forbidden('You do not have access to this interview');
     }
 
@@ -327,7 +327,7 @@ class InterviewService {
       throw ApiError.notFound('Interview not found');
     }
 
-    if (interview.userId.toString() !== userId) {
+    if (interview.userId.toString() !== userId.toString()) {
       throw ApiError.forbidden('You do not have access to this interview');
     }
 
@@ -391,7 +391,7 @@ class InterviewService {
       throw ApiError.notFound('Report not found. The interview may not be completed yet.');
     }
 
-    if (report.userId.toString() !== userId) {
+    if (report.userId.toString() !== userId.toString()) {
       throw ApiError.forbidden('You do not have access to this report');
     }
 
@@ -412,7 +412,7 @@ class InterviewService {
       throw ApiError.notFound('Interview not found');
     }
 
-    if (interview.userId.toString() !== userId) {
+    if (interview.userId.toString() !== userId.toString()) {
       throw ApiError.forbidden('You do not have access to this interview');
     }
 

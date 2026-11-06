@@ -3,11 +3,13 @@ const router = express.Router();
 const codeController = require('../controllers/code.controller');
 const validate = require('../middleware/validate');
 const { authenticate } = require('../middleware/auth');
-const { aiLimiter } = require('../middleware/rateLimiter');
+const { codeExecutionLimiter } = require('../middleware/rateLimiter');
 const { codeRunRules } = require('../validators/code.validator');
 
 router.use(authenticate);
 
-router.post('/run', aiLimiter, codeRunRules, validate, codeController.runCode);
+router.post('/run', codeExecutionLimiter, codeRunRules, validate, codeController.runCode);
+router.get('/submissions', codeController.getSubmissions);
+router.get('/submissions/:id', codeController.getSubmissionById);
 
 module.exports = router;

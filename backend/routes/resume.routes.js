@@ -3,35 +3,23 @@ const router = express.Router();
 const multer = require('multer');
 const path = require('path');
 const resumeController = require('../controllers/resume.controller');
-const { authenticate } = require('../middleware/auth');
+const { authenticate, requirePermission } = require('../middleware/auth');
+const { aiLimiter, resumeLimiter } = require('../middleware/rateLimiter');
 
 /**
- * Multer configuration for resume uploads.
- * Accepts PDF and DOCX files, max 5MB.
+ * Multer configuration for resume uploads using Memory Storage.
+ * Accepts PDF and DOCX files, max 10MB.
  */
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, path.join(__dirname, '..', 'uploads'));
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-    const ext = path.extname(file.originalname);
-    cb(null, `resume-${req.user._id}-${uniqueSuffix}${ext}`);
-  },
-});
+const storage = multer.memoryStorage();
 
 const fileFilter = (req, file, cb) => {
-  const allowedTypes = [
-    'application/pdf',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  ];
-  const allowedExtensions = ['.pdf', '.docx'];
+  const allowedExtensions = ['.pdf', '.docx', '.txt'];
   const ext = path.extname(file.originalname).toLowerCase();
 
-  if (allowedTypes.includes(file.mimetype) && allowedExtensions.includes(ext)) {
+  if (allowedExtensions.includes(ext)) {
     cb(null, true);
   } else {
-    cb(new Error('Only PDF and DOCX files are allowed'), false);
+    cb(new Error('Only PDF, DOCX, and TXT files are allowed'), false);
   }
 };
 
@@ -39,26 +27,63 @@ const upload = multer({
   storage,
   fileFilter,
   limits: {
-    fileSize: 5 * 1024 * 1024, // 5MB
+    fileSize: 10 * 1024 * 1024, // 10MB
   },
 });
 
 /**
- * Resume Routes
- * All routes require authentication.
- *
- * Prefix: /api/v1/resume
+ * Resume Routes — /api/v1/resume
  */
 
 router.use(authenticate);
 
-// Upload and analyze resume
-router.post('/upload', upload.single('resume'), resumeController.uploadResume);
+// 1. Upload and analyze resume with Gemini AI
+router.post(
+  '/upload',
+  requirePermission('resume.upload'),
+  resumeLimiter,
+  upload.single('resume'),
+  resumeController.uploadResume
+);
 
-// Generate personalized questions from resume skills
-router.post('/generate-questions', resumeController.generateQuestionSet);
+// 2. Job Description matching
+router.post(
+  '/match-jd',
+  requirePermission('resume.upload'),
+  aiLimiter,
+  resumeController.matchJobDescription
+);
 
-// Skill gap analysis
-router.post('/skill-gap', resumeController.getSkillGap);
+// 3. Tailored questions generator derived from resume claims
+router.post(
+  '/tailored-questions',
+  requirePermission('interview.create'),
+  aiLimiter,
+  resumeController.generateTailoredQuestions
+);
+router.post(
+  '/questions',
+  requirePermission('interview.create'),
+  aiLimiter,
+  resumeController.generateTailoredQuestions
+);
+
+// 4. Retrieve latest stored resume analysis
+router.get(
+  '/latest',
+  resumeController.getLatestAnalysis
+);
+
+// 5. Skill gap analysis
+router.post(
+  '/gap-analysis',
+  requirePermission('resume.upload'),
+  resumeController.getSkillGap
+);
+router.post(
+  '/skill-gap',
+  requirePermission('resume.upload'),
+  resumeController.getSkillGap
+);
 
 module.exports = router;

@@ -1,65 +1,28 @@
 const fs = require('fs');
 const path = require('path');
+const mongoose = require('mongoose');
 const pdfParse = require('pdf-parse');
 const mammoth = require('mammoth');
+const ResumeAnalysis = require('../models/ResumeAnalysis');
 const PerformanceMetrics = require('../models/PerformanceMetrics');
-const aiService = require('./ai.service');
+const resumeAnalyzer = require('../src/ai/resumeAnalyzer');
+const storageService = require('./storage.service');
 const ApiError = require('../utils/apiError');
 const logger = require('../utils/logger');
 
 /**
- * Resume Service — handles resume upload, text extraction,
- * skill parsing, and gap analysis vs interview performance.
+ * Resume Service — Complete AI/ML Resume Intelligence & Job Description Matching
+ * Integrates text extraction (PDF/DOCX), Gemini structured analysis, Supabase object storage,
+ * and MongoDB persistence.
  */
 class ResumeService {
-  constructor() {
-    // Curated list of technical skills for extraction
-    this.techSkills = new Set([
-      // Languages
-      'javascript', 'typescript', 'python', 'java', 'c++', 'c#', 'go', 'rust', 'ruby',
-      'php', 'swift', 'kotlin', 'scala', 'r', 'matlab', 'perl', 'dart', 'lua',
-      // Frontend
-      'react', 'reactjs', 'react.js', 'angular', 'vue', 'vuejs', 'vue.js', 'svelte',
-      'next.js', 'nextjs', 'nuxt.js', 'gatsby', 'html', 'html5', 'css', 'css3',
-      'sass', 'scss', 'less', 'tailwind', 'tailwindcss', 'bootstrap', 'material ui',
-      'styled-components', 'webpack', 'vite', 'babel', 'redux', 'zustand', 'mobx',
-      // Backend
-      'node.js', 'nodejs', 'express', 'expressjs', 'fastify', 'nest.js', 'nestjs',
-      'django', 'flask', 'fastapi', 'spring', 'spring boot', 'rails', 'laravel',
-      'asp.net', '.net', 'graphql', 'rest', 'restful', 'grpc', 'websocket',
-      // Database
-      'mongodb', 'mongoose', 'postgresql', 'mysql', 'sqlite', 'redis', 'elasticsearch',
-      'cassandra', 'dynamodb', 'firebase', 'firestore', 'supabase', 'prisma', 'sequelize',
-      'sql', 'nosql',
-      // DevOps & Cloud
-      'docker', 'kubernetes', 'k8s', 'aws', 'azure', 'gcp', 'google cloud', 'heroku',
-      'vercel', 'netlify', 'nginx', 'apache', 'jenkins', 'ci/cd', 'github actions',
-      'terraform', 'ansible', 'linux', 'bash', 'shell scripting',
-      // Tools
-      'git', 'github', 'gitlab', 'bitbucket', 'jira', 'confluence', 'figma',
-      'postman', 'swagger', 'npm', 'yarn', 'pnpm',
-      // AI/ML
-      'machine learning', 'deep learning', 'tensorflow', 'pytorch', 'keras',
-      'scikit-learn', 'pandas', 'numpy', 'opencv', 'nlp', 'computer vision',
-      // Testing
-      'jest', 'mocha', 'chai', 'cypress', 'selenium', 'playwright', 'testing library',
-      'junit', 'pytest', 'unit testing', 'integration testing', 'tdd',
-      // Concepts
-      'data structures', 'algorithms', 'system design', 'design patterns',
-      'microservices', 'api design', 'agile', 'scrum', 'oop', 'functional programming',
-    ]);
-  }
-
   /**
-   * Process a resume upload: extract text, parse skills, store analysis.
-   *
-   * @param {string} userId
-   * @param {object} file - Multer file object
-   * @returns {object} Resume analysis result
+   * Process a resume upload: extract text, run structured AI analysis, store file in Supabase Storage,
+   * and persist in MongoDB.
    */
-  async analyzeResume(userId, file) {
+  async analyzeResume(userId, file, targetRole = 'Software Engineer') {
     if (!file) {
-      throw ApiError.badRequest('No file uploaded');
+      throw ApiError.badRequest('No resume file uploaded.');
     }
 
     const ext = path.extname(file.originalname).toLowerCase();
@@ -67,181 +30,221 @@ class ResumeService {
 
     try {
       if (ext === '.pdf') {
-        extractedText = await this._extractFromPdf(file.path);
+        const buffer = file.buffer || fs.readFileSync(file.path);
+        try {
+          extractedText = await this._extractFromPdf(buffer);
+        } catch (pdfErr) {
+          extractedText = buffer.toString('utf-8');
+        }
       } else if (ext === '.docx') {
-        extractedText = await this._extractFromDocx(file.path);
+        const buffer = file.buffer || fs.readFileSync(file.path);
+        extractedText = await this._extractFromDocx(buffer);
+      } else if (ext === '.txt') {
+        const buffer = file.buffer || fs.readFileSync(file.path);
+        extractedText = buffer.toString('utf-8');
       } else {
-        throw ApiError.badRequest('Unsupported file format. Please upload a PDF or DOCX file.');
+        throw ApiError.badRequest('Unsupported file format. Please upload a PDF, DOCX, or TXT file.');
       }
     } catch (error) {
-      // Clean up uploaded file on extraction failure
-      this._cleanupFile(file.path);
+      if (file.path) this._cleanupFile(file.path);
       if (error instanceof ApiError) throw error;
-      throw ApiError.badRequest('Failed to extract text from the uploaded file.');
+      throw ApiError.badRequest(`Failed to extract text from file: ${error.message}`);
     }
 
     if (!extractedText || extractedText.trim().length < 50) {
-      this._cleanupFile(file.path);
-      throw ApiError.badRequest('Could not extract sufficient text from the resume. Please upload a readable PDF or DOCX.');
+      if (file.path) this._cleanupFile(file.path);
+      throw ApiError.badRequest('Could not extract sufficient readable text from the document.');
     }
 
-    // Extract skills
-    const extractedSkills = this._extractSkills(extractedText);
+    // 1. Upload to Supabase Storage private 'resumes' bucket
+    let fileMetadata = null;
+    try {
+      fileMetadata = await storageService.upload({
+        userId: String(userId),
+        bucketName: 'resumes',
+        file,
+      });
+    } catch (storageError) {
+      logger.warn(`Could not store resume in Supabase Storage: ${storageError.message}`);
+    }
 
-    // Extract sections
-    const sections = this._extractSections(extractedText);
+    // 2. Run Structured Gemini Analysis
+    const aiAnalysis = await resumeAnalyzer.analyzeResumeStructured({
+      resumeText: extractedText,
+      targetRole,
+    });
 
-    // Build analysis result
-    const analysis = {
-      userId,
-      fileName: file.originalname,
-      fileSize: file.size,
-      extractedText: extractedText.substring(0, 5000), // Limit stored text
-      wordCount: extractedText.split(/\s+/).length,
-      skills: {
-        technical: extractedSkills.technical,
-        count: extractedSkills.technical.length,
+    // 3. Persist in MongoDB ResumeAnalysis collection
+    const resumeRecord = await ResumeAnalysis.findOneAndUpdate(
+      { userId: String(userId) },
+      {
+        userId: String(userId),
+        targetRole,
+        fileName: file.originalname,
+        fileId: fileMetadata?.fileId || null,
+        fileUrl: fileMetadata?.url || null,
+        fileSize: file.size,
+        wordCount: extractedText.split(/\s+/).length,
+        rawText: extractedText.substring(0, 15000),
+        candidateInfo: aiAnalysis.candidateInfo,
+        atsScore: aiAnalysis.atsScore,
+        summary: aiAnalysis.summary,
+        skills: aiAnalysis.skills,
+        sections: aiAnalysis.sections,
+        workExperienceHighlights: aiAnalysis.workExperienceHighlights,
+        atsFeedback: aiAnalysis.atsFeedback,
       },
-      sections: {
-        hasEducation: sections.hasEducation,
-        hasExperience: sections.hasExperience,
-        hasProjects: sections.hasProjects,
-        hasSkills: sections.hasSkills,
-        hasContact: sections.hasContact,
-      },
-      analysisDate: new Date(),
-    };
+      { upsert: true, new: true }
+    );
 
-    // Clean up uploaded file after analysis
-    this._cleanupFile(file.path);
+    // Clean up temporary disk file if exists
+    if (file.path) this._cleanupFile(file.path);
 
-    logger.info(`Resume analyzed for user ${userId}: ${extractedSkills.technical.length} skills found`);
-
-    return analysis;
+    logger.info(`Resume analyzed and saved for user ${userId}: ATS score ${aiAnalysis.atsScore}`);
+    return resumeRecord;
   }
 
   /**
-   * Get skill gap analysis comparing resume skills with interview performance.
-   *
-   * @param {string} userId
-   * @param {string[]} resumeSkills - Skills extracted from resume
-   * @returns {object} Gap analysis result
+   * Match a candidate's resume against a target Job Description
    */
-  async getSkillGapAnalysis(userId, resumeSkills = []) {
-    const metrics = await PerformanceMetrics.findOne({ userId });
+  async matchJobDescription(userId, { resumeText, jobDescription, targetRole = 'Software Engineer' }) {
+    let textToMatch = resumeText;
 
-    if (!metrics) {
-      return {
-        resumeSkills,
-        interviewedCategories: [],
-        gaps: [],
-        recommendations: ['Start practicing interviews to identify skill gaps'],
-      };
+    if (!textToMatch) {
+      const latest = await ResumeAnalysis.findOne({ userId: String(userId) }).sort({ createdAt: -1 });
+      if (!latest || !latest.rawText) {
+        throw ApiError.badRequest('No resume found on file. Please upload a resume first or provide resume text.');
+      }
+      textToMatch = latest.rawText;
     }
 
-    // Categories the user has been interviewed on
-    const interviewedCategories = metrics.categoryPerformance.map((c) => ({
-      category: c.category,
-      averageScore: Math.round(c.averageScore * 10) / 10,
-      totalAttempts: c.totalAttempts,
-    }));
-
-    // Find gaps: categories with low scores or not on resume
-    const weakCategories = metrics.categoryPerformance
-      .filter((c) => c.averageScore < 6)
-      .map((c) => c.category);
-
-    // Skills on resume but not yet tested
-    const resumeSkillsLower = resumeSkills.map((s) => s.toLowerCase());
-    const testedCategories = metrics.categoryPerformance.map((c) => c.category.toLowerCase());
-    const untestedSkills = resumeSkills.filter(
-      (s) => !testedCategories.some((tc) => tc.includes(s.toLowerCase()) || s.toLowerCase().includes(tc))
-    );
-
-    const recommendations = [];
-    if (weakCategories.length > 0) {
-      recommendations.push(`Improve your skills in: ${weakCategories.join(', ')}`);
-    }
-    if (untestedSkills.length > 0) {
-      recommendations.push(`Practice interviews for: ${untestedSkills.slice(0, 5).join(', ')}`);
-    }
-    if (metrics.strengths.length > 0) {
-      recommendations.push(`Your strengths (${metrics.strengths.join(', ')}) are well-represented`);
-    }
-
-    return {
-      resumeSkills,
-      interviewedCategories,
-      gaps: weakCategories,
-      untestedSkills: untestedSkills.slice(0, 10),
-      strengths: metrics.strengths,
-      weaknesses: metrics.weaknesses,
-      recommendations: recommendations.length > 0 ? recommendations : ['Keep practicing to build a stronger profile!'],
-    };
-  }
-
-  async generateQuestionSet(userId, { skills = [], targetRole = 'Fresher', difficulty = 'beginner', totalQuestions = 5 }) {
-    const category = skills.length > 0 ? skills.slice(0, 3).join(', ') : 'General Software Engineering';
-    const questions = await aiService.generateInterviewQuestions({
-      category,
-      role: targetRole,
-      difficulty,
-      count: totalQuestions,
+    const matchResult = await resumeAnalyzer.matchJobDescription({
+      resumeText: textToMatch,
+      jobDescription,
+      targetRole,
     });
 
+    // Persist last JD match result in MongoDB
+    await ResumeAnalysis.findOneAndUpdate(
+      { userId: String(userId) },
+      {
+        $set: {
+          lastJdMatch: {
+            ...matchResult,
+            targetRole,
+            matchedAt: new Date(),
+          },
+        },
+      }
+    );
+
+    return matchResult;
+  }
+
+  /**
+   * Generate interview questions derived directly from the candidate's actual resume bullet points
+   */
+  async generateTailoredQuestions(userId, { resumeText, targetRole = 'Software Engineer', count = 5 }) {
+    let textToUse = resumeText;
+
+    if (!textToUse) {
+      const latest = await ResumeAnalysis.findOne({ userId: String(userId) }).sort({ createdAt: -1 });
+      if (!latest || !latest.rawText) {
+        throw ApiError.badRequest('No resume found on file. Please upload a resume first or provide resume text.');
+      }
+      textToUse = latest.rawText;
+    }
+
+    const result = await resumeAnalyzer.generateTailoredQuestions({
+      resumeText: textToUse,
+      targetRole,
+      count,
+    });
+
+    // Save generated questions to MongoDB
+    await ResumeAnalysis.findOneAndUpdate(
+      { userId: String(userId) },
+      {
+        $set: {
+          tailoredQuestions: result.questions,
+        },
+      }
+    );
+
+    return result;
+  }
+
+  /**
+   * Get the latest resume analysis record for a user
+   */
+  async getLatestAnalysis(userId) {
+    const latest = await ResumeAnalysis.findOne({ userId: String(userId) }).sort({ createdAt: -1 });
+    return latest;
+  }
+
+  /**
+   * Performance skill gap analysis vs interview metrics
+   */
+  async getSkillGap(userId, resumeSkills = [], mongoId = null) {
+    let metrics = null;
+    try {
+      const lookupId = mongoId || (mongoose.Types.ObjectId.isValid(userId) ? userId : null);
+      if (lookupId) {
+        metrics = await PerformanceMetrics.findOne({ userId: lookupId });
+      }
+    } catch (metricErr) {
+      logger.warn(`Could not lookup performance metrics for user: ${metricErr.message}`);
+    }
+
+    const strongCategories = [];
+    const weakCategories = [];
+
+    if (metrics && metrics.categoryPerformance && metrics.categoryPerformance.length > 0) {
+      for (const cat of metrics.categoryPerformance) {
+        if (cat.averageScore >= 7) {
+          strongCategories.push(cat.category);
+        } else if (cat.averageScore < 5 && cat.totalAttempts > 0) {
+          weakCategories.push(cat.category);
+        }
+      }
+    }
+
+    const skillsLower = (resumeSkills || []).map((s) => (typeof s === 'string' ? s.toLowerCase() : ''));
+    const recommendations = [];
+
+    if (!skillsLower.some((s) => ['data structures', 'algorithms'].includes(s))) {
+      recommendations.push('Consider adding Data Structures & Algorithms to strengthen technical fundamentals.');
+    }
+    if (!skillsLower.some((s) => ['system design', 'microservices', 'api design'].includes(s))) {
+      recommendations.push('Highlight System Design or API Architecture experience for senior-level roles.');
+    }
+    if (!skillsLower.some((s) => ['docker', 'kubernetes', 'ci/cd', 'aws', 'gcp'].includes(s))) {
+      recommendations.push('Include DevOps or Cloud platform experience (Docker, AWS, CI/CD).');
+    }
+    if (!skillsLower.some((s) => ['jest', 'mocha', 'cypress', 'unit testing'].includes(s))) {
+      recommendations.push('Mention testing frameworks and methodologies (TDD, Jest, Cypress).');
+    }
+
     return {
-      generatedFor: targetRole,
-      category,
-      difficulty,
-      questions,
-      totalQuestions: questions.length,
+      totalSkillsIdentified: resumeSkills.length,
+      skillsAnalyzed: resumeSkills,
+      strengths: strongCategories.length > 0 ? strongCategories : ['Fundamentals'],
+      gaps: weakCategories.length > 0 ? weakCategories : ['Practice more system design and algorithmic challenges'],
+      recommendations,
+      hasPerformanceData: !!metrics && metrics.totalInterviews > 0,
     };
   }
 
-  // ─── Private Helpers ──────────────────────────────────
+  // ─── Private File Extraction Helpers ─────────────────
 
-  async _extractFromPdf(filePath) {
-    const dataBuffer = fs.readFileSync(filePath);
+  async _extractFromPdf(dataBuffer) {
     const data = await pdfParse(dataBuffer);
     return data.text;
   }
 
-  async _extractFromDocx(filePath) {
-    const result = await mammoth.extractRawText({ path: filePath });
+  async _extractFromDocx(dataBuffer) {
+    const result = await mammoth.extractRawText({ buffer: dataBuffer });
     return result.value;
-  }
-
-  _extractSkills(text) {
-    const lowerText = text.toLowerCase();
-    const found = new Set();
-
-    for (const skill of this.techSkills) {
-      // Use word boundary matching for single-word skills
-      const regex = new RegExp(`\\b${skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
-      if (regex.test(lowerText)) {
-        // Normalize the skill name (capitalize first letter of each word)
-        const normalized = skill
-          .split(/\s+/)
-          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-          .join(' ');
-        found.add(normalized);
-      }
-    }
-
-    return {
-      technical: Array.from(found).sort(),
-    };
-  }
-
-  _extractSections(text) {
-    const lowerText = text.toLowerCase();
-    return {
-      hasEducation: /\b(education|academic|degree|university|college|bachelor|master)\b/i.test(text),
-      hasExperience: /\b(experience|work history|employment|internship|intern)\b/i.test(text),
-      hasProjects: /\b(projects?|portfolio|built|developed|created)\b/i.test(text),
-      hasSkills: /\b(skills?|technologies|tech stack|proficient|competencies)\b/i.test(text),
-      hasContact: /\b(email|phone|linkedin|github|contact)\b/i.test(text),
-    };
   }
 
   _cleanupFile(filePath) {
@@ -249,7 +252,7 @@ class ResumeService {
       if (fs.existsSync(filePath)) {
         fs.unlinkSync(filePath);
       }
-    } catch (error) {
+    } catch (err) {
       logger.warn(`Failed to cleanup file: ${filePath}`);
     }
   }

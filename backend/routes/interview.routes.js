@@ -8,18 +8,16 @@ const {
   listInterviewsRules,
 } = require('../validators/interview.validator');
 const validate = require('../middleware/validate');
-const { authenticate } = require('../middleware/auth');
+const { authenticate, requirePermission } = require('../middleware/auth');
 const { aiLimiter } = require('../middleware/rateLimiter');
 
 /**
  * Interview Routes
- * All routes require authentication.
- * AI-heavy routes (start, answer) have rate limiting.
+ * All routes require authentication and specific RBAC permissions.
  *
  * Prefix: /api/v1/interviews
  */
 
-// All interview routes require authentication
 router.use(authenticate);
 
 // ── Session Lifecycle ────────────────────────────────────
@@ -27,6 +25,7 @@ router.use(authenticate);
 // Start a new interview session (generates questions via Gemini AI)
 router.post(
   '/start',
+  requirePermission('interview.create'),
   aiLimiter,
   startInterviewRules,
   validate,
@@ -36,6 +35,7 @@ router.post(
 // Submit an answer to the current question (evaluates via Gemini AI)
 router.post(
   '/:id/answer',
+  requirePermission('interview.create'),
   aiLimiter,
   submitAnswerRules,
   validate,
@@ -45,6 +45,7 @@ router.post(
 // Complete the interview and generate report
 router.post(
   '/:id/complete',
+  requirePermission('interview.create'),
   interviewIdRules,
   validate,
   interviewController.completeInterview
@@ -53,6 +54,7 @@ router.post(
 // Cancel an active interview
 router.post(
   '/:id/cancel',
+  requirePermission('interview.create'),
   interviewIdRules,
   validate,
   interviewController.cancelInterview
@@ -63,6 +65,7 @@ router.post(
 // List user's interviews (with pagination and filters)
 router.get(
   '/',
+  requirePermission('interview.read.own'),
   listInterviewsRules,
   validate,
   interviewController.listInterviews
@@ -71,6 +74,7 @@ router.get(
 // Get a single interview by ID
 router.get(
   '/:id',
+  requirePermission('interview.read.own'),
   interviewIdRules,
   validate,
   interviewController.getInterview
@@ -79,6 +83,7 @@ router.get(
 // Get the generated report for a completed interview
 router.get(
   '/:id/report',
+  requirePermission('interview.read.own'),
   interviewIdRules,
   validate,
   interviewController.getReport
@@ -87,6 +92,7 @@ router.get(
 // Get all Q&A responses for an interview
 router.get(
   '/:id/responses',
+  requirePermission('interview.read.own'),
   interviewIdRules,
   validate,
   interviewController.getResponses

@@ -1,38 +1,36 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useEffect } from 'react';
 
-const ThemeContext = createContext(null);
+/**
+ * Enterprise Light Theme Context
+ * MaVi AI platform is strictly locked to light theme (Zeal ERP Learner Portal aesthetic).
+ * Dark mode has been disabled and decommissioned across the platform.
+ */
+const ThemeContext = createContext({
+  theme: 'light',
+  toggleTheme: () => {},
+  isDark: false,
+});
 
 export function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState(() => {
-    const saved = localStorage.getItem('mavi-theme');
-    return saved || 'dark';
-  });
-
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
+    // Strictly ensure light theme and remove any lingering dark class or cached setting
+    try {
+      document.documentElement.classList.remove('dark');
+      localStorage.removeItem('mavi-theme');
+    } catch {
+      // ignore in non-browser or storage restricted environments
     }
-    localStorage.setItem('mavi-theme', theme);
-  }, [theme]);
-
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, isDark: theme === 'dark' }}>
+    <ThemeContext.Provider value={{ theme: 'light', toggleTheme: () => {}, isDark: false }}>
       {children}
     </ThemeContext.Provider>
   );
 }
 
 export function useTheme() {
-  const context = useContext(ThemeContext);
-  if (!context) throw new Error('useTheme must be used within a ThemeProvider');
-  return context;
+  return useContext(ThemeContext);
 }
 
 export default ThemeContext;

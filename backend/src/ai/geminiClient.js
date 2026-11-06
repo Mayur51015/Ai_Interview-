@@ -3,13 +3,14 @@ const env = require('../../config/env');
 const ApiError = require('../../utils/apiError');
 const logger = require('../../utils/logger');
 
-const DEFAULT_MODEL = 'gemini-1.5-flash';
-const DEEP_MODEL = 'gemini-1.5-pro';
+// Updated to Google's current GenAI models
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+const DEEP_MODEL = 'gemini-3.5-flash';
 const MAX_RETRIES = 2;
 
 /**
  * GeminiClient — centralized Gemini API wrapper.
- * Handles structured text requests, retries, and error normalization.
+ * Handles structured text requests, native JSON generation, retries, and error normalization.
  */
 class GeminiClient {
   constructor() {
@@ -18,9 +19,10 @@ class GeminiClient {
     }
 
     this.client = new GoogleGenerativeAI(env.GEMINI_API_KEY);
-    this.requestOptions = {};
+    // Explicitly target v1beta to ensure support for current Gemini models
+    this.requestOptions = { apiVersion: 'v1beta' };
 
-    if (env.GEMINI_API_URL) {
+    if (env.GEMINI_API_URL && !env.GEMINI_API_URL.includes('api.generativeai.googleapis.com')) {
       try {
         const parsedUrl = new URL(env.GEMINI_API_URL);
         const pathname = parsedUrl.pathname.replace(/\/+$/, '');
@@ -79,6 +81,57 @@ class GeminiClient {
 
   async generateProText({ prompt, temperature = 0.2, maxOutputTokens = 768 }) {
     return this.generateText({ model: DEEP_MODEL, prompt, temperature, maxOutputTokens });
+  }
+
+  /**
+   * Generates strictly validated JSON from Gemini using native responseMimeType
+   */
+  async generateJson({ model = DEFAULT_MODEL, prompt, temperature = 0.2, maxOutputTokens = 2048, retryCount = 0 }) {
+    if (!prompt || typeof prompt !== 'string') {
+      throw ApiError.badRequest('AI prompt must be a non-empty string');
+    }
+
+    try {
+      const modelClient = this.client.getGenerativeModel({ model }, this.requestOptions);
+      const request = {
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature,
+          maxOutputTokens,
+          responseMimeType: 'application/json',
+        },
+      };
+
+      const response = await modelClient.generateContent(request);
+      const result = response?.response ?? response;
+      const rawOutput = typeof result?.text === 'function'
+        ? result.text()
+        : result?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
+
+      if (!rawOutput) {
+        throw new Error('Empty response from Gemini');
+      }
+
+      // Safe JSON parsing with markdown block removal if present
+      let cleanJson = rawOutput.trim();
+      if (cleanJson.startsWith('```json')) {
+        cleanJson = cleanJson.replace(/^```json\s*/, '').replace(/```\s*$/, '').trim();
+      } else if (cleanJson.startsWith('```')) {
+        cleanJson = cleanJson.replace(/^```\s*/, '').replace(/```\s*$/, '').trim();
+      }
+
+      return JSON.parse(cleanJson);
+    } catch (error) {
+      const statusCode = error.code || error.status || 500;
+      const isRetryable = retryCount < MAX_RETRIES && (statusCode === 429 || statusCode >= 500);
+      if (isRetryable) {
+        logger.warn(`Gemini JSON retry ${retryCount + 1}: ${error.message}`);
+        return this.generateJson({ model, prompt, temperature, maxOutputTokens, retryCount: retryCount + 1 });
+      }
+
+      logger.error(`Gemini JSON generation failed: ${error.message}`);
+      throw ApiError.internal(`AI service could not process request: ${error.message}`);
+    }
   }
 }
 

@@ -11,7 +11,11 @@ class ProfileController {
    */
   async getMyProfile(req, res, next) {
     try {
-      const profile = await profileService.getMyProfile(req.user._id);
+      const targetUserId = req.user?._id || req.user?.mongoId;
+      if (!targetUserId) {
+        throw ApiError.unauthorized('User profile context not found');
+      }
+      const profile = await profileService.getMyProfile(targetUserId);
       return ApiResponse.success(res, 200, 'Profile retrieved', { profile });
     } catch (error) {
       next(error);
@@ -37,7 +41,11 @@ class ProfileController {
    */
   async updateProfile(req, res, next) {
     try {
-      const profile = await profileService.updateProfile(req.user._id, req.body);
+      const targetUserId = req.user?._id || req.user?.mongoId;
+      if (!targetUserId) {
+        throw ApiError.unauthorized('User profile context not found');
+      }
+      const profile = await profileService.updateProfile(targetUserId, req.body);
       return ApiResponse.success(res, 200, 'Profile updated', { profile });
     } catch (error) {
       next(error);

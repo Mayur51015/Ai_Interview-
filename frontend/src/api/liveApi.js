@@ -1,9 +1,26 @@
 import api from './axios';
 
 export const liveAPI = {
+  getIceServers: () => api.get('/live/ice-servers'),
   createSession: (data) => api.post('/live/session', data),
-  startSession: (roomId) => api.post(`/live/session/${roomId}/start`),
-  submitResponse: (roomId, data) => api.post(`/live/session/${roomId}/response`, data),
-  completeSession: (roomId) => api.post(`/live/session/${roomId}/complete`),
-  getSession: (roomId) => api.get(`/live/session/${roomId}`),
+  startSession: (roomId) => {
+    if (!roomId || roomId === 'undefined' || roomId === 'null') return Promise.reject(new Error('Valid room ID is required'));
+    return api.post(`/live/session/${encodeURIComponent(roomId)}/start`);
+  },
+  submitResponse: (roomId, data) => {
+    if (!roomId || roomId === 'undefined' || roomId === 'null') return Promise.reject(new Error('Valid room ID is required'));
+    return api.post(`/live/session/${encodeURIComponent(roomId)}/response`, data);
+  },
+  completeSession: (roomId) => {
+    if (!roomId || roomId === 'undefined' || roomId === 'null') return Promise.reject(new Error('Valid room ID is required'));
+    return api.post(`/live/session/${encodeURIComponent(roomId)}/complete`);
+  },
+  cancelSession: (roomId) => {
+    if (!roomId || roomId === 'undefined' || roomId === 'null') return Promise.reject(new Error('Valid room ID is required'));
+    return api.post(`/live/session/${encodeURIComponent(roomId)}/cancel`);
+  },
+  getSession: (roomId) => {
+    if (!roomId || roomId === 'undefined' || roomId === 'null') return Promise.reject(new Error('Valid room ID is required'));
+    return api.get(`/live/session/${encodeURIComponent(roomId)}`);
+  },
 };

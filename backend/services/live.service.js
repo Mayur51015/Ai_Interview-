@@ -71,7 +71,7 @@ class LiveInterviewService {
     if (!session) {
       throw ApiError.notFound('Live interview session not found');
     }
-    if (session.userId.toString() !== userId) {
+    if (session.userId.toString() !== userId.toString()) {
       throw ApiError.forbidden('You do not have access to this session');
     }
     if (session.status !== INTERVIEW_STATUS.PENDING) {
@@ -119,7 +119,7 @@ class LiveInterviewService {
     if (!session) {
       throw ApiError.notFound('Live interview session not found');
     }
-    if (session.userId.toString() !== userId) {
+    if (session.userId.toString() !== userId.toString()) {
       throw ApiError.forbidden('You do not have access to this session');
     }
     if (session.status !== INTERVIEW_STATUS.IN_PROGRESS) {
@@ -192,7 +192,7 @@ class LiveInterviewService {
     if (!session) {
       throw ApiError.notFound('Live interview session not found');
     }
-    if (session.userId.toString() !== userId) {
+    if (session.userId.toString() !== userId.toString()) {
       throw ApiError.forbidden('You do not have access to this session');
     }
     if (session.status !== INTERVIEW_STATUS.IN_PROGRESS) {
@@ -258,7 +258,7 @@ class LiveInterviewService {
     if (!session) {
       throw ApiError.notFound('Live interview session not found');
     }
-    if (session.userId.toString() !== userId) {
+    if (session.userId.toString() !== userId.toString()) {
       throw ApiError.forbidden('You do not have access to this session');
     }
     if (session.status === INTERVIEW_STATUS.COMPLETED) {
@@ -279,7 +279,7 @@ class LiveInterviewService {
     if (!session) {
       throw ApiError.notFound('Live interview session not found');
     }
-    if (session.userId.toString() !== userId) {
+    if (session.userId.toString() !== userId.toString()) {
       throw ApiError.forbidden('You do not have access to this session');
     }
 

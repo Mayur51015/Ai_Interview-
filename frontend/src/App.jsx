@@ -1,56 +1,241 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
-import Navbar from './components/common/Navbar';
 import ProtectedRoute from './components/common/ProtectedRoute';
-import LandingPage from './pages/LandingPage';
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
-import DashboardPage from './pages/DashboardPage';
-import InterviewPage from './pages/InterviewPage';
-import LiveInterviewPage from './pages/LiveInterviewPage';
-import CodingPlaygroundPage from './pages/CodingPlaygroundPage';
-import HrSimulatorPage from './pages/HrSimulatorPage';
-import CommunityPage from './pages/CommunityPage';
-import ProfilePage from './pages/ProfilePage';
-import ResumePage from './pages/ResumePage';
-import NotFoundPage from './pages/NotFoundPage';
+import ApplicationLayout from './components/layout/ApplicationLayout';
+import PublicLayout from './components/layout/PublicLayout';
+
+// Route-level code splitting with lazy loading
+const LandingPage = lazy(() => import('./pages/LandingPage'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
+const EmailVerificationPage = lazy(() => import('./pages/EmailVerificationPage'));
+const UnauthorizedPage = lazy(() => import('./pages/UnauthorizedPage'));
+const SuspendedPage = lazy(() => import('./pages/SuspendedPage'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const FresherDashboardPage = lazy(() => import('./pages/FresherDashboardPage'));
+const RecruiterDashboardPage = lazy(() => import('./pages/RecruiterDashboardPage'));
+const RecruiterCandidatePage = lazy(() => import('./pages/RecruiterCandidatePage'));
+const RecruiterPendingPage = lazy(() => import('./pages/RecruiterPendingPage'));
+const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage'));
+const AdminUsersPage = lazy(() => import('./pages/AdminUsersPage'));
+const AdminRecruiterPage = lazy(() => import('./pages/AdminRecruiterPage'));
+const AdminInterviewsPage = lazy(() => import('./pages/AdminInterviewsPage'));
+const AdminAnalyticsPage = lazy(() => import('./pages/AdminAnalyticsPage'));
+const AdminAuditLogsPage = lazy(() => import('./pages/AdminAuditLogsPage'));
+const AdminSystemHealthPage = lazy(() => import('./pages/AdminSystemHealthPage'));
+const AdminSettingsPage = lazy(() => import('./pages/AdminSettingsPage'));
+const InterviewPage = lazy(() => import('./pages/InterviewPage'));
+const LiveInterviewPage = lazy(() => import('./pages/LiveInterviewPage'));
+const CodingPlaygroundPage = lazy(() => import('./pages/CodingPlaygroundPage'));
+const HrSimulatorPage = lazy(() => import('./pages/HrSimulatorPage'));
+const CommunityPage = lazy(() => import('./pages/CommunityPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const ResumePage = lazy(() => import('./pages/ResumePage'));
+const RecruiterOnboardingPage = lazy(() => import('./pages/RecruiterOnboardingPage'));
+const EvaluationReportPage = lazy(() => import('./pages/EvaluationReportPage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
+
+function PageLoader() {
+  return (
+    <div className="flex items-center justify-center min-h-[40vh] p-8">
+      <div className="flex flex-col items-center gap-2.5">
+        <div className="w-7 h-7 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
+        <p className="text-xs text-surface-500 dark:text-surface-400 font-medium">Loading workspace...</p>
+      </div>
+    </div>
+  );
+}
 
 export default function App() {
   return (
     <BrowserRouter>
       <ThemeProvider>
-      <AuthProvider>
-        <div className="min-h-screen bg-surface-50 dark:bg-surface-950 text-surface-900 dark:text-surface-100 flex flex-col transition-colors duration-300">
-          <Navbar />
-          <main className="flex-1">
+        <AuthProvider>
+          <Suspense fallback={<PageLoader />}>
             <Routes>
+            {/* 1. Public Marketing & Auth Routes */}
+            <Route element={<PublicLayout />}>
               <Route path="/" element={<LandingPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
-              <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
-              <Route path="/interview" element={<ProtectedRoute><InterviewPage /></ProtectedRoute>} />
-              <Route path="/live-interview" element={<ProtectedRoute><LiveInterviewPage /></ProtectedRoute>} />
-              <Route path="/coding" element={<ProtectedRoute><CodingPlaygroundPage /></ProtectedRoute>} />
-              <Route path="/hr-coach" element={<ProtectedRoute><HrSimulatorPage /></ProtectedRoute>} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/verify-email" element={<EmailVerificationPage />} />
+              <Route path="/unauthorized" element={<UnauthorizedPage />} />
+              <Route path="/suspended" element={<SuspendedPage />} />
+            </Route>
+
+            {/* 2. Authenticated Enterprise Portal Routes (Zeal ERP Shell) */}
+            <Route
+              element={
+                <ProtectedRoute>
+                  <ApplicationLayout />
+                </ProtectedRoute>
+              }
+            >
+              {/* Smart Router */}
+              <Route path="/dashboard" element={<DashboardPage />} />
+
+              {/* Role Dashboards */}
+              <Route
+                path="/fresher/dashboard"
+                element={
+                  <ProtectedRoute rolesAllowed={['CANDIDATE']}>
+                    <FresherDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/recruiter/dashboard"
+                element={
+                  <ProtectedRoute rolesAllowed={['RECRUITER']}>
+                    <RecruiterDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/recruiter/candidates"
+                element={
+                  <ProtectedRoute rolesAllowed={['RECRUITER']}>
+                    <RecruiterCandidatePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/recruiter/pending"
+                element={
+                  <ProtectedRoute rolesAllowed={['RECRUITER']}>
+                    <RecruiterPendingPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/dashboard"
+                element={
+                  <ProtectedRoute rolesAllowed={['ADMIN']}>
+                    <AdminDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/users"
+                element={
+                  <ProtectedRoute rolesAllowed={['ADMIN']}>
+                    <AdminUsersPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/recruiters"
+                element={
+                  <ProtectedRoute rolesAllowed={['ADMIN']}>
+                    <AdminRecruiterPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/interviews"
+                element={
+                  <ProtectedRoute rolesAllowed={['ADMIN']}>
+                    <AdminInterviewsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/analytics"
+                element={
+                  <ProtectedRoute rolesAllowed={['ADMIN']}>
+                    <AdminAnalyticsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/audit-logs"
+                element={
+                  <ProtectedRoute rolesAllowed={['ADMIN']}>
+                    <AdminAuditLogsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/health"
+                element={
+                  <ProtectedRoute rolesAllowed={['ADMIN']}>
+                    <AdminSystemHealthPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/settings"
+                element={
+                  <ProtectedRoute rolesAllowed={['ADMIN']}>
+                    <AdminSettingsPage />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Feature Workspaces */}
+              <Route
+                path="/interview"
+                element={
+                  <ProtectedRoute rolesAllowed={['CANDIDATE']}>
+                    <InterviewPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/hr-coach"
+                element={
+                  <ProtectedRoute rolesAllowed={['CANDIDATE']}>
+                    <HrSimulatorPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/live-interview" element={<LiveInterviewPage />} />
+              <Route path="/coding" element={<CodingPlaygroundPage />} />
+              <Route
+                path="/resume"
+                element={
+                  <ProtectedRoute rolesAllowed={['CANDIDATE']}>
+                    <ResumePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/recruiter/onboarding" element={<RecruiterOnboardingPage />} />
+              <Route path="/reports" element={<EvaluationReportPage />} />
+              <Route path="/reports/:requestId" element={<EvaluationReportPage />} />
               <Route path="/community" element={<CommunityPage />} />
-              <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
-              <Route path="/resume" element={<ProtectedRoute><ResumePage /></ProtectedRoute>} />
-              <Route path="*" element={<NotFoundPage />} />
-            </Routes>
-          </main>
-        </div>
-        <Toaster
-          position="top-right"
-          toastOptions={{
-            duration: 3000,
-            className: '!bg-white dark:!bg-surface-800 !text-surface-900 dark:!text-surface-100 !border !border-surface-200 dark:!border-surface-700 !rounded-xl !shadow-lg',
-            success: { iconTheme: { primary: '#6366f1', secondary: '#fff' } },
-            error: { iconTheme: { primary: '#ef4444', secondary: '#fff' } },
-          }}
-        />
-      </AuthProvider>
+            </Route>
+
+            {/* 404 Fallback */}
+            <Route
+              path="*"
+              element={
+                <PublicLayout>
+                  <NotFoundPage />
+                </PublicLayout>
+              }
+            />
+          </Routes>
+          </Suspense>
+
+          <Toaster
+            position="top-right"
+            toastOptions={{
+              duration: 3500,
+              className:
+                '!bg-white dark:!bg-surface-800 !text-[#172033] dark:!text-surface-100 !border !border-surface-200 dark:!border-surface-700 !rounded-xl !shadow-md !text-xs sm:!text-sm',
+              success: { iconTheme: { primary: '#16A34A', secondary: '#fff' } },
+              error: { iconTheme: { primary: '#DC2626', secondary: '#fff' } },
+            }}
+          />
+        </AuthProvider>
       </ThemeProvider>
     </BrowserRouter>
   );

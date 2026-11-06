@@ -60,6 +60,20 @@ const updateProfileRules = [
     .trim()
     .isURL()
     .withMessage('Invalid portfolio URL'),
+  body('avatar')
+    .optional()
+    .isString()
+    .withMessage('Avatar must be a valid URL or data string'),
+  body('avatarUrl')
+    .optional()
+    .isString()
+    .withMessage('Avatar URL must be a valid string'),
+  body('targetRole')
+    .optional()
+    .isString(),
+  body('location')
+    .optional()
+    .isString(),
 ];
 
 const profileIdRules = [

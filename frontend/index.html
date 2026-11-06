@@ -2,22 +2,21 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="MaVi AI — AI-powered interview preparation platform for freshers. Practice interviews, track progress, and ace your next interview." />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="description" content="MaVi AI — Enterprise AI Interview and Career Intelligence Platform. Practice AI mock interviews, optimize resumes, and connect with verified recruiters." />
+    <meta name="theme-color" content="#1E3A5F" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-    <title>MaVi AI — Interview Preparation Platform</title>
+    <title>MaVi AI — Enterprise AI Interview & Career Intelligence</title>
   </head>
   <body class="antialiased">
     <script>
-      // Prevent flash of wrong theme
+      // Enforce light theme across MaVi enterprise platform
       (function() {
-        var t = localStorage.getItem('mavi-theme');
-        if (t === 'light') document.documentElement.classList.remove('dark');
-        else document.documentElement.classList.add('dark');
+        document.documentElement.classList.remove('dark');
+        try { localStorage.removeItem('mavi-theme'); } catch(e) {}
       })();
     </script>
     <div id="root"></div>

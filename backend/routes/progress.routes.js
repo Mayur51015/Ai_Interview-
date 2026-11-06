@@ -1,16 +1,17 @@
 const express = require('express');
 const router = express.Router();
 const progressController = require('../controllers/progress.controller');
-const { authenticate } = require('../middleware/auth');
+const { authenticate, requirePermission } = require('../middleware/auth');
 
 /**
  * Progress Routes
- * All routes require authentication.
+ * All routes require authentication and analytics permissions.
  *
  * Prefix: /api/v1/progress
  */
 
 router.use(authenticate);
+router.use(requirePermission('analytics.read.own'));
 
 // Full dashboard data
 router.get('/dashboard', progressController.getDashboard);

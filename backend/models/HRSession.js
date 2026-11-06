@@ -1,10 +1,13 @@
 const mongoose = require('mongoose');
 
+/**
+ * HRSession — MongoDB Document Schema for Dynamic AI HR Interview Simulator
+ * Stores dynamic STAR questions, adaptive follow-ups, full turn-by-turn STAR evaluations, and comprehensive scorecards.
+ */
 const hrSessionSchema = new mongoose.Schema(
   {
     userId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
+      type: mongoose.Schema.Types.Mixed,
       required: true,
       index: true,
     },
@@ -24,17 +27,33 @@ const hrSessionSchema = new mongoose.Schema(
       default: 'beginner',
       trim: true,
     },
+    category: {
+      type: String,
+      default: 'comprehensive',
+      trim: true,
+    },
     questions: [
       {
         questionNumber: Number,
         questionText: String,
-        expectedTopics: [String],
         category: String,
+        expectedTopics: [String],
+        starFocus: String,
+        idealAnswer: String,
+        followUpCount: { type: Number, default: 0 },
       },
     ],
     currentQuestionIndex: {
       type: Number,
       default: 0,
+    },
+    isAwaitingFollowUp: {
+      type: Boolean,
+      default: false,
+    },
+    activeFollowUpQuestion: {
+      type: String,
+      default: null,
     },
     status: {
       type: String,
@@ -43,32 +62,30 @@ const hrSessionSchema = new mongoose.Schema(
     },
     transcript: [
       {
-        speaker: { type: String, enum: ['interviewer', 'candidate', 'system'], default: 'system' },
+        speaker: {
+          type: String,
+          enum: ['interviewer', 'candidate', 'system'],
+          default: 'system',
+        },
         text: String,
-        timestamp: Date,
+        timestamp: { type: Date, default: Date.now },
         metadata: {
           inputMethod: { type: String, enum: ['voice', 'text'], default: 'text' },
+          questionNumber: Number,
+          isFollowUp: { type: Boolean, default: false },
           evaluation: {
-            score: Number,
-            relevance: Number,
-            clarity: Number,
-            completeness: Number,
-            feedback: String,
-            suggestions: [String],
+            type: mongoose.Schema.Types.Mixed,
+            default: null,
           },
         },
       },
     ],
     summary: {
-      strengths: [String],
-      weaknesses: [String],
-      recommendations: [String],
-      overallScore: Number,
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
     },
   },
   { timestamps: true }
 );
 
-hrSessionSchema.index({ sessionId: 1 });
-
-module.exports = mongoose.model('HRSession', hrSessionSchema);
+module.exports = mongoose.models.HRSession || mongoose.model('HRSession', hrSessionSchema);

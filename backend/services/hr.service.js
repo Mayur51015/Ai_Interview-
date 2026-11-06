@@ -1,118 +1,272 @@
 const crypto = require('crypto');
 const HRSession = require('../models/HRSession');
-const aiService = require('./ai.service');
+const ResumeAnalysis = require('../models/ResumeAnalysis');
+const hrCoach = require('../src/ai/hrCoach');
 const ApiError = require('../utils/apiError');
 const logger = require('../utils/logger');
 
-const HR_QUESTION_BANK = [
-  {
-    questionText: 'Tell me about yourself and why you are excited about this role.',
-    expectedTopics: ['background', 'motivation', 'career goals'],
-    category: 'Tell me about yourself',
-  },
-  {
-    questionText: 'Why should we hire you for this position?',
-    expectedTopics: ['strengths', 'fit', 'value'],
-    category: 'Why should we hire you',
-  },
-  {
-    questionText: 'Describe a time you resolved a conflict with a teammate.',
-    expectedTopics: ['conflict resolution', 'communication', 'collaboration'],
-    category: 'Conflict resolution',
-  },
-  {
-    questionText: 'Tell me about a leadership experience where you guided a team.',
-    expectedTopics: ['leadership', 'decision making', 'ownership'],
-    category: 'Leadership',
-  },
-  {
-    questionText: 'How do you work effectively with team members from different backgrounds?',
-    expectedTopics: ['teamwork', 'empathy', 'adaptability'],
-    category: 'Teamwork',
-  },
-  {
-    questionText: 'Where do you see yourself in the next two years?',
-    expectedTopics: ['career goals', 'growth', 'planning'],
-    category: 'Career goals',
-  },
-];
-
 class HRService {
-  async createSession(userId, { role, difficulty = 'beginner' }) {
+  /**
+   * Helper to verify session ownership across multiple identity formats (ObjectId, Supabase UUID).
+   */
+  checkOwnership(sessionUserId, userContext) {
+    if (!sessionUserId || !userContext) return false;
+    const sessionStr = sessionUserId.toString();
+    const candidateIds = [
+      userContext.mongoId?.toString(),
+      userContext._id?.toString(),
+      userContext.id?.toString(),
+      userContext.uuid?.toString(),
+    ].filter(Boolean);
+
+    return candidateIds.includes(sessionStr);
+  }
+
+  /**
+   * Extracts primary user storage ID for MongoDB session creation.
+   */
+  resolveUserId(userContext) {
+    return userContext.mongoId || userContext._id || userContext.uuid || userContext.id;
+  }
+
+  /**
+   * Helper to retrieve a session by UUID sessionId or MongoDB _id, validating ID presence.
+   */
+  async findSessionById(sessionId) {
+    if (!sessionId || sessionId === 'undefined' || sessionId === 'null') {
+      throw ApiError.badRequest('Valid session ID is required');
+    }
+    const isObjectId = typeof sessionId === 'string' && /^[0-9a-fA-F]{24}$/.test(sessionId);
+    return HRSession.findOne({
+      $or: [
+        { sessionId },
+        ...(isObjectId ? [{ _id: sessionId }] : []),
+      ],
+    });
+  }
+
+  /**
+   * Create a dynamic HR practice session with AI-generated STAR questions.
+   */
+  async createSession(userContext, {
+    role = 'Software Engineer',
+    difficulty = 'beginner',
+    category = 'comprehensive',
+    useResume = false,
+    questionCount = 4,
+  }) {
+    const userId = this.resolveUserId(userContext);
     const sessionId = crypto.randomUUID();
-    const questions = HR_QUESTION_BANK.map((question, index) => ({
-      questionNumber: index + 1,
-      questionText: question.questionText,
-      expectedTopics: question.expectedTopics,
-      category: question.category,
-    }));
+
+    // 1. Optionally fetch candidate profile from latest resume analysis
+    let candidateProfile = null;
+    if (useResume) {
+      try {
+        const userIdentifiers = [
+          userContext.uuid,
+          userContext.id,
+          userContext.mongoId?.toString(),
+          userContext._id?.toString(),
+        ].filter(Boolean);
+
+        const latestResume = await ResumeAnalysis.findOne({
+          userId: { $in: userIdentifiers },
+        }).sort({ createdAt: -1 });
+
+        if (latestResume) {
+          candidateProfile = {
+            skills: [
+              ...(latestResume.skills?.technical || []),
+              ...(latestResume.skills?.soft || []),
+            ],
+            summary: latestResume.summary || latestResume.targetRole,
+          };
+        }
+      } catch (err) {
+        logger.warn(`Could not load resume profile for HR session: ${err.message}`);
+      }
+    }
+
+    // 2. Dynamically generate STAR-focused behavioral questions
+    const dynamicQuestions = await hrCoach.generateDynamicQuestions({
+      role,
+      difficulty,
+      category,
+      candidateProfile,
+      questionCount: Math.max(2, Math.min(6, Number(questionCount) || 4)),
+    });
 
     const session = await HRSession.create({
       userId,
       sessionId,
       role,
       difficulty,
-      questions,
+      category,
+      questions: dynamicQuestions,
       status: 'pending',
       currentQuestionIndex: 0,
+      isAwaitingFollowUp: false,
       transcript: [
         {
           speaker: 'system',
-          text: 'The AI HR round simulator is ready. Answer naturally and use the STAR method when appropriate.',
+          text: `AI HR Interview simulator initialized for ${role} (${difficulty} level). Questions are structured on the STAR method. Answer thoughtfully with real experiences.`,
           timestamp: new Date(),
         },
       ],
     });
 
-    logger.info(`HR session created for user ${userId}: ${sessionId}`);
+    logger.info(`Dynamic HR session created [${sessionId}] for user [${userId}] with ${dynamicQuestions.length} STAR questions`);
 
     return {
       sessionId: session.sessionId,
       role: session.role,
       difficulty: session.difficulty,
-      totalQuestions: questions.length,
+      category: session.category,
+      totalQuestions: dynamicQuestions.length,
       currentQuestion: {
-        questionNumber: questions[0].questionNumber,
-        questionText: questions[0].questionText,
+        questionNumber: dynamicQuestions[0].questionNumber,
+        questionText: dynamicQuestions[0].questionText,
+        category: dynamicQuestions[0].category,
+        starFocus: dynamicQuestions[0].starFocus,
+        expectedTopics: dynamicQuestions[0].expectedTopics,
       },
     };
   }
 
-  async startSession(userId, sessionId) {
-    const session = await HRSession.findOne({ sessionId });
+  /**
+   * Start an existing HR session.
+   */
+  async startSession(userContext, sessionId) {
+    const session = await this.findSessionById(sessionId);
     if (!session) throw ApiError.notFound('HR session not found');
-    if (session.userId.toString() !== userId) throw ApiError.forbidden('Access denied');
-    if (session.status !== 'pending') throw ApiError.badRequest('Session already started or completed');
+    if (!this.checkOwnership(session.userId, userContext)) throw ApiError.forbidden('Access denied');
+    if (session.status === 'completed') throw ApiError.badRequest('Session is already completed');
 
     session.status = 'in_progress';
-    await session.save();
 
     const currentQuestion = session.questions[session.currentQuestionIndex];
+    if (currentQuestion) {
+      session.transcript.push({
+        speaker: 'interviewer',
+        text: currentQuestion.questionText,
+        timestamp: new Date(),
+        metadata: {
+          questionNumber: currentQuestion.questionNumber,
+          isFollowUp: false,
+        },
+      });
+    }
+
+    await session.save();
+
     return {
       sessionId: session.sessionId,
       currentQuestion: {
         questionNumber: currentQuestion.questionNumber,
         questionText: currentQuestion.questionText,
+        category: currentQuestion.category,
+        starFocus: currentQuestion.starFocus,
+        expectedTopics: currentQuestion.expectedTopics,
       },
+      currentQuestionIndex: session.currentQuestionIndex,
       totalQuestions: session.questions.length,
+      isAwaitingFollowUp: false,
     };
   }
 
-  async submitAnswer(userId, sessionId, { answerText, inputMethod = 'text' }) {
-    const session = await HRSession.findOne({ sessionId });
+  /**
+   * Submit an answer with real-time STAR evaluation and adaptive follow-up handling.
+   */
+  async submitAnswer(userContext, sessionId, { answerText, inputMethod = 'text' }) {
+    const session = await this.findSessionById(sessionId);
     if (!session) throw ApiError.notFound('HR session not found');
-    if (session.userId.toString() !== userId) throw ApiError.forbidden('Access denied');
+    if (!this.checkOwnership(session.userId, userContext)) throw ApiError.forbidden('Access denied');
     if (session.status !== 'in_progress') throw ApiError.badRequest('Session is not active');
 
     const currentQuestion = session.questions[session.currentQuestionIndex];
-    if (!currentQuestion) throw ApiError.badRequest('No active question available');
+    if (!currentQuestion) throw ApiError.badRequest('No active question in this session');
 
-    const evaluation = await aiService.evaluateAnswer({
+    // Case A: Candidate is responding to an Adaptive Follow-Up Question
+    if (session.isAwaitingFollowUp && session.activeFollowUpQuestion) {
+      const followUpText = session.activeFollowUpQuestion;
+
+      const evaluation = await hrCoach.evaluateAnswerSTAR({
+        questionText: followUpText,
+        answerText,
+        category: currentQuestion.category,
+        expectedTopics: currentQuestion.expectedTopics,
+        idealAnswer: currentQuestion.idealAnswer,
+        isFollowUp: true,
+        followUpCount: 1,
+      });
+
+      // Record candidate follow-up answer in transcript
+      session.transcript.push({
+        speaker: 'candidate',
+        text: answerText,
+        timestamp: new Date(),
+        metadata: {
+          inputMethod,
+          isFollowUp: true,
+          questionNumber: currentQuestion.questionNumber,
+          evaluation,
+        },
+      });
+
+      // Clear follow-up state and increment counter
+      session.isAwaitingFollowUp = false;
+      session.activeFollowUpQuestion = null;
+      currentQuestion.followUpCount = (currentQuestion.followUpCount || 0) + 1;
+
+      // Move to next core question
+      session.currentQuestionIndex += 1;
+      const isComplete = session.currentQuestionIndex >= session.questions.length;
+      let nextQuestion = null;
+
+      if (!isComplete) {
+        const upcoming = session.questions[session.currentQuestionIndex];
+        session.transcript.push({
+          speaker: 'interviewer',
+          text: upcoming.questionText,
+          timestamp: new Date(),
+          metadata: {
+            questionNumber: upcoming.questionNumber,
+            isFollowUp: false,
+          },
+        });
+        nextQuestion = {
+          questionNumber: upcoming.questionNumber,
+          questionText: upcoming.questionText,
+          category: upcoming.category,
+          starFocus: upcoming.starFocus,
+          isFollowUp: false,
+        };
+      }
+
+      await session.save();
+
+      return {
+        evaluation,
+        isFollowUpResponse: true,
+        needsFollowUp: false,
+        followUpQuestion: null,
+        questionNumber: currentQuestion.questionNumber,
+        currentQuestionIndex: session.currentQuestionIndex,
+        totalQuestions: session.questions.length,
+        isComplete,
+        nextQuestion,
+      };
+    }
+
+    // Case B: Candidate is answering a Primary Core Question
+    const evaluation = await hrCoach.evaluateAnswerSTAR({
       questionText: currentQuestion.questionText,
       answerText,
+      category: currentQuestion.category,
       expectedTopics: currentQuestion.expectedTopics,
-      category: 'Human Resources',
-      idealAnswer: '',
+      idealAnswer: currentQuestion.idealAnswer,
+      isFollowUp: false,
+      followUpCount: currentQuestion.followUpCount || 0,
     });
 
     session.transcript.push({
@@ -121,14 +275,51 @@ class HRService {
       timestamp: new Date(),
       metadata: {
         inputMethod,
+        isFollowUp: false,
+        questionNumber: currentQuestion.questionNumber,
         evaluation,
       },
     });
 
-    session.currentQuestionIndex += 1;
+    // Check if adaptive follow-up is triggered
+    if (evaluation.needsFollowUp && evaluation.followUpQuestion && (currentQuestion.followUpCount || 0) === 0) {
+      session.isAwaitingFollowUp = true;
+      session.activeFollowUpQuestion = evaluation.followUpQuestion;
 
+      session.transcript.push({
+        speaker: 'interviewer',
+        text: evaluation.followUpQuestion,
+        timestamp: new Date(),
+        metadata: {
+          questionNumber: currentQuestion.questionNumber,
+          isFollowUp: true,
+        },
+      });
+
+      await session.save();
+
+      return {
+        evaluation,
+        isFollowUpResponse: false,
+        needsFollowUp: true,
+        followUpQuestion: evaluation.followUpQuestion,
+        questionNumber: currentQuestion.questionNumber,
+        currentQuestionIndex: session.currentQuestionIndex,
+        totalQuestions: session.questions.length,
+        isComplete: false,
+        nextQuestion: {
+          questionNumber: currentQuestion.questionNumber,
+          questionText: evaluation.followUpQuestion,
+          category: currentQuestion.category,
+          isFollowUp: true,
+        },
+      };
+    }
+
+    // No follow up required; advance to next core question
+    session.currentQuestionIndex += 1;
+    const isComplete = session.currentQuestionIndex >= session.questions.length;
     let nextQuestion = null;
-    let isComplete = session.currentQuestionIndex >= session.questions.length;
 
     if (!isComplete) {
       const upcoming = session.questions[session.currentQuestionIndex];
@@ -136,10 +327,17 @@ class HRService {
         speaker: 'interviewer',
         text: upcoming.questionText,
         timestamp: new Date(),
+        metadata: {
+          questionNumber: upcoming.questionNumber,
+          isFollowUp: false,
+        },
       });
       nextQuestion = {
         questionNumber: upcoming.questionNumber,
         questionText: upcoming.questionText,
+        category: upcoming.category,
+        starFocus: upcoming.starFocus,
+        isFollowUp: false,
       };
     }
 
@@ -147,76 +345,115 @@ class HRService {
 
     return {
       evaluation,
+      isFollowUpResponse: false,
+      needsFollowUp: false,
+      followUpQuestion: null,
       questionNumber: currentQuestion.questionNumber,
+      currentQuestionIndex: session.currentQuestionIndex,
       totalQuestions: session.questions.length,
       isComplete,
       nextQuestion,
     };
   }
 
-  async completeSession(userId, sessionId) {
-    const session = await HRSession.findOne({ sessionId });
+  /**
+   * Finalize the HR session and synthesize the full behavioral scorecard.
+   */
+  async completeSession(userContext, sessionId) {
+    const session = await this.findSessionById(sessionId);
     if (!session) throw ApiError.notFound('HR session not found');
-    if (session.userId.toString() !== userId) throw ApiError.forbidden('Access denied');
-    if (session.status !== 'in_progress') throw ApiError.badRequest('Session must be active to complete');
+    if (!this.checkOwnership(session.userId, userContext)) throw ApiError.forbidden('Access denied');
 
-    const evaluations = session.transcript
-      .filter((entry) => entry.speaker === 'candidate' && entry.metadata?.evaluation)
-      .map((entry) => entry.metadata.evaluation);
+    if (session.status === 'completed' && session.summary) {
+      return {
+        sessionId: session.sessionId,
+        status: session.status,
+        summary: session.summary,
+      };
+    }
 
-    if (!evaluations.length) throw ApiError.badRequest('No candidate responses recorded');
+    const candidateEntries = session.transcript.filter(
+      (entry) => entry.speaker === 'candidate' && entry.metadata?.evaluation
+    );
 
-    const averageScore = this.average(evaluations.map((item) => item.score));
-    const averageClarity = this.average(evaluations.map((item) => item.clarity));
-    const averageRelevance = this.average(evaluations.map((item) => item.relevance));
-    const averageCompleteness = this.average(evaluations.map((item) => item.completeness));
+    if (candidateEntries.length === 0) {
+      throw ApiError.badRequest('No candidate responses recorded in this session to evaluate');
+    }
 
-    const strengths = [];
-    const weaknesses = [];
+    const evaluations = candidateEntries.map((e) => e.metadata.evaluation);
 
-    evaluations.forEach((item) => {
-      if (item.score >= 8) strengths.push(item.feedback);
-      if (item.score <= 5) weaknesses.push(item.feedback);
+    // Synthesize final behavioral scorecard using hrCoach
+    const scorecard = await hrCoach.synthesizeFinalScorecard({
+      role: session.role,
+      difficulty: session.difficulty,
+      questions: session.questions,
+      evaluations,
     });
 
-    const recommendations = [
-      'Use the STAR method to structure behavioral answers clearly.',
-      'Practice speaking with specific examples that highlight teamwork and leadership.',
-      'Keep your responses concise and directly aligned to the question asked.',
-    ];
-
     session.status = 'completed';
-    session.summary = {
-      strengths: strengths.slice(0, 3),
-      weaknesses: weaknesses.slice(0, 3),
-      recommendations,
-      overallScore: averageScore,
-    };
+    session.summary = scorecard;
+    session.isAwaitingFollowUp = false;
+    session.activeFollowUpQuestion = null;
 
     await session.save();
 
+    logger.info(`HR session [${sessionId}] completed with score ${scorecard.overallScore}/100`);
+
     return {
       sessionId: session.sessionId,
-      overallScore: averageScore,
-      clarityScore: averageClarity,
-      relevanceScore: averageRelevance,
-      completenessScore: averageCompleteness,
-      strengths: session.summary.strengths,
-      weaknesses: session.summary.weaknesses,
-      recommendations: session.summary.recommendations,
+      status: session.status,
+      role: session.role,
+      difficulty: session.difficulty,
+      category: session.category,
+      summary: scorecard,
     };
   }
 
-  async getSession(userId, sessionId) {
-    const session = await HRSession.findOne({ sessionId });
+  /**
+   * Retrieve full session details by ID.
+   */
+  async getSession(userContext, sessionId) {
+    const session = await this.findSessionById(sessionId);
     if (!session) throw ApiError.notFound('HR session not found');
-    if (session.userId.toString() !== userId) throw ApiError.forbidden('Access denied');
-    return session;
+    if (!this.checkOwnership(session.userId, userContext)) throw ApiError.forbidden('Access denied');
+    const sessionObj = session.toObject ? session.toObject() : session;
+    return {
+      ...sessionObj,
+      sessionId: sessionObj.sessionId,
+      id: sessionObj.sessionId || sessionObj._id?.toString(),
+    };
   }
 
-  average(nums) {
-    if (!Array.isArray(nums) || nums.length === 0) return 0;
-    return Math.round((nums.reduce((sum, value) => sum + (value || 0), 0) / nums.length) * 10) / 10;
+  /**
+   * List recent HR practice sessions for candidate history.
+   */
+  async getUserSessions(userContext, { limit = 10 } = {}) {
+    const userIdentifiers = [
+      userContext.mongoId,
+      userContext._id,
+      userContext.uuid,
+      userContext.id,
+    ].filter(Boolean);
+
+    const sessions = await HRSession.find({
+      userId: { $in: userIdentifiers },
+    })
+      .sort({ createdAt: -1 })
+      .limit(Math.min(50, Number(limit) || 10))
+      .select('sessionId _id role difficulty category status summary createdAt updatedAt');
+
+    return sessions.map((s) => ({
+      id: s.sessionId || s._id?.toString(),
+      sessionId: s.sessionId || s._id?.toString(),
+      _id: s._id?.toString(),
+      role: s.role,
+      difficulty: s.difficulty,
+      category: s.category,
+      status: s.status,
+      summary: s.summary,
+      createdAt: s.createdAt,
+      updatedAt: s.updatedAt,
+    }));
   }
 }
 

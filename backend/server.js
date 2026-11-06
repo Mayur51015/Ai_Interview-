@@ -1,19 +1,20 @@
 const express = require('express');
-const helmet = require('helmet');
+const { createHelmetMiddleware } = require('./config/helmet');
 const morgan = require('morgan');
 const env = require('./config/env');
-const corsMiddleware = require('./config/cors');
+const { corsMiddleware } = require('./config/cors');
 const connectDB = require('./config/db');
 const routes = require('./routes');
 const errorHandler = require('./middleware/errorHandler');
 const { generalLimiter } = require('./middleware/rateLimiter');
+const sensitiveDataMasker = require('./middleware/sensitiveDataMasker');
 const logger = require('./utils/logger');
 
 /**
  * MaVi AI Interview Platform — Server Entry Point
  *
  * Bootstraps Express with:
- * 1. Security middleware (helmet, cors, rate limiting)
+ * 1. Security middleware (helmet CSP, multi-origin CORS, rate limiting, sensitive data masking)
  * 2. Request parsing (JSON, URL-encoded)
  * 3. Logging (morgan in dev)
  * 4. API routes under /api/v1
@@ -23,10 +24,20 @@ const logger = require('./utils/logger');
 
 const app = express();
 
+// Trust reverse proxy (e.g. Nginx, Cloudflare) for rate limiting & secure cookies
+app.set('trust proxy', 1);
+
 // ─── Security Middleware ────────────────────────────────
-app.use(helmet());              // Security headers
-app.use(corsMiddleware);        // CORS
-app.use(generalLimiter);        // General rate limiting
+app.use(createHelmetMiddleware()); // Production-hardened Helmet with CSP
+app.use(corsMiddleware);          // Multi-origin CORS allowlist
+app.use(generalLimiter);          // General distributed rate limiting
+app.use(sensitiveDataMasker);     // Outbound credential & PII masker
+
+// ─── CSP Violation Reporting ────────────────────────────
+app.post('/api/v1/csp-report', express.json({ type: ['application/json', 'application/csp-report'] }), (req, res) => {
+  logger.warn('[CSP REPORT]', req.body);
+  res.status(204).end();
+});
 
 // ─── Body Parsing ───────────────────────────────────────
 app.use(express.json({ limit: '10mb' }));
@@ -98,6 +109,10 @@ process.on('uncaughtException', (err) => {
   process.exit(1);
 });
 
-startServer();
+if (require.main === module) {
+  startServer();
+}
 
 module.exports = app;
+module.exports.app = app;
+module.exports.startServer = startServer;

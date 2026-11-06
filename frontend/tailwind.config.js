@@ -8,44 +8,71 @@ export default {
   theme: {
     extend: {
       colors: {
+        brand: {
+          navy: '#1E3A5F',
+          blue: '#2563EB',
+          light: '#F5F7FA',
+        },
+        navy: {
+          50: '#F0F4F8',
+          100: '#D9E2EC',
+          200: '#BCCCDC',
+          300: '#9FB3C8',
+          400: '#627D98',
+          500: '#334E68',
+          600: '#1E3A5F',
+          700: '#172E4C',
+          800: '#102033',
+          900: '#0B1522',
+        },
         primary: {
-          50: '#eef2ff',
-          100: '#e0e7ff',
-          200: '#c7d2fe',
-          300: '#a5b4fc',
-          400: '#818cf8',
-          500: '#6366f1',
-          600: '#4f46e5',
-          700: '#4338ca',
-          800: '#3730a3',
-          900: '#312e81',
-          950: '#1e1b4b',
+          50: '#eff6ff',
+          100: '#dbeafe',
+          200: '#bfdbfe',
+          300: '#93c5fd',
+          400: '#60a5fa',
+          500: '#2563eb', // secondary blue
+          600: '#1e3a5f', // primary navy
+          700: '#172e4c',
+          800: '#102033',
+          900: '#0b1522',
+          950: '#060c14',
         },
         accent: {
-          50: '#fdf4ff',
-          100: '#fae8ff',
-          200: '#f5d0fe',
-          300: '#f0abfc',
-          400: '#e879f9',
-          500: '#d946ef',
-          600: '#c026d3',
-          700: '#a21caf',
-          800: '#86198f',
-          900: '#701a75',
+          50: '#eff6ff',
+          100: '#dbeafe',
+          200: '#bfdbfe',
+          300: '#93c5fd',
+          400: '#60a5fa',
+          500: '#2563eb',
+          600: '#1d4ed8',
+          700: '#1e40af',
+          800: '#1e3a8a',
+          900: '#172554',
         },
         surface: {
-          50: '#f8fafc',
-          100: '#f1f5f9',
-          200: '#e2e8f0',
-          300: '#cbd5e1',
-          400: '#94a3b8',
-          500: '#64748b',
+          50: '#F5F7FA', // Page background
+          100: '#EDF1F7',
+          200: '#E2E8F0', // Border
+          300: '#CBD5E1',
+          400: '#94A3B8',
+          500: '#64748B', // Secondary text
           600: '#475569',
           700: '#334155',
-          800: '#1e293b',
-          900: '#0f172a',
-          950: '#020617',
+          800: '#1E293B', // Dark card
+          900: '#0F172A', // Dark surface
+          950: '#0A0F1D', // Dark background
         },
+      },
+      boxShadow: {
+        '2xs': '0 1px 1px 0 rgba(0, 0, 0, 0.03)',
+        xs: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
+      },
+      backdropBlur: {
+        xs: '2px',
+      },
+      borderWidth: {
+        3: '3px',
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],

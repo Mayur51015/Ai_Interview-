@@ -8,7 +8,12 @@ const codeSubmissionSchema = new mongoose.Schema(
     userId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      required: false,
+      index: true,
+    },
+    userUuid: {
+      type: String,
+      required: false,
       index: true,
     },
     problemTitle: {
@@ -48,5 +53,6 @@ const codeSubmissionSchema = new mongoose.Schema(
 );
 
 codeSubmissionSchema.index({ userId: 1, createdAt: -1 });
+codeSubmissionSchema.index({ userUuid: 1, createdAt: -1 });
 
 module.exports = mongoose.model('CodeSubmission', codeSubmissionSchema);

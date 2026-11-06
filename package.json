@@ -1,0 +1,20 @@
+{
+  "name": "mavi-ai-interview",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MaVi AI Interview Platform",
+  "scripts": {
+    "setup": "npm --prefix backend ci && npm --prefix frontend ci",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "start:backend": "npm --prefix backend start",
+    "build:frontend": "npm --prefix frontend run build",
+    "lint:frontend": "npm --prefix frontend run lint",
+    "db:migrate": "node backend/migrations/migrate.js",
+    "db:seed": "node backend/scripts/migrate_mongo_to_mysql.js",
+    "verify:env": "node backend/scripts/verify_production_env.js",
+    "admin:promote": "node backend/scripts/promote_admin.js",
+    "password:reset": "node backend/scripts/reset_user_password.js"
+  }
+}
+

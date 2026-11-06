@@ -2,49 +2,81 @@ const resumeService = require('../services/resume.service');
 const ApiResponse = require('../utils/apiResponse');
 
 /**
- * Resume Controller — handles resume upload, analysis, and skill gap endpoints.
+ * Resume Controller — Handles AI resume upload, structured analysis,
+ * JD matching, and tailored interview question generation.
  */
 class ResumeController {
   /**
    * POST /api/v1/resume/upload
-   * Upload and analyze a resume
+   * Upload and analyze a resume file with Gemini
    */
   async uploadResume(req, res, next) {
     try {
-      const analysis = await resumeService.analyzeResume(req.user._id, req.file);
-      return ApiResponse.success(res, 200, 'Resume analyzed successfully', { analysis });
+      const targetRole = req.body.targetRole || 'Software Engineer';
+      const analysis = await resumeService.analyzeResume(req.user.id, req.file, targetRole);
+      return ApiResponse.success(res, 200, 'Resume uploaded and analyzed successfully', { analysis });
     } catch (error) {
       next(error);
     }
   }
 
   /**
-   * POST /api/v1/resume/generate-questions
-   * Generate personalized interview questions from resume skills
+   * POST /api/v1/resume/match-jd
+   * Match user's resume against a Job Description
    */
-  async generateQuestionSet(req, res, next) {
+  async matchJobDescription(req, res, next) {
     try {
-      const { skills, targetRole, difficulty, totalQuestions } = req.body;
-      const questionSet = await resumeService.generateQuestionSet(req.user._id, {
-        skills: skills || [],
-        targetRole: targetRole || 'Fresher',
-        difficulty: difficulty || 'beginner',
-        totalQuestions: totalQuestions || 5,
+      const { jobDescription, targetRole, resumeText } = req.body;
+      const matchResult = await resumeService.matchJobDescription(req.user.id, {
+        jobDescription,
+        targetRole,
+        resumeText,
       });
-      return ApiResponse.success(res, 200, 'Personalized question set generated', { questionSet });
+      return ApiResponse.success(res, 200, 'Job description match analysis completed', { match: matchResult });
     } catch (error) {
       next(error);
     }
   }
 
   /**
-   * POST /api/v1/resume/skill-gap
-   * Get skill gap analysis based on provided skills list
+   * POST /api/v1/resume/tailored-questions
+   * Generate interview questions directly linked to resume bullet points
+   */
+  async generateTailoredQuestions(req, res, next) {
+    try {
+      const { targetRole, count, resumeText } = req.body;
+      const questionSet = await resumeService.generateTailoredQuestions(req.user.id, {
+        targetRole,
+        count,
+        resumeText,
+      });
+      return ApiResponse.success(res, 200, 'Tailored interview questions generated', questionSet);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * GET /api/v1/resume/latest
+   * Fetch user's most recent analyzed resume
+   */
+  async getLatestAnalysis(req, res, next) {
+    try {
+      const analysis = await resumeService.getLatestAnalysis(req.user.id);
+      return ApiResponse.success(res, 200, 'Latest resume analysis retrieved', { analysis });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * POST /api/v1/resume/gap-analysis
+   * Skill gap analysis vs historical interview performance
    */
   async getSkillGap(req, res, next) {
     try {
       const { skills } = req.body;
-      const analysis = await resumeService.getSkillGapAnalysis(req.user._id, skills || []);
+      const analysis = await resumeService.getSkillGap(req.user.id, skills || [], req.user.mongoId);
       return ApiResponse.success(res, 200, 'Skill gap analysis retrieved', { analysis });
     } catch (error) {
       next(error);

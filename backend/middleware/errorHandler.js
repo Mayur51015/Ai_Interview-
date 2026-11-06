@@ -1,6 +1,7 @@
 const logger = require('../utils/logger');
 const ApiResponse = require('../utils/apiResponse');
 const ApiError = require('../utils/apiError');
+const { sanitizeString, sanitizeObject } = require('../utils/sensitiveDataSanitizer');
 
 /**
  * Global error handling middleware.
@@ -9,20 +10,23 @@ const ApiError = require('../utils/apiError');
  * Must be registered AFTER all routes in Express.
  */
 const errorHandler = (err, req, res, next) => {
-  // Log the error
+  // Log the error with sensitive data redacted
+  const safeMessage = sanitizeString(err.message || 'Unknown Error');
+  const safeStack = err.stack ? sanitizeString(err.stack) : safeMessage;
+
   if (err instanceof ApiError && err.isOperational) {
     // Operational errors are expected — log at warn level
-    logger.warn(`${err.statusCode} - ${err.message} - ${req.originalUrl} - ${req.method}`);
+    logger.warn(`${err.statusCode} - ${safeMessage} - ${req.originalUrl} - ${req.method}`);
   } else {
-    // Programming errors — log full stack
-    logger.error(err.stack || err.message);
+    // Programming errors — log sanitized stack
+    logger.error(safeStack);
   }
 
   // Mongoose validation error
   if (err.name === 'ValidationError') {
     const errors = Object.values(err.errors).map((e) => ({
       field: e.path,
-      message: e.message,
+      message: sanitizeString(e.message),
     }));
     return ApiResponse.error(res, 400, 'Validation failed', errors);
   }
@@ -40,14 +44,19 @@ const errorHandler = (err, req, res, next) => {
 
   // Our custom ApiError
   if (err instanceof ApiError) {
-    return ApiResponse.error(res, err.statusCode, err.message, err.errors);
+    return ApiResponse.error(
+      res,
+      err.statusCode,
+      safeMessage,
+      err.errors ? sanitizeObject(err.errors) : []
+    );
   }
 
   // Unknown errors — don't leak details in production
   const statusCode = err.statusCode || 500;
   const message = process.env.NODE_ENV === 'production'
     ? 'Something went wrong'
-    : err.message || 'Something went wrong';
+    : safeMessage;
 
   return ApiResponse.error(res, statusCode, message);
 };

@@ -16,13 +16,10 @@ const { authLimiter } = require('../middleware/rateLimiter');
  * GET    /me        — Get current user (requires auth)
  */
 
-// Apply rate limiting to auth endpoints
-router.use(authLimiter);
-
-// Public routes
-router.post('/register', registerRules, validate, authController.register);
-router.post('/login', loginRules, validate, authController.login);
-router.post('/refresh', refreshTokenRules, validate, authController.refresh);
+// Public routes (rate limited to prevent brute force)
+router.post('/register', authLimiter, registerRules, validate, authController.register);
+router.post('/login', authLimiter, loginRules, validate, authController.login);
+router.post('/refresh', authLimiter, refreshTokenRules, validate, authController.refresh);
 
 // Protected routes
 router.post('/logout', authenticate, authController.logout);

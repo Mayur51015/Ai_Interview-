@@ -3,7 +3,7 @@ const router = express.Router();
 const profileController = require('../controllers/profile.controller');
 const { updateProfileRules, profileIdRules } = require('../validators/profile.validator');
 const validate = require('../middleware/validate');
-const { authenticate } = require('../middleware/auth');
+const { authenticate, requirePermission } = require('../middleware/auth');
 
 /**
  * Profile Routes
@@ -11,10 +11,10 @@ const { authenticate } = require('../middleware/auth');
  */
 
 // Get own profile (authenticated)
-router.get('/me', authenticate, profileController.getMyProfile);
+router.get('/me', authenticate, requirePermission('profile.read'), profileController.getMyProfile);
 
 // Update own profile (authenticated)
-router.put('/me', authenticate, updateProfileRules, validate, profileController.updateProfile);
+router.put('/me', authenticate, requirePermission('profile.update'), updateProfileRules, validate, profileController.updateProfile);
 
 // Get public profile (no auth required)
 router.get('/:userId', profileIdRules, validate, profileController.getPublicProfile);

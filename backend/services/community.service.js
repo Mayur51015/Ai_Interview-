@@ -101,16 +101,13 @@ class CommunityService {
   /**
    * Update a post (only by the author).
    */
-  async updatePost(userId, postId, updates) {
+  async updatePost(userContext, postId, updates) {
     const post = await Post.findById(postId);
-
-    if (!post) {
-      throw ApiError.notFound('Post not found');
-    }
-
-    if (post.author.toString() !== userId) {
-      throw ApiError.forbidden('You can only edit your own posts');
-    }
+    if (!post) throw ApiError.notFound('Post not found');
+    const uId = userContext._id || userContext.mongoId || userContext.id || userContext;
+    const isAuthor = post.author.toString() === uId.toString();
+    const isMod = userContext.permissions && userContext.permissions.includes('community.moderate');
+    if (!isAuthor && !isMod) throw ApiError.forbidden('You can only edit your own posts');
 
     const allowedFields = ['title', 'content', 'tags'];
     for (const key of allowedFields) {
@@ -127,16 +124,13 @@ class CommunityService {
   /**
    * Delete a post (soft delete via isVisible, only by author).
    */
-  async deletePost(userId, postId) {
+  async deletePost(userContext, postId) {
     const post = await Post.findById(postId);
-
-    if (!post) {
-      throw ApiError.notFound('Post not found');
-    }
-
-    if (post.author.toString() !== userId) {
-      throw ApiError.forbidden('You can only delete your own posts');
-    }
+    if (!post) throw ApiError.notFound('Post not found');
+    const uId = userContext._id || userContext.mongoId || userContext.id || userContext;
+    const isAuthor = post.author.toString() === uId.toString();
+    const isMod = userContext.permissions && userContext.permissions.includes('community.moderate');
+    if (!isAuthor && !isMod) throw ApiError.forbidden('You do not have permission to delete this post');
 
     post.isVisible = false;
     await post.save();
@@ -247,9 +241,10 @@ class CommunityService {
       throw ApiError.notFound('Comment not found');
     }
 
-    if (comment.author.toString() !== userId) {
-      throw ApiError.forbidden('You can only delete your own comments');
-    }
+    const uId = userId._id || userId.mongoId || userId.id || userId;
+    const isAuthor = comment.author.toString() === uId.toString();
+    const isMod = userId.permissions && userId.permissions.includes('community.moderate');
+    if (!isAuthor && !isMod) throw ApiError.forbidden('You do not have permission to delete this comment');
 
     comment.isVisible = false;
     await comment.save();

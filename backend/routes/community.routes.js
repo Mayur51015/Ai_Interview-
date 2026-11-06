@@ -10,13 +10,13 @@ const {
   listPostsRules,
 } = require('../validators/community.validator');
 const validate = require('../middleware/validate');
-const { authenticate } = require('../middleware/auth');
+const { authenticate, requirePermission } = require('../middleware/auth');
 
 /**
  * Community Routes
  * Prefix: /api/v1/community
  *
- * Read routes are public, write routes require authentication.
+ * Read routes are public, write routes require authentication & permissions.
  */
 
 // ── Public Routes ────────────────────────────────────────
@@ -57,6 +57,7 @@ router.get(
 router.post(
   '/posts',
   authenticate,
+  requirePermission('community.post'),
   createPostRules,
   validate,
   communityController.createPost
@@ -66,12 +67,13 @@ router.post(
 router.put(
   '/posts/:id',
   authenticate,
+  requirePermission('community.post'),
   updatePostRules,
   validate,
   communityController.updatePost
 );
 
-// Delete a post
+// Delete a post (Author or Moderator)
 router.delete(
   '/posts/:id',
   authenticate,
@@ -93,6 +95,7 @@ router.post(
 router.post(
   '/posts/:id/comments',
   authenticate,
+  requirePermission('community.post'),
   addCommentRules,
   validate,
   communityController.addComment

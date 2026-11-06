@@ -53,7 +53,7 @@ export default function InterviewPage() {
       const res = await interviewAPI.complete(interview._id);
       setReport(res.data.data.report);
       setState(STATES.COMPLETE);
-    } catch (err) { toast.error('Failed to complete'); setState(STATES.RESULT); }
+    } catch { toast.error('Failed to complete'); setState(STATES.RESULT); }
   };
 
   // ── SETUP ──

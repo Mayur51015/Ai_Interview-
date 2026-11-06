@@ -2,7 +2,7 @@ const communityService = require('../services/community.service');
 const ApiResponse = require('../utils/apiResponse');
 
 /**
- * Community Controller — handles posts, comments, and likes.
+ * Community Controller — handles community post & comment endpoints.
  */
 class CommunityController {
   // ── Posts ───────────────────────────────────────────────
@@ -10,8 +10,14 @@ class CommunityController {
   async createPost(req, res, next) {
     try {
       const { title, content, type, tags } = req.body;
-      const post = await communityService.createPost(req.user._id, { title, content, type, tags });
-      return ApiResponse.created(res, 'Post created', { post });
+      const post = await communityService.createPost(req.user._id, {
+        title,
+        content,
+        type,
+        tags,
+      });
+
+      return ApiResponse.created(res, 'Post created successfully', { post });
     } catch (error) {
       next(error);
     }
@@ -19,7 +25,7 @@ class CommunityController {
 
   async getPost(req, res, next) {
     try {
-      const post = await communityService.getPost(req.params.id);
+      const post = await communityService.getPostById(req.params.id);
       return ApiResponse.success(res, 200, 'Post retrieved', { post });
     } catch (error) {
       next(error);
@@ -28,13 +34,15 @@ class CommunityController {
 
   async listPosts(req, res, next) {
     try {
-      const { page, limit, type, tag } = req.query;
+      const { page, limit, type, tag, sort } = req.query;
       const result = await communityService.listPosts({
-        page: parseInt(page) || 1,
-        limit: parseInt(limit) || 10,
+        page: parseInt(page, 10) || 1,
+        limit: parseInt(limit, 10) || 10,
         type,
         tag,
+        sort,
       });
+
       return ApiResponse.success(res, 200, 'Posts retrieved', result.posts, result.pagination);
     } catch (error) {
       next(error);
@@ -43,8 +51,14 @@ class CommunityController {
 
   async updatePost(req, res, next) {
     try {
-      const post = await communityService.updatePost(req.user._id, req.params.id, req.body);
-      return ApiResponse.success(res, 200, 'Post updated', { post });
+      const { title, content, tags } = req.body;
+      const post = await communityService.updatePost(req.user, req.params.id, {
+        title,
+        content,
+        tags,
+      });
+
+      return ApiResponse.success(res, 200, 'Post updated successfully', { post });
     } catch (error) {
       next(error);
     }
@@ -52,7 +66,7 @@ class CommunityController {
 
   async deletePost(req, res, next) {
     try {
-      const result = await communityService.deletePost(req.user._id, req.params.id);
+      const result = await communityService.deletePost(req.user, req.params.id);
       return ApiResponse.success(res, 200, result.message);
     } catch (error) {
       next(error);
@@ -85,8 +99,8 @@ class CommunityController {
     try {
       const { page, limit } = req.query;
       const result = await communityService.getComments(req.params.id, {
-        page: parseInt(page) || 1,
-        limit: parseInt(limit) || 20,
+        page: parseInt(page, 10) || 1,
+        limit: parseInt(limit, 10) || 20,
       });
       return ApiResponse.success(res, 200, 'Comments retrieved', result.comments, result.pagination);
     } catch (error) {
@@ -96,7 +110,7 @@ class CommunityController {
 
   async deleteComment(req, res, next) {
     try {
-      const result = await communityService.deleteComment(req.user._id, req.params.id, req.params.commentId);
+      const result = await communityService.deleteComment(req.user, req.params.id, req.params.commentId);
       return ApiResponse.success(res, 200, result.message);
     } catch (error) {
       next(error);
@@ -118,9 +132,10 @@ class CommunityController {
     try {
       const { page, limit } = req.query;
       const result = await communityService.getUserPosts(req.params.userId, {
-        page: parseInt(page) || 1,
-        limit: parseInt(limit) || 10,
+        page: parseInt(page, 10) || 1,
+        limit: parseInt(limit, 10) || 10,
       });
+
       return ApiResponse.success(res, 200, 'User posts retrieved', result.posts, result.pagination);
     } catch (error) {
       next(error);

@@ -1,7 +1,17 @@
 const liveService = require('../services/live.service');
+const { getIceServers } = require('../config/webrtc');
 const ApiResponse = require('../utils/apiResponse');
 
 class LiveController {
+  async getIceServers(req, res, next) {
+    try {
+      const config = getIceServers(req.user);
+      return ApiResponse.success(res, 200, 'ICE servers retrieved successfully', config);
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async createSession(req, res, next) {
     try {
       const { category, role, difficulty, totalQuestions } = req.body;

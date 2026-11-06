@@ -1,6 +1,10 @@
 const express = require('express');
 const router = express.Router();
 
+const mysqlService = require('../services/mysql.service');
+const mongodbService = require('../services/mongodb.service');
+const supabaseService = require('../services/supabase.service');
+
 // Import route modules
 const authRoutes = require('./auth.routes');
 const interviewRoutes = require('./interview.routes');
@@ -12,31 +16,59 @@ const resumeRoutes = require('./resume.routes');
 const aiRoutes = require('./ai.routes');
 const codeRoutes = require('./code.routes');
 const hrRoutes = require('./hr.routes');
+const fileRoutes = require('./file.routes');
+const recruiterRoutes = require('./recruiter.routes');
+const adminRoutes = require('./admin.routes');
+const matchingRoutes = require('./matching.routes');
+const evaluationRoutes = require('./evaluation.routes');
+const notificationRoutes = require('./notification.routes');
 
 /**
  * Route Aggregator — mounts all sub-routers under /api/v1.
  */
 
-// Health check endpoint
-router.get('/health', (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: 'MaVi AI Interview API is running',
+// Health check endpoint with hybrid database health status
+router.get('/health', async (req, res) => {
+  const [mysqlHealth, mongoHealth, supabaseHealth] = await Promise.all([
+    mysqlService.healthCheck(),
+    mongodbService.healthCheck(),
+    supabaseService.healthCheck(),
+  ]);
+
+  const allHealthy =
+    mysqlHealth.status === 'healthy' &&
+    mongoHealth.status === 'healthy' &&
+    supabaseHealth.status === 'healthy';
+
+  res.status(allHealthy ? 200 : 503).json({
+    success: allHealthy,
+    message: allHealthy ? 'MaVi AI Interview API & Hybrid Databases are healthy' : 'One or more databases are degraded',
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV || 'development',
+    databases: {
+      mysql: mysqlHealth,
+      mongodb: mongoHealth,
+      supabase: supabaseHealth,
+    },
   });
 });
 
 // Mount route modules
-router.use('/auth', authRoutes);            // Phase 2
-router.use('/interviews', interviewRoutes); // Phase 3
-router.use('/live', liveRoutes);           // Phase 4 live interview
-router.use('/code', codeRoutes);           // Phase 1 coding playground
-router.use('/hr', hrRoutes);               // Phase 2 HR simulator
-router.use('/progress', progressRoutes);    // Phase 4
-router.use('/community', communityRoutes);  // Phase 5
-router.use('/profiles', profileRoutes);     // Phase 5
-router.use('/resume', resumeRoutes);        // Phase 6
-router.use('/ai', aiRoutes);                // Phase 2 foundation
+router.use('/auth', authRoutes);
+router.use('/interviews', interviewRoutes);
+router.use('/live', liveRoutes);
+router.use('/code', codeRoutes);
+router.use('/hr', hrRoutes);
+router.use('/progress', progressRoutes);
+router.use('/community', communityRoutes);
+router.use('/profiles', profileRoutes);
+router.use('/resume', resumeRoutes);
+router.use('/ai', aiRoutes);
+router.use('/files', fileRoutes);
+router.use('/recruiter', recruiterRoutes);
+router.use('/admin', adminRoutes);
+router.use('/live-connect', matchingRoutes);
+router.use('/evaluations', evaluationRoutes);
+router.use('/notifications', notificationRoutes);
 
 module.exports = router;

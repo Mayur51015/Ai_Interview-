@@ -11,7 +11,11 @@ class ProgressController {
    */
   async getDashboard(req, res, next) {
     try {
-      const data = await progressService.getDashboard(req.user._id);
+      const targetUserId = req.user?._id || req.user?.mongoId;
+      if (!targetUserId) {
+        throw ApiError.unauthorized('User progress context not found');
+      }
+      const data = await progressService.getDashboard(targetUserId);
       return ApiResponse.success(res, 200, 'Dashboard data retrieved', data);
     } catch (error) {
       next(error);
@@ -24,8 +28,12 @@ class ProgressController {
    */
   async getScoreTrend(req, res, next) {
     try {
+      const targetUserId = req.user?._id || req.user?.mongoId;
+      if (!targetUserId) {
+        throw ApiError.unauthorized('User progress context not found');
+      }
       const limit = parseInt(req.query.limit) || 20;
-      const data = await progressService.getScoreTrend(req.user._id, limit);
+      const data = await progressService.getScoreTrend(targetUserId, limit);
       return ApiResponse.success(res, 200, 'Score trend retrieved', data);
     } catch (error) {
       next(error);

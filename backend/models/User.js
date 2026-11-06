@@ -3,13 +3,17 @@ const bcrypt = require('bcryptjs');
 const { USER_ROLES } = require('../utils/constants');
 
 /**
- * User Schema — handles authentication credentials.
- * Separated from Profile to keep auth concerns isolated.
- *
- * Indexes: email (unique), role
+ * User Schema — handles authentication credentials & MongoDB identity.
+ * Supports hybrid canonical mapping to Supabase UUID and MySQL.
  */
 const userSchema = new mongoose.Schema(
   {
+    supabaseId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      index: true,
+    },
     name: {
       type: String,
       required: [true, 'Name is required'],
@@ -27,7 +31,6 @@ const userSchema = new mongoose.Schema(
     },
     password: {
       type: String,
-      required: [true, 'Password is required'],
       minlength: [6, 'Password must be at least 6 characters'],
       select: false, // Excluded from queries by default
     },
@@ -53,16 +56,13 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-// Index for faster queries
-userSchema.index({ email: 1 });
 userSchema.index({ role: 1 });
 
 /**
- * Pre-save hook: hash password before saving.
- * Only runs when password field is modified.
+ * Pre-save hook: hash password before saving if present and modified.
  */
 userSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) return next();
+  if (!this.password || !this.isModified('password')) return next();
   const salt = await bcrypt.genSalt(12);
   this.password = await bcrypt.hash(this.password, salt);
   next();
@@ -72,6 +72,7 @@ userSchema.pre('save', async function (next) {
  * Instance method: compare candidate password with stored hash.
  */
 userSchema.methods.comparePassword = async function (candidatePassword) {
+  if (!this.password) return false;
   return bcrypt.compare(candidatePassword, this.password);
 };
 
