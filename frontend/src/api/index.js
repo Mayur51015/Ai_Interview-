@@ -81,6 +81,9 @@ export const filesAPI = {
 
 export const codeAPI = {
   run: (payload) => api.post('/code/run', payload),
+  execute: (payload) => api.post('/code/run', payload),
+  getSubmissions: (params) => api.get('/code/submissions', { params }),
+  getSubmissionById: (id) => api.get(`/code/submissions/${id}`),
 };
 
 export const hrAPI = {

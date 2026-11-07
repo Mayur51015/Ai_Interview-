@@ -1,6 +1,17 @@
 const { body } = require('express-validator');
 
-const allowedLanguages = ['javascript', 'python', 'java', 'cpp'];
+const allowedLanguages = [
+  'javascript',
+  'typescript',
+  'python',
+  'java',
+  'cpp',
+  'c',
+  'sql',
+  'go',
+  'csharp',
+  'r',
+];
 
 const codeRunRules = [
   body('language')
@@ -13,14 +24,17 @@ const codeRunRules = [
     .trim()
     .notEmpty()
     .withMessage('Source code is required')
-    .isLength({ min: 5, max: 20000 })
-    .withMessage('Source code must be between 5 and 20000 characters'),
+    .isLength({ min: 1, max: 50000 })
+    .withMessage('Source code must be between 1 and 50000 characters'),
   body('problemTitle')
+    .optional()
     .trim()
-    .notEmpty()
-    .withMessage('Problem title is required')
-    .isLength({ min: 3, max: 200 })
-    .withMessage('Problem title must be between 3 and 200 characters'),
+    .isLength({ min: 1, max: 200 })
+    .withMessage('Problem title must be between 1 and 200 characters'),
+  body('input')
+    .optional()
+    .isString()
+    .withMessage('Standard input must be a string'),
   body('tests')
     .optional()
     .isArray({ max: 10 })

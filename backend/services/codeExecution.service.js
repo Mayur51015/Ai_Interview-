@@ -16,16 +16,27 @@ const MAX_QUEUE_WAIT_MS = 20000;    // 20.0 seconds maximum queue wait time
 const MAX_CONCURRENT_JOBS = 3;      // Max concurrent sandboxed runners
 
 const JUDGE0_LANGUAGE_IDS = {
-  javascript: parseInt(process.env.JUDGE0_JS_ID, 10) || 63, // Node.js
-  python: parseInt(process.env.JUDGE0_PY_ID, 10) || 71,     // Python 3
-  java: parseInt(process.env.JUDGE0_JAVA_ID, 10) || 62,     // Java OpenJDK
-  cpp: parseInt(process.env.JUDGE0_CPP_ID, 10) || 54,       // C++ GCC
+  javascript: parseInt(process.env.JUDGE0_JS_ID, 10) || 63, // Node.js 12.14.0
+  typescript: parseInt(process.env.JUDGE0_TS_ID, 10) || 74, // TypeScript 3.7.4
+  python: parseInt(process.env.JUDGE0_PY_ID, 10) || 71,     // Python 3.8.1
+  java: parseInt(process.env.JUDGE0_JAVA_ID, 10) || 62,     // Java OpenJDK 13.0.1
+  cpp: parseInt(process.env.JUDGE0_CPP_ID, 10) || 54,       // C++ GCC 9.2.0
+  c: parseInt(process.env.JUDGE0_C_ID, 10) || 50,           // C GCC 9.2.0
+  go: parseInt(process.env.JUDGE0_GO_ID, 10) || 60,         // Go 1.13.5
+  csharp: parseInt(process.env.JUDGE0_CS_ID, 10) || 51,     // C# Mono 6.6.0
+  r: parseInt(process.env.JUDGE0_R_ID, 10) || 80,           // R 4.0.0
+  sql: parseInt(process.env.JUDGE0_SQL_ID, 10) || 82,       // SQLite 3.27.2
 };
 
 // Pinned, trusted minimal runtime images
 const SUPPORTED_LANGUAGES = {
   javascript: {
     extension: 'js',
+    image: 'node:20.18.0-alpine3.20',
+    command: (filename) => `node /workspace/${filename}`,
+  },
+  typescript: {
+    extension: 'ts',
     image: 'node:20.18.0-alpine3.20',
     command: (filename) => `node /workspace/${filename}`,
   },
@@ -43,6 +54,31 @@ const SUPPORTED_LANGUAGES = {
     extension: 'cpp',
     image: 'gcc:14.2.0-alpine3.20',
     command: (filename) => `g++ -O2 /workspace/${filename} -o /tmp/main && /tmp/main`,
+  },
+  c: {
+    extension: 'c',
+    image: 'gcc:14.2.0-alpine3.20',
+    command: (filename) => `gcc -O2 /workspace/${filename} -o /tmp/main && /tmp/main`,
+  },
+  go: {
+    extension: 'go',
+    image: 'golang:1.23-alpine3.20',
+    command: (filename) => `go run /workspace/${filename}`,
+  },
+  csharp: {
+    extension: 'cs',
+    image: 'mcr.microsoft.com/dotnet/sdk:8.0-alpine',
+    command: (filename) => `dotnet run /workspace/${filename}`,
+  },
+  r: {
+    extension: 'r',
+    image: 'r-base:4.4.1',
+    command: (filename) => `Rscript /workspace/${filename}`,
+  },
+  sql: {
+    extension: 'sql',
+    image: 'alpine:3.20',
+    command: (filename) => `sqlite3 /tmp/db.sqlite < /workspace/${filename}`,
   },
 };
 
@@ -77,7 +113,7 @@ class CodeExecutionService {
    * @param {string|object} userIdentity - MongoDB ObjectId string or user context { id, mongoId }
    * @param {object} payload - { language, source, problemTitle, tests }
    */
-  async executeCode(userIdentity, { language, source, problemTitle, tests = [] }) {
+  async executeCode(userIdentity, { language, source, problemTitle, tests = [], input = '' }) {
     if (!SUPPORTED_LANGUAGES[language]) {
       throw ApiError.badRequest(`Unsupported language: ${language}. Supported languages: ${Object.keys(SUPPORTED_LANGUAGES).join(', ')}`);
     }
@@ -85,6 +121,11 @@ class CodeExecutionService {
     if (!source || typeof source !== 'string' || source.trim().length === 0) {
       throw ApiError.badRequest('Source code is required');
     }
+
+    // Support single stdin string if tests array is not provided
+    const effectiveTests = (Array.isArray(tests) && tests.length > 0)
+      ? tests
+      : [{ input: input || '', expectedOutput: '' }];
 
     // Resolve identity consistently
     let mongoUserId = null;
@@ -116,7 +157,7 @@ class CodeExecutionService {
     }
 
     // Submit to isolated queue
-    const executionResult = await this.enqueue({ language, source, tests });
+    const executionResult = await this.enqueue({ language, source, tests: effectiveTests });
 
     let submissionId = null;
     try {
