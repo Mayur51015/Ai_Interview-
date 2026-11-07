@@ -2,6 +2,7 @@ import api from './axios';
 
 export const liveAPI = {
   getIceServers: () => api.get('/live/ice-servers'),
+  getActiveSession: () => api.get('/live/active'),
   createSession: (data) => api.post('/live/session', data),
   startSession: (roomId) => {
     if (!roomId || roomId === 'undefined' || roomId === 'null') return Promise.reject(new Error('Valid room ID is required'));

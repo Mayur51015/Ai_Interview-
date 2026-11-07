@@ -10,7 +10,20 @@ const logger = require('../utils/logger');
 
 // Disconnect grace timers: map of `${roomId}:${userId}` -> NodeJS.Timeout
 const disconnectTimers = new Map();
+// Room lifecycles: map of `roomId` -> { status: 'SCHEDULED' | 'ACTIVE' | 'TEMPORARILY_DISCONNECTED' | 'COMPLETED' | 'CANCELLED', updatedAt: Date }
+const roomLifecycles = new Map();
 let ioInstance = null;
+
+/**
+ * Canonical Room Lifecycle States
+ */
+const ROOM_LIFECYCLE = {
+  SCHEDULED: 'SCHEDULED',
+  ACTIVE: 'ACTIVE',
+  TEMPORARILY_DISCONNECTED: 'TEMPORARILY_DISCONNECTED',
+  COMPLETED: 'COMPLETED',
+  CANCELLED: 'CANCELLED',
+};
 
 /**
  * Verifies if the connecting user is an authorized participant for the given roomId.
@@ -19,7 +32,7 @@ let ioInstance = null;
  */
 async function verifyRoomAccess(user, roomId) {
   if (!roomId) {
-    return { allowed: false, reason: 'roomId is required to join an interview room' };
+    return { allowed: false, reason: 'roomId is required to join an interview room', code: 'BAD_REQUEST' };
   }
 
   const isAdmin = user.role === 'ADMIN' || (user.roles && user.roles.some((r) => ['Admin', 'ADMIN', 'Super Admin'].includes(r)));
@@ -32,6 +45,23 @@ async function verifyRoomAccess(user, roomId) {
     );
 
     if (liveReq) {
+      // Re-entry authorization: verify status is still eligible
+      if (liveReq.status === 'completed') {
+        return {
+          allowed: false,
+          reason: 'This live interview has been completed and concluded. Re-entry is no longer permitted.',
+          code: 'INTERVIEW_COMPLETED',
+        };
+      }
+
+      if (['cancelled', 'expired', 'no_match'].includes(liveReq.status)) {
+        return {
+          allowed: false,
+          reason: `This interview has been ${liveReq.status}. Re-entry is not permitted.`,
+          code: 'INTERVIEW_CANCELLED',
+        };
+      }
+
       const isFresher = liveReq.fresher_id === user.id;
       const isRecruiter = liveReq.assigned_recruiter_id === user.id;
 
@@ -54,6 +84,7 @@ async function verifyRoomAccess(user, roomId) {
         return {
           allowed: false,
           reason: 'Unauthorized: You are not an assigned participant for this interview room',
+          code: 'FORBIDDEN',
         };
       }
     }
@@ -65,6 +96,22 @@ async function verifyRoomAccess(user, roomId) {
   try {
     const aiSession = await LiveInterviewSession.findOne({ roomId });
     if (aiSession) {
+      if (aiSession.status === 'completed') {
+        return {
+          allowed: false,
+          reason: 'This AI practice interview has been completed. Re-entry is no longer permitted.',
+          code: 'INTERVIEW_COMPLETED',
+        };
+      }
+
+      if (aiSession.status === 'cancelled') {
+        return {
+          allowed: false,
+          reason: 'This AI practice interview was cancelled.',
+          code: 'INTERVIEW_CANCELLED',
+        };
+      }
+
       const userMongoId = user.mongoId?.toString();
       const sessionOwner = aiSession.userId?.toString();
 
@@ -79,6 +126,7 @@ async function verifyRoomAccess(user, roomId) {
         return {
           allowed: false,
           reason: 'Unauthorized: You are not authorized for this practice room',
+          code: 'FORBIDDEN',
         };
       }
     }
@@ -90,6 +138,7 @@ async function verifyRoomAccess(user, roomId) {
   return {
     allowed: false,
     reason: 'Interview room not found or session has expired',
+    code: 'NOT_FOUND',
   };
 }
 
@@ -143,7 +192,7 @@ function attachLiveSignal(server) {
         logger.warn(`Blocked unauthorized socket ${socket.id} (user ${socket.user.email}) from joining room ${roomId}: ${authResult.reason}`);
         socket.emit('socket-error', authResult.reason);
         socket.emit('room-error', {
-          code: 'FORBIDDEN',
+          code: authResult.code || 'FORBIDDEN',
           message: authResult.reason,
         });
         return;
@@ -159,12 +208,23 @@ function attachLiveSignal(server) {
       if (disconnectTimers.has(reconnectKey)) {
         clearTimeout(disconnectTimers.get(reconnectKey));
         disconnectTimers.delete(reconnectKey);
+        roomLifecycles.set(roomId, {
+          status: ROOM_LIFECYCLE.ACTIVE,
+          updatedAt: new Date(),
+        });
         socket.to(roomId).emit('peer-reconnected', {
           userId: socket.user.id,
           name: socket.user.name,
           role: authResult.role,
+          socketId: socket.id,
+          roomStatus: ROOM_LIFECYCLE.ACTIVE,
         });
         logger.info(`Participant ${socket.user.email} reconnected to room ${roomId} within grace period.`);
+      } else {
+        roomLifecycles.set(roomId, {
+          status: ROOM_LIFECYCLE.ACTIVE,
+          updatedAt: new Date(),
+        });
       }
 
       socket.join(roomId);
@@ -195,6 +255,7 @@ function attachLiveSignal(server) {
       socket.emit('joined-room', {
         roomId,
         role: authResult.role,
+        roomStatus: ROOM_LIFECYCLE.ACTIVE,
         existingPeers,
       });
 
@@ -283,16 +344,26 @@ function attachLiveSignal(server) {
 
     socket.on('end-interview', async () => {
       if (!socket.roomId) return;
+      const roomId = socket.roomId;
+      roomLifecycles.set(roomId, {
+        status: ROOM_LIFECYCLE.COMPLETED,
+        updatedAt: new Date(),
+      });
+
       try {
         await mysqlService.query(
-          "UPDATE interview_requests SET status = 'completed' WHERE room_id = ?",
-          [socket.roomId]
+          "UPDATE interview_requests SET status = 'completed', updated_at = CURRENT_TIMESTAMP WHERE room_id = ?",
+          [roomId]
+        );
+        await LiveInterviewSession.updateOne(
+          { roomId },
+          { $set: { status: INTERVIEW_STATUS.COMPLETED, completedAt: new Date() } }
         );
       } catch (err) {
-        logger.warn(`Failed to update interview_requests status on end: ${err.message}`);
+        logger.warn(`Failed to update interview status on end: ${err.message}`);
       }
-      io.to(socket.roomId).emit('interview-ended', {
-        roomId: socket.roomId,
+      io.to(roomId).emit('interview-ended', {
+        roomId,
         endedBy: socket.user.name,
       });
     });
@@ -313,7 +384,7 @@ function attachLiveSignal(server) {
           socketId: socket.id,
           userId: socket.user.id,
           name: socket.user.name,
-          reason: 'intentional_leave',
+          reason: 'temporary_navigation',
         });
         socket.roomId = null;
       }
@@ -326,12 +397,18 @@ function attachLiveSignal(server) {
         const userName = socket.user.name;
         const key = `${roomId}:${userId}`;
 
+        roomLifecycles.set(roomId, {
+          status: ROOM_LIFECYCLE.TEMPORARILY_DISCONNECTED,
+          updatedAt: new Date(),
+        });
+
         // Notify room that participant disconnected, starting 30s grace window
         socket.to(roomId).emit('peer-disconnected', {
           socketId: socket.id,
           userId,
           name: userName,
           graceSeconds: 30,
+          roomStatus: ROOM_LIFECYCLE.TEMPORARILY_DISCONNECTED,
         });
 
         const timer = setTimeout(() => {
@@ -386,8 +463,14 @@ function sendUserPush(userId, event, payload) {
 
 attachLiveSignal.disconnectUserSockets = disconnectUserSockets;
 attachLiveSignal.sendUserPush = sendUserPush;
+attachLiveSignal.verifyRoomAccess = verifyRoomAccess;
+attachLiveSignal.ROOM_LIFECYCLE = ROOM_LIFECYCLE;
+attachLiveSignal.roomLifecycles = roomLifecycles;
 
 module.exports = attachLiveSignal;
 module.exports.attachLiveSignal = attachLiveSignal;
 module.exports.disconnectUserSockets = disconnectUserSockets;
 module.exports.sendUserPush = sendUserPush;
+module.exports.verifyRoomAccess = verifyRoomAccess;
+module.exports.ROOM_LIFECYCLE = ROOM_LIFECYCLE;
+module.exports.roomLifecycles = roomLifecycles;

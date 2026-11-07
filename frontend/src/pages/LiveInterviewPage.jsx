@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import { getSocketBaseUrl } from '../utils/socketConfig';
 import { supabase } from '../services/supabase';
@@ -10,16 +10,16 @@ import toast from 'react-hot-toast';
 import {
   HiOutlineMicrophone,
   HiOutlineVideoCamera,
-  HiOutlineArrowRight,
   HiOutlineSparkles,
   HiOutlineUsers,
   HiOutlineCheckCircle,
-  HiOutlineDesktopComputer,
   HiOutlinePhoneMissedCall,
   HiOutlineChatAlt2,
   HiOutlineClock,
   HiOutlineExclamationCircle,
   HiOutlineX,
+  HiOutlineArrowLeft,
+  HiOutlineRefresh,
 } from 'react-icons/hi';
 import Card, { CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
@@ -53,12 +53,19 @@ const speakText = (text) => {
 export default function LiveInterviewPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const queryRoomId = searchParams.get('roomId');
+
+  // Support both canonical ?room= and ?roomId= query parameters
+  const queryRoomId = searchParams.get('roomId') || searchParams.get('room');
   const queryRole = searchParams.get('role');
 
-  // Mode: 'live_connect' (Flagship On-Demand Recruiter) | 'ai_mock' (AI Simulation)
+  // Mode: 'live_connect' (Recruiter 1-on-1) | 'ai_mock' (AI Simulation)
   const [mode, setMode] = useState(queryRoomId ? 'live_connect' : 'live_connect');
   const [state, setState] = useState(STATES.SETUP);
+
+  // Room Metadata & Authorization State
+  const [roomMetadata, setRoomMetadata] = useState(null);
+  const [loadingMetadata, setLoadingMetadata] = useState(false);
+  const [metadataError, setMetadataError] = useState(null);
 
   // AI Mock Setup State
   const [setup, setSetup] = useState({ category: '', role: '', difficulty: 'beginner', totalQuestions: 5 });
@@ -85,6 +92,10 @@ export default function LiveInterviewPage() {
   const [remoteParticipant, setRemoteParticipant] = useState(null);
   const [userRoleInRoom, setUserRoleInRoom] = useState(queryRole || 'fresher');
 
+  // Live Room UI Lifecycle States
+  // 'CONNECTING' | 'WAITING_FOR_PARTICIPANT' | 'CONNECTED' | 'PARTICIPANT_DISCONNECTED' | 'RECONNECTED' | 'UNABLE_TO_RECONNECT' | 'COMPLETED'
+  const [roomLifecycleState, setRoomLifecycleState] = useState('CONNECTING');
+
   // In-Room Video Controls State (AC-VID-3)
   const [isAudioMuted, setIsAudioMuted] = useState(false);
   const [isVideoMuted, setIsVideoMuted] = useState(false);
@@ -105,7 +116,7 @@ export default function LiveInterviewPage() {
 
   const [statusMessage, setStatusMessage] = useState(() =>
     queryRoomId
-      ? `Room ID: ${queryRoomId}. Connect your camera and microphone to start.`
+      ? `Room ID: ${queryRoomId}. Connect camera and microphone to enter or rejoin.`
       : 'Configure your session or request a live recruiter.'
   );
 
@@ -113,9 +124,74 @@ export default function LiveInterviewPage() {
   const remoteVideoRef = useRef(null);
   const socketRef = useRef(null);
   const pcRef = useRef(null);
+  const localStreamRef = useRef(null);
+  const pendingCandidatesRef = useRef([]);
   const screenTrackRef = useRef(null);
   const recognitionRef = useRef(null);
   const chatBottomRef = useRef(null);
+
+  // 1. Fetch Room Metadata & Verify Authorization on Mount / Query Param Change
+  useEffect(() => {
+    if (!queryRoomId) {
+      setRoomMetadata(null);
+      setMetadataError(null);
+      return;
+    }
+
+    let isMounted = true;
+    async function loadRoomDetails() {
+      setLoadingMetadata(true);
+      setMetadataError(null);
+      try {
+        const res = await liveAPI.getSession(queryRoomId);
+        if (!isMounted) return;
+        const data = res.data?.data;
+        if (data) {
+          setRoomMetadata(data);
+          setSession({ roomId: data.roomId });
+          if (data.type === 'ai_practice') {
+            setMode('ai_mock');
+          } else {
+            setMode('live_connect');
+          }
+          if (data.userRole) setUserRoleInRoom(data.userRole);
+          if (data.otherParticipant) setRemoteParticipant(data.otherParticipant);
+
+          if (data.status === 'COMPLETED') {
+            setState(STATES.COMPLETE);
+            setStatusMessage('This interview session has concluded.');
+          } else if (data.status === 'CANCELLED') {
+            setMetadataError('This interview session was cancelled or expired.');
+          } else {
+            setStatusMessage(`Ready to join ${data.targetRole || 'interview'} with ${data.otherParticipant?.name || 'participant'}.`);
+          }
+        }
+      } catch (err) {
+        if (!isMounted) return;
+        const status = err.response?.status;
+        if (status === 403) {
+          setMetadataError('Access Denied: You are not an assigned participant for this interview room.');
+        } else if (status === 404) {
+          setMetadataError('Interview room not found or session has expired.');
+        } else {
+          setMetadataError(err.response?.data?.message || 'Unable to retrieve interview room information.');
+        }
+      } finally {
+        if (isMounted) setLoadingMetadata(false);
+      }
+    }
+
+    loadRoomDetails();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [queryRoomId]);
+
+  // Keep localStreamRef in sync
+  useEffect(() => {
+    localStreamRef.current = localStream;
+  }, [localStream]);
 
   // Attach local stream to video tag
   useEffect(() => {
@@ -138,7 +214,7 @@ export default function LiveInterviewPage() {
     }
   }, [chatMessages, chatOpen]);
 
-  // In-Room Session Countdown Timer (AC-VID-3)
+  // In-Room Session Countdown Timer
   useEffect(() => {
     if (state !== STATES.ACTIVE) return;
     const timer = setInterval(() => {
@@ -161,6 +237,7 @@ export default function LiveInterviewPage() {
       setGraceSecondsLeft((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
+          setRoomLifecycleState('UNABLE_TO_RECONNECT');
           return 0;
         }
         return prev - 1;
@@ -169,17 +246,21 @@ export default function LiveInterviewPage() {
     return () => clearInterval(timer);
   }, [peerDisconnected]);
 
-  // Cleanup on unmount
+  // Cleanup on genuinely unmounting the component
   useEffect(() => {
     return () => {
       if (socketRef.current) {
         socketRef.current.emit('leave-room');
         socketRef.current.disconnect();
       }
-      if (pcRef.current) pcRef.current.close();
+      if (pcRef.current) {
+        try {
+          pcRef.current.close();
+        } catch {}
+      }
       if (screenTrackRef.current) screenTrackRef.current.stop();
-      if (localStream) {
-        localStream.getTracks().forEach((track) => track.stop());
+      if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach((track) => track.stop());
       }
       window.speechSynthesis?.cancel();
       if (recognitionRef.current) {
@@ -188,9 +269,9 @@ export default function LiveInterviewPage() {
         recognitionRef.current.stop?.();
       }
     };
-  }, [localStream]);
+  }, []);
 
-  // Polling for active on-demand matching request (Phase 6)
+  // Polling for active on-demand matching request
   const pollRequestStatus = useCallback(async (reqId) => {
     try {
       const res = await liveConnectAPI.getRequestStatus(reqId);
@@ -294,7 +375,7 @@ export default function LiveInterviewPage() {
   };
 
   // ==========================================
-  // WEBRTC PEER CONNECTION & SIGNALING (AC-VID-2, AC-VID-4)
+  // WEBRTC PEER CONNECTION & SIGNALING
   // ==========================================
   const initializePeerConnection = async (stream) => {
     if (!window.RTCPeerConnection) {
@@ -303,7 +384,15 @@ export default function LiveInterviewPage() {
       return null;
     }
 
-    // Fetch configured STUN/TURN servers (AC-VID-4)
+    // Clean up existing peer connection if present
+    if (pcRef.current) {
+      try {
+        pcRef.current.close();
+      } catch {}
+      pcRef.current = null;
+    }
+
+    // Fetch configured STUN/TURN servers
     let iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
     try {
       const iceRes = await liveAPI.getIceServers();
@@ -311,16 +400,40 @@ export default function LiveInterviewPage() {
         iceServers = iceRes.data.data.iceServers;
       }
     } catch {
-      // Fallback to Google public STUN
+      // Fallback to Google STUN
     }
 
-    const pc = new RTCPeerConnection({ iceServers });
+    const pc = new RTCPeerConnection({
+      iceServers,
+      iceCandidatePoolSize: 10,
+    });
     pcRef.current = pc;
+    pendingCandidatesRef.current = [];
+
+    // Track ICE connection state for live UI feedback
+    pc.oniceconnectionstatechange = () => {
+      const iceState = pc.iceConnectionState;
+      if (iceState === 'connected' || iceState === 'completed') {
+        setRoomLifecycleState('CONNECTED');
+        setStatusMessage('Two-way live audio/video connection established.');
+        setPeerDisconnected(false);
+      } else if (iceState === 'checking') {
+        setRoomLifecycleState('CONNECTING');
+        setStatusMessage('Negotiating live audio/video connection...');
+      } else if (iceState === 'disconnected') {
+        setRoomLifecycleState('PARTICIPANT_DISCONNECTED');
+        setStatusMessage('Media connection lost. Attempting automatic reconnection...');
+      } else if (iceState === 'failed') {
+        setRoomLifecycleState('UNABLE_TO_RECONNECT');
+        setStatusMessage('Connection failed. Attempting ICE restart...');
+      }
+    };
 
     // Attach remote stream when received
     pc.ontrack = (event) => {
       if (event.streams && event.streams[0]) {
         setRemoteStream(event.streams[0]);
+        setRoomLifecycleState('CONNECTED');
         setStatusMessage('Two-way live audio/video connection established.');
       }
     };
@@ -333,7 +446,9 @@ export default function LiveInterviewPage() {
     };
 
     // Add local media tracks
-    stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+    if (stream) {
+      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+    }
 
     return pc;
   };
@@ -354,6 +469,7 @@ export default function LiveInterviewPage() {
     }
     if (!session?.roomId) return;
 
+    setRoomLifecycleState('CONNECTING');
     setStatusMessage('Connecting to live room signaling server...');
 
     const socket = io(SOCKET_BASE_URL, {
@@ -369,6 +485,7 @@ export default function LiveInterviewPage() {
 
     socket.on('joined-room', ({ role, existingPeers }) => {
       setUserRoleInRoom(role);
+      setRoomLifecycleState('WAITING_FOR_PARTICIPANT');
       setStatusMessage('Joined room successfully. Waiting for other participant...');
       if (existingPeers && existingPeers.length > 0) {
         setRemoteParticipant(existingPeers[0].user);
@@ -379,6 +496,7 @@ export default function LiveInterviewPage() {
     socket.on('room-error', ({ message }) => {
       toast.error(message || 'Access Denied: You are not authorized for this interview room');
       setStatusMessage(`Room Error: ${message}`);
+      setRoomLifecycleState('UNABLE_TO_RECONNECT');
       setState(STATES.SETUP);
       socket.disconnect();
     });
@@ -390,16 +508,46 @@ export default function LiveInterviewPage() {
     // When an existing peer discovers a new participant joining -> initiate offer (AC-VID-2)
     socket.on('peer-joined', async ({ user, socketId }) => {
       setRemoteParticipant(user);
+      setPeerDisconnected(false);
+      setRoomLifecycleState('CONNECTING');
       setStatusMessage(`${user.name} (${user.role}) joined the interview room!`);
       toast.success(`${user.name} joined! Establishing peer connection...`);
 
-      if (pcRef.current) {
+      let pc = pcRef.current;
+      if (!pc || pc.connectionState === 'closed' || pc.connectionState === 'failed') {
+        pc = await initializePeerConnection(localStreamRef.current);
+      }
+
+      if (pc) {
         try {
-          const offer = await pcRef.current.createOffer();
-          await pcRef.current.setLocalDescription(offer);
+          const offer = await pc.createOffer({ iceRestart: true });
+          await pc.setLocalDescription(offer);
           socket.emit('signal-offer', { offer, targetId: socketId });
         } catch (err) {
-          console.error('WebRTC offer error:', err);
+          console.error('WebRTC offer error on peer-joined:', err);
+        }
+      }
+    });
+
+    // When a participant returns from a temporary disconnect within the grace period (AC-VID-5)
+    socket.on('peer-reconnected', async ({ name, socketId }) => {
+      setPeerDisconnected(false);
+      setRoomLifecycleState('RECONNECTED');
+      setStatusMessage(`${name || 'Participant'} reconnected to the room!`);
+      toast.success(`${name || 'Participant'} reconnected to the room!`);
+
+      let pc = pcRef.current;
+      if (!pc || pc.connectionState === 'closed' || pc.connectionState === 'failed') {
+        pc = await initializePeerConnection(localStreamRef.current);
+      }
+
+      if (pc) {
+        try {
+          const offer = await pc.createOffer({ iceRestart: true });
+          await pc.setLocalDescription(offer);
+          socket.emit('signal-offer', { offer, targetId: socketId });
+        } catch (err) {
+          console.error('WebRTC offer error on peer-reconnected:', err);
         }
       }
     });
@@ -407,11 +555,22 @@ export default function LiveInterviewPage() {
     // Handle incoming offer (AC-VID-2)
     socket.on('signal-offer', async ({ offer, senderId, user }) => {
       if (user) setRemoteParticipant(user);
-      if (!pcRef.current) return;
+
+      let pc = pcRef.current;
+      if (!pc || pc.connectionState === 'closed' || pc.connectionState === 'failed') {
+        pc = await initializePeerConnection(localStreamRef.current);
+      }
+      if (!pc) return;
+
       try {
-        await pcRef.current.setRemoteDescription(new RTCSessionDescription(offer));
-        const answer = await pcRef.current.createAnswer();
-        await pcRef.current.setLocalDescription(answer);
+        await pc.setRemoteDescription(new RTCSessionDescription(offer));
+        // Flush any buffered candidates
+        while (pendingCandidatesRef.current.length > 0) {
+          const cand = pendingCandidatesRef.current.shift();
+          await pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+        }
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
         socket.emit('signal-answer', { answer, targetId: senderId });
       } catch (err) {
         console.error('WebRTC answer error:', err);
@@ -420,9 +579,15 @@ export default function LiveInterviewPage() {
 
     // Handle incoming answer (AC-VID-2)
     socket.on('signal-answer', async ({ answer }) => {
-      if (!pcRef.current) return;
+      const pc = pcRef.current;
+      if (!pc) return;
       try {
-        await pcRef.current.setRemoteDescription(new RTCSessionDescription(answer));
+        await pc.setRemoteDescription(new RTCSessionDescription(answer));
+        // Flush any buffered candidates
+        while (pendingCandidatesRef.current.length > 0) {
+          const cand = pendingCandidatesRef.current.shift();
+          await pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+        }
       } catch (err) {
         console.error('WebRTC setRemoteDescription error:', err);
       }
@@ -430,11 +595,16 @@ export default function LiveInterviewPage() {
 
     // Handle incoming ICE candidate (AC-VID-2)
     socket.on('signal-candidate', async ({ candidate }) => {
-      if (!pcRef.current || !candidate) return;
-      try {
-        await pcRef.current.addIceCandidate(new RTCIceCandidate(candidate));
-      } catch (err) {
-        console.warn('WebRTC ICE candidate error:', err);
+      const pc = pcRef.current;
+      if (!candidate) return;
+      if (pc && pc.remoteDescription && pc.remoteDescription.type) {
+        try {
+          await pc.addIceCandidate(new RTCIceCandidate(candidate));
+        } catch (err) {
+          console.warn('WebRTC addIceCandidate error:', err);
+        }
+      } else {
+        pendingCandidatesRef.current.push(candidate);
       }
     });
 
@@ -454,6 +624,7 @@ export default function LiveInterviewPage() {
     // Interview ended by peer
     socket.on('interview-ended', ({ endedBy }) => {
       toast(`${endedBy || 'The other participant'} has ended the interview session.`, { icon: '🏁' });
+      setRoomLifecycleState('COMPLETED');
       handleTeardownAndExit();
     });
 
@@ -461,24 +632,27 @@ export default function LiveInterviewPage() {
     socket.on('peer-disconnected', ({ name, graceSeconds = 30 }) => {
       setPeerDisconnected(true);
       setGraceSecondsLeft(graceSeconds);
+      setRoomLifecycleState('PARTICIPANT_DISCONNECTED');
       toast.error(`${name || 'Participant'} lost connection. Waiting up to ${graceSeconds}s to reconnect...`);
-    });
-
-    socket.on('peer-reconnected', ({ name }) => {
-      setPeerDisconnected(false);
-      toast.success(`${name || 'Participant'} reconnected to the room!`);
     });
 
     socket.on('peer-left', ({ name, reason }) => {
       setPeerDisconnected(false);
       setRemoteStream(null);
       setRemoteParticipant(null);
-      toast(`${name || 'Participant'} left the room (${reason === 'intentional_leave' ? 'completed' : 'disconnected'}).`, { icon: '🚪' });
+      setRoomLifecycleState('WAITING_FOR_PARTICIPANT');
+      toast(
+        `${name || 'Participant'} left the room (${
+          reason === 'temporary_navigation' ? 'temporarily stepped out' : reason === 'grace_period_expired' ? 'grace expired' : 'concluded'
+        }).`,
+        { icon: '🚪' }
+      );
     });
 
     socket.on('disconnect', () => {
       setSocketConnected(false);
-      setStatusMessage('Disconnected from live room.');
+      setRoomLifecycleState('RECONNECTING');
+      setStatusMessage('Disconnected from live room signaling.');
     });
 
     socketRef.current = socket;
@@ -491,11 +665,14 @@ export default function LiveInterviewPage() {
     }
 
     setState(STATES.PREPARING);
+    setRoomLifecycleState('CONNECTING');
     setStatusMessage('Initializing camera, microphone, and secure room...');
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      localStreamRef.current = stream;
       setLocalStream(stream);
+
       const pc = await initializePeerConnection(stream);
       await connectSocket(pc);
 
@@ -507,10 +684,12 @@ export default function LiveInterviewPage() {
       }
 
       setState(STATES.ACTIVE);
+      setRoomLifecycleState('WAITING_FOR_PARTICIPANT');
       setStatusMessage('Live room connected. Interview is now in session.');
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to start live room media. Ensure camera/mic permissions are granted.');
       setState(STATES.SETUP);
+      setRoomLifecycleState('UNABLE_TO_RECONNECT');
     }
   };
 
@@ -585,7 +764,6 @@ export default function LiveInterviewPage() {
         }
         toast.success('Screen sharing started');
 
-        // Automatically restore camera when user stops sharing via browser bar
         screenTrack.onended = () => {
           handleStopScreenShare();
         };
@@ -633,18 +811,57 @@ export default function LiveInterviewPage() {
     setChatInput('');
   };
 
+  // Leave room temporarily (returns to dashboard without terminating interview)
+  const handleLeaveTemporarily = () => {
+    if (socketRef.current) {
+      socketRef.current.emit('leave-room');
+      socketRef.current.disconnect();
+    }
+    if (pcRef.current) {
+      try {
+        pcRef.current.close();
+      } catch {}
+      pcRef.current = null;
+    }
+    if (screenTrackRef.current) screenTrackRef.current.stop();
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((t) => t.stop());
+      localStreamRef.current = null;
+    }
+    setLocalStream(null);
+    setRemoteStream(null);
+    setState(STATES.SETUP);
+    toast('You stepped out of the room. The interview remains active and can be rejoined at any time.', {
+      icon: '🚪',
+      duration: 5000,
+    });
+    navigate(userRoleInRoom === 'recruiter' ? '/recruiter/dashboard' : '/fresher/dashboard');
+  };
+
+  // Conclude interview (authoritative completion)
   const handleTeardownAndExit = () => {
     if (socketRef.current) {
       socketRef.current.emit('end-interview');
       socketRef.current.emit('leave-room');
       socketRef.current.disconnect();
     }
-    if (pcRef.current) pcRef.current.close();
+    if (pcRef.current) {
+      try {
+        pcRef.current.close();
+      } catch {}
+      pcRef.current = null;
+    }
     if (screenTrackRef.current) screenTrackRef.current.stop();
-    if (localStream) localStream.getTracks().forEach((t) => t.stop());
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((t) => t.stop());
+      localStreamRef.current = null;
+    }
+    setLocalStream(null);
+    setRemoteStream(null);
 
     setEndModalOpen(false);
     setState(STATES.COMPLETE);
+    setRoomLifecycleState('COMPLETED');
   };
 
   const formatCountdown = (secs) => {
@@ -712,7 +929,7 @@ export default function LiveInterviewPage() {
   };
 
   // ==========================================
-  // RENDER: SETUP VIEW
+  // RENDER: SETUP VIEW & RE-ENTRY BANNER
   // ==========================================
   const renderSetup = () => (
     <div className="max-w-5xl mx-auto space-y-8 animate-fade-in pb-16">
@@ -758,29 +975,81 @@ export default function LiveInterviewPage() {
         )}
       </div>
 
-      {/* Recruiter / Direct Room Access Banner */}
-      {queryRoomId && (
+      {/* Error state for invalid / forbidden room */}
+      {metadataError && (
+        <Card className="border-rose-300 dark:border-rose-800 bg-rose-50/50 dark:bg-rose-950/20">
+          <CardContent className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <HiOutlineExclamationCircle className="w-6 h-6 text-rose-600 shrink-0 mt-0.5" />
+              <div>
+                <h3 className="text-base font-bold text-rose-900 dark:text-rose-100">
+                  {metadataError}
+                </h3>
+                <p className="text-xs text-rose-700 dark:text-rose-300 mt-1">
+                  Only assigned candidates and authorized recruiters can access active interview rooms.
+                </p>
+              </div>
+            </div>
+            <Button
+              variant="outline"
+              onClick={() => navigate('/dashboard')}
+              className="shrink-0"
+            >
+              Return to Dashboard
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Recruiter / Direct Room Access & Re-entry Banner */}
+      {queryRoomId && !metadataError && (
         <Card className="border-indigo-200 dark:border-indigo-800 bg-indigo-50/30 dark:bg-indigo-950/20">
           <CardContent className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2">
-                <Badge variant="primary" dot size="sm">Assigned Room Ready</Badge>
-                {queryRole === 'recruiter' && <Badge variant="success" size="sm">Recruiter Mode</Badge>}
+              <div className="flex items-center gap-2 flex-wrap">
+                <Badge variant="primary" dot size="sm">
+                  {roomMetadata?.status || 'Assigned Room Ready'}
+                </Badge>
+                {userRoleInRoom === 'recruiter' ? (
+                  <Badge variant="success" size="sm">Recruiter / Interviewer Mode</Badge>
+                ) : (
+                  <Badge variant="neutral" size="sm">Candidate Mode</Badge>
+                )}
+                {roomMetadata?.canReenter && (
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                    Re-entry Authorized
+                  </span>
+                )}
               </div>
-              <p className="text-lg font-bold text-surface-900 dark:text-white mt-1">
-                Room: <span className="font-mono text-primary-600 dark:text-primary-400">{queryRoomId}</span>
+
+              <p className="text-lg font-bold text-surface-900 dark:text-white mt-2">
+                {roomMetadata?.targetRole || 'Live 1-on-1 Mock Interview'}
               </p>
-              <p className="text-xs text-surface-500 mt-0.5">
-                Click below to initialize your camera, microphone, and join the secure WebRTC conference.
+
+              {roomMetadata?.otherParticipant && (
+                <p className="text-xs text-surface-600 dark:text-surface-300 mt-1 flex items-center gap-1.5">
+                  <span className="font-semibold">With:</span>
+                  <span>{roomMetadata.otherParticipant.name}</span>
+                  {roomMetadata.otherParticipant.company && (
+                    <span className="text-surface-400">({roomMetadata.otherParticipant.company})</span>
+                  )}
+                </p>
+              )}
+
+              <p className="text-xs text-surface-500 font-mono mt-1">
+                Room ID: {queryRoomId}
               </p>
             </div>
+
             <Button
               variant="primary"
               size="lg"
+              disabled={loadingMetadata}
               onClick={handleStartLiveInterview}
-              className="shrink-0"
+              className="shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white"
             >
-              <HiOutlineVideoCamera className="w-5 h-5 mr-2" /> Join Video Interview
+              <HiOutlineVideoCamera className="w-5 h-5 mr-2" />
+              {roomMetadata?.status === 'ACTIVE' ? 'Rejoin Live Room' : 'Join Video Interview'}
             </Button>
           </CardContent>
         </Card>
@@ -933,19 +1202,21 @@ export default function LiveInterviewPage() {
             </Card>
           </div>
 
+          {/* Right Rail: How It Works */}
           <div className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">How Live Connect Works</CardTitle>
+                <CardTitle>How Live Connect Works</CardTitle>
+                <CardDescription>Instant peer-to-peer interview preparation</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4 text-xs text-surface-600 dark:text-surface-400">
                 <div className="flex items-start gap-3">
                   <span className="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">1</span>
-                  <p><strong className="text-surface-900 dark:text-white">Submit target role:</strong> Specify your target tech stack and interview difficulty.</p>
+                  <p><strong className="text-surface-900 dark:text-white">Role Matching:</strong> We discover online verified recruiters matching your target domain.</p>
                 </div>
                 <div className="flex items-start gap-3">
                   <span className="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">2</span>
-                  <p><strong className="text-surface-900 dark:text-white">Instant Matching:</strong> Our algorithm queries active recruiters online right now.</p>
+                  <p><strong className="text-surface-900 dark:text-white">60s Recruiter Window:</strong> Sequential dispatch guarantees immediate attention without spamming.</p>
                 </div>
                 <div className="flex items-start gap-3">
                   <span className="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">3</span>
@@ -1039,24 +1310,79 @@ export default function LiveInterviewPage() {
     </div>
   );
 
+  // Helper to render room lifecycle status pill
+  const renderLifecycleBadge = () => {
+    switch (roomLifecycleState) {
+      case 'CONNECTING':
+        return (
+          <Badge variant="warning" dot size="sm">
+            Connecting...
+          </Badge>
+        );
+      case 'WAITING_FOR_PARTICIPANT':
+        return (
+          <Badge variant="primary" dot size="sm">
+            Waiting for participant...
+          </Badge>
+        );
+      case 'CONNECTED':
+        return (
+          <Badge variant="success" dot size="sm">
+            Active Video Connected
+          </Badge>
+        );
+      case 'PARTICIPANT_DISCONNECTED':
+        return (
+          <Badge variant="danger" dot size="sm">
+            Participant disconnected ({graceSecondsLeft}s)
+          </Badge>
+        );
+      case 'RECONNECTED':
+        return (
+          <Badge variant="success" dot size="sm">
+            Reconnected successfully
+          </Badge>
+        );
+      case 'UNABLE_TO_RECONNECT':
+        return (
+          <Badge variant="danger" dot size="sm">
+            Unable to reconnect
+          </Badge>
+        );
+      case 'COMPLETED':
+        return (
+          <Badge variant="neutral" size="sm">
+            Interview completed
+          </Badge>
+        );
+      default:
+        return (
+          <Badge variant="primary" size="sm">
+            Live Room
+          </Badge>
+        );
+    }
+  };
+
   // ==========================================
-  // RENDER: ACTIVE LIVE ROOM VIEW (PHASE 7)
+  // RENDER: ACTIVE LIVE ROOM VIEW
   // ==========================================
   const renderActive = () => (
     <div className="max-w-7xl mx-auto space-y-4 animate-fade-in pb-16">
       {/* Top Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 shadow-sm">
         <div className="flex flex-wrap items-center gap-3">
-          <Badge variant={socketConnected ? 'success' : 'warning'} dot size="sm">
-            {socketConnected ? 'Live Connected' : 'Reconnecting...'}
-          </Badge>
+          {renderLifecycleBadge()}
+
           <span className="text-xs font-mono font-semibold px-2 py-1 rounded bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300">
             Room: {session?.roomId?.substring(0, 13)}...
           </span>
+
           <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-800 text-xs font-semibold text-primary-700 dark:text-primary-300">
             <HiOutlineClock className="w-4 h-4" />
             <span>{formatCountdown(secondsRemaining)} remaining</span>
           </div>
+
           {userRoleInRoom === 'recruiter' ? (
             <Badge variant="primary" size="sm">Interviewer Role</Badge>
           ) : (
@@ -1064,7 +1390,8 @@ export default function LiveInterviewPage() {
           )}
         </div>
 
-        <div className="flex items-center gap-3">
+        {/* Action Controls */}
+        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
           <Button
             size="sm"
             variant="outline"
@@ -1080,6 +1407,19 @@ export default function LiveInterviewPage() {
             )}
           </Button>
 
+          {/* Leave Temporarily Button (AC-VID-1, AC-VID-5) */}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleLeaveTemporarily}
+            className="border-surface-300 text-surface-700 hover:bg-surface-100 dark:border-surface-700 dark:text-surface-300"
+            title="Step out of the interview room temporarily. The interview stays active and you can rejoin at any time."
+          >
+            <HiOutlineArrowLeft className="w-4 h-4 mr-1.5" />
+            Leave Temporarily
+          </Button>
+
+          {/* Authoritative End Interview Button */}
           <Button
             size="sm"
             variant="danger"
@@ -1096,9 +1436,9 @@ export default function LiveInterviewPage() {
         <div className="p-3.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 flex items-center justify-between text-amber-900 dark:text-amber-200 text-xs sm:text-sm animate-pulse">
           <div className="flex items-center gap-2 font-medium">
             <HiOutlineExclamationCircle className="w-5 h-5 text-amber-600 shrink-0" />
-            <span>Participant disconnected. Automatic reconnection active ({graceSecondsLeft}s remaining)...</span>
+            <span>Participant temporarily disconnected. Grace window: {graceSecondsLeft}s remaining...</span>
           </div>
-          <Badge variant="warning" size="sm">30s Grace Window</Badge>
+          <Badge variant="warning" size="sm">{graceSecondsLeft}s Reconnection Window</Badge>
         </div>
       )}
 
@@ -1202,7 +1542,7 @@ export default function LiveInterviewPage() {
           </div>
 
           {/* DOCKED IN-ROOM CONTROLS BAR (AC-VID-3) */}
-          <div className="p-3 sm:p-4 rounded-2xl border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 flex items-center justify-center gap-3 sm:gap-4 shadow-md">
+          <div className="p-3 sm:p-4 rounded-2xl border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 flex items-center justify-center gap-3 sm:gap-4 shadow-md flex-wrap">
             {/* Mic Toggle */}
             <button
               onClick={handleToggleAudio}
@@ -1234,33 +1574,21 @@ export default function LiveInterviewPage() {
               onClick={handleToggleScreenShare}
               className={`p-3.5 rounded-full transition-all shadow-sm ${
                 isScreenSharing
-                  ? 'bg-indigo-600 hover:bg-indigo-700 text-white ring-2 ring-indigo-400'
+                  ? 'bg-indigo-600 text-white'
                   : 'bg-surface-100 hover:bg-surface-200 dark:bg-surface-800 dark:hover:bg-surface-700 text-surface-800 dark:text-surface-200'
               }`}
               title={isScreenSharing ? 'Stop screen sharing' : 'Share screen'}
             >
-              <HiOutlineDesktopComputer className="w-5 h-5" />
+              <span className="font-bold text-xs">Share</span>
             </button>
 
-            {/* Chat Drawer Toggle */}
+            {/* Leave Temporarily Button */}
             <button
-              onClick={() => {
-                setChatOpen(!chatOpen);
-                setUnreadChatCount(0);
-              }}
-              className={`relative p-3.5 rounded-full transition-all shadow-sm ${
-                chatOpen
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-surface-100 hover:bg-surface-200 dark:bg-surface-800 dark:hover:bg-surface-700 text-surface-800 dark:text-surface-200'
-              }`}
-              title="Toggle chat"
+              onClick={handleLeaveTemporarily}
+              className="px-4 py-2.5 rounded-full text-xs font-semibold bg-surface-100 hover:bg-surface-200 dark:bg-surface-800 dark:hover:bg-surface-700 text-surface-700 dark:text-surface-200 transition-colors"
+              title="Leave room temporarily. The session remains active."
             >
-              <HiOutlineChatAlt2 className="w-5 h-5" />
-              {unreadChatCount > 0 && !chatOpen && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-primary-600 text-white text-[10px] font-bold flex items-center justify-center">
-                  {unreadChatCount}
-                </span>
-              )}
+              Step Out
             </button>
 
             {/* End Call Button */}
@@ -1273,34 +1601,50 @@ export default function LiveInterviewPage() {
             </button>
           </div>
 
-          {/* AI Mock Mode Controls (if rehearsing with AI) */}
+          {/* AI Mock Interview Q&A Section (Only visible in AI practice mode) */}
           {mode === 'ai_mock' && currentQuestion && (
-            <Card>
+            <Card className="border-primary-100 dark:border-primary-950">
               <CardHeader>
                 <div className="flex items-center justify-between">
-                  <Badge variant="primary" size="sm">AI Question {currentQuestion.questionNumber}</Badge>
-                  <span className="text-xs text-surface-500">STAR Method Analysis</span>
+                  <Badge variant="primary">
+                    Question {currentQuestion.questionNumber} of {currentQuestion.totalQuestions}
+                  </Badge>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => speakText(currentQuestion.questionText)}
+                  >
+                    Repeat Question
+                  </Button>
                 </div>
-                <CardTitle className="text-lg mt-2">{currentQuestion.questionText}</CardTitle>
+                <CardTitle className="text-base sm:text-lg mt-2">
+                  {currentQuestion.questionText}
+                </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <textarea
                   rows={3}
                   value={answer}
                   onChange={(e) => setAnswer(e.target.value)}
-                  placeholder="Speak aloud into your microphone or type your response here..."
-                  className="w-full p-3 rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 font-sans"
+                  placeholder="Speak into your microphone or type your answer here..."
+                  className="w-full p-3 rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 font-sans"
                 />
                 <div className="flex items-center justify-between gap-3">
                   <Button
-                    variant={listening ? 'danger' : 'secondary'}
+                    variant={listening ? 'danger' : 'outline'}
                     size="sm"
                     onClick={handleStartListening}
                   >
-                    <HiOutlineMicrophone className="w-4 h-4 mr-2" /> {listening ? 'Listening...' : 'Transcribe Voice'}
+                    <HiOutlineMicrophone className="w-4 h-4 mr-1.5" />
+                    {listening ? 'Listening...' : 'Voice Dictation'}
                   </Button>
-                  <Button size="sm" onClick={handleSubmitAnswer}>
-                    Submit Answer <HiOutlineArrowRight className="w-4 h-4 ml-2" />
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={handleSubmitAnswer}
+                    disabled={!answer.trim()}
+                  >
+                    Submit Answer
                   </Button>
                 </div>
               </CardContent>
@@ -1308,101 +1652,80 @@ export default function LiveInterviewPage() {
           )}
         </div>
 
-        {/* IN-ROOM CHAT DRAWER */}
+        {/* Chat Drawer Column */}
         {chatOpen && (
-          <div className="lg:col-span-1">
-            <Card className="h-full flex flex-col min-h-[460px]">
-              <CardHeader className="py-3 px-4 border-b border-surface-200 dark:border-surface-800 flex flex-row items-center justify-between">
-                <div>
-                  <CardTitle className="text-sm font-semibold">In-Room Chat</CardTitle>
-                  <CardDescription className="text-[11px]">Messages are visible to participants</CardDescription>
+          <div className="lg:col-span-1 h-[600px] flex flex-col rounded-2xl border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 shadow-md overflow-hidden animate-slide-left">
+            <div className="p-3.5 border-b border-surface-200 dark:border-surface-800 flex items-center justify-between bg-surface-50 dark:bg-surface-800/50">
+              <span className="text-xs font-bold uppercase tracking-wider text-surface-900 dark:text-white">
+                In-Room Chat
+              </span>
+              <button
+                onClick={() => setChatOpen(false)}
+                className="text-surface-400 hover:text-surface-600 dark:hover:text-surface-200"
+              >
+                <HiOutlineX className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Chat Messages Log */}
+            <div className="flex-1 overflow-y-auto p-3 space-y-3">
+              {chatMessages.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-xs text-surface-400 text-center">
+                  No messages yet. Send a note to the participant!
                 </div>
-                <button
-                  onClick={() => setChatOpen(false)}
-                  className="text-surface-400 hover:text-surface-600"
-                >
-                  <HiOutlineX className="w-4 h-4" />
-                </button>
-              </CardHeader>
-
-              {/* Chat Message List */}
-              <div className="flex-1 p-3 space-y-3 overflow-y-auto max-h-[380px] text-xs">
-                {chatMessages.length === 0 ? (
-                  <div className="h-full flex flex-col items-center justify-center text-center p-6 text-surface-400 space-y-1">
-                    <HiOutlineChatAlt2 className="w-8 h-8 text-surface-300 dark:text-surface-700" />
-                    <p>No messages yet.</p>
-                    <p className="text-[10px]">Send questions, links, or code snippets here.</p>
-                  </div>
-                ) : (
-                  chatMessages.map((msg) => (
-                    <div key={msg.id} className="space-y-1">
-                      <div className="flex items-center justify-between text-[10px] text-surface-400">
-                        <span className="font-semibold text-surface-700 dark:text-surface-300">
-                          {msg.senderName} ({msg.senderRole || 'User'})
-                        </span>
-                        <span>{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                      </div>
-                      <div className="p-2.5 rounded-lg bg-surface-100 dark:bg-surface-800 text-surface-900 dark:text-surface-100 text-xs">
-                        {msg.text}
-                      </div>
+              ) : (
+                chatMessages.map((msg) => (
+                  <div key={msg.id} className="space-y-0.5">
+                    <div className="flex items-center justify-between text-[10px] text-surface-400">
+                      <span className="font-semibold text-primary-600 dark:text-primary-400">
+                        {msg.senderName} ({msg.senderRole})
+                      </span>
+                      <span>
+                        {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
                     </div>
-                  ))
-                )}
-                <div ref={chatBottomRef} />
-              </div>
+                    <div className="p-2.5 rounded-lg bg-surface-100 dark:bg-surface-800 text-xs text-surface-800 dark:text-surface-200 break-words">
+                      {msg.text}
+                    </div>
+                  </div>
+                ))
+              )}
+              <div ref={chatBottomRef} />
+            </div>
 
-              {/* Chat Input Box */}
-              <form onSubmit={handleSendChatMessage} className="p-3 border-t border-surface-200 dark:border-surface-800 flex gap-2">
-                <input
-                  type="text"
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Type a message..."
-                  className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-surface-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-primary-500"
-                />
-                <Button size="sm" type="submit" disabled={!chatInput.trim()}>
-                  Send
-                </Button>
-              </form>
-            </Card>
+            {/* Chat Input Bar */}
+            <form onSubmit={handleSendChatMessage} className="p-2.5 border-t border-surface-200 dark:border-surface-800 flex gap-2">
+              <input
+                type="text"
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder="Type a message..."
+                className="flex-1 px-3 py-1.5 rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500"
+              />
+              <Button type="submit" size="sm" disabled={!chatInput.trim()}>
+                Send
+              </Button>
+            </form>
           </div>
         )}
       </div>
 
-      {/* END INTERVIEW CONFIRMATION MODAL */}
+      {/* End Interview Confirmation Modal */}
       {endModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
-          <div className="max-w-md w-full bg-white dark:bg-surface-900 rounded-2xl p-6 shadow-2xl border border-surface-200 dark:border-surface-800 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-950/60 flex items-center justify-center text-red-600">
-                <HiOutlinePhoneMissedCall className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-surface-900 dark:text-white">End Interview Session?</h3>
-                <p className="text-xs text-surface-500">This will disconnect your audio, video, and complete the room.</p>
-              </div>
-            </div>
-
-            <p className="text-xs text-surface-600 dark:text-surface-400">
-              {userRoleInRoom === 'recruiter'
-                ? 'Ending the session will save this interview record and open the candidate evaluation rubric for your feedback.'
-                : 'Ending the session will save your interview history and direct you to rate your interviewer.'}
+          <div className="bg-white dark:bg-surface-900 rounded-2xl max-w-md w-full p-6 space-y-4 border border-surface-200 dark:border-surface-800 shadow-2xl">
+            <h3 className="text-lg font-bold text-surface-900 dark:text-white">
+              End Interview Session?
+            </h3>
+            <p className="text-xs sm:text-sm text-surface-600 dark:text-surface-400 leading-relaxed">
+              Are you sure you want to conclude this interview? This will mark the session as completed and disconnect all participants.
             </p>
-
             <div className="flex items-center justify-end gap-3 pt-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setEndModalOpen(false)}
-              >
-                Continue Interview
+              <Button variant="outline" size="sm" onClick={() => setEndModalOpen(false)}>
+                Cancel
               </Button>
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={handleTeardownAndExit}
-              >
-                Yes, End Session
+              <Button variant="danger" size="sm" onClick={handleTeardownAndExit}>
+                Conclude Interview
               </Button>
             </div>
           </div>
@@ -1411,72 +1734,57 @@ export default function LiveInterviewPage() {
     </div>
   );
 
+  // ==========================================
+  // RENDER: SESSION COMPLETED VIEW
+  // ==========================================
+  const renderComplete = () => (
+    <div className="max-w-2xl mx-auto py-12 text-center space-y-6 animate-fade-in">
+      <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto text-3xl">
+        <HiOutlineCheckCircle className="w-10 h-10" />
+      </div>
+      <div>
+        <h2 className="text-2xl font-bold text-surface-900 dark:text-white">
+          Interview Session Concluded
+        </h2>
+        <p className="text-sm text-surface-500 mt-1">
+          Thank you for participating. The interview session has ended.
+        </p>
+      </div>
+
+      <div className="flex items-center justify-center gap-4 pt-4">
+        <Button
+          variant="outline"
+          onClick={() => navigate(userRoleInRoom === 'recruiter' ? '/recruiter/dashboard' : '/fresher/dashboard')}
+        >
+          Return to Dashboard
+        </Button>
+        <Button
+          variant="primary"
+          onClick={() => navigate('/evaluations')}
+        >
+          View Evaluation Reports
+        </Button>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="min-h-screen bg-surface-50 dark:bg-surface-950 p-4 sm:p-6 lg:p-8">
+    <div className="container mx-auto px-4 py-6">
       {state === STATES.SETUP && renderSetup()}
       {state === STATES.PREPARING && (
-        <div className="py-20 text-center space-y-4">
-          <div className="w-12 h-12 border-4 border-primary-500 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-sm font-semibold text-surface-700 dark:text-surface-300">{statusMessage}</p>
+        <div className="max-w-md mx-auto py-24 text-center space-y-4">
+          <div className="w-8 h-8 border-3 border-primary-500 border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-sm font-semibold text-surface-900 dark:text-white">{statusMessage}</p>
         </div>
       )}
-      {(state === STATES.ACTIVE || state === STATES.EVALUATING) && renderActive()}
-      {state === STATES.COMPLETE && (
-        <div className="max-w-2xl mx-auto p-8 rounded-2xl border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 text-center space-y-6 shadow-sm">
-          <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-950/60 flex items-center justify-center text-emerald-600 mx-auto">
-            <HiOutlineCheckCircle className="w-10 h-10" />
-          </div>
-          <div>
-            <h2 className="text-2xl font-bold text-surface-900 dark:text-white">Interview Completed</h2>
-            <p className="text-sm text-surface-500 mt-1">
-              Your 1-on-1 interview session has been concluded and logged successfully.
-            </p>
-          </div>
-
-          <div className="p-4 rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-50 dark:bg-surface-800/40 text-xs text-surface-600 dark:text-surface-400 space-y-2">
-            <div className="flex justify-between">
-              <span>Interview Mode:</span>
-              <span className="font-semibold text-surface-900 dark:text-white capitalize">{mode.replace('_', ' ')}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Room ID:</span>
-              <span className="font-mono text-surface-900 dark:text-white">{session?.roomId || 'Completed'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Status:</span>
-              <span className="font-semibold text-emerald-600">Saved to Cloud</span>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-            {activeRequest?.requestId && (
-              <Button
-                variant="primary"
-                onClick={() => navigate(`/reports/${activeRequest.requestId}`)}
-                className="bg-primary-600 text-white"
-              >
-                {userRoleInRoom === 'recruiter' ? 'Submit Candidate Evaluation' : 'Rate Interviewer & View Report'} &rarr;
-              </Button>
-            )}
-            <Button
-              variant="outline"
-              onClick={() => {
-                setState(STATES.SETUP);
-                setSession(null);
-                setRemoteStream(null);
-              }}
-            >
-              Start Another Session
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => navigate('/dashboard')}
-            >
-              Return to Dashboard
-            </Button>
-          </div>
+      {state === STATES.ACTIVE && renderActive()}
+      {state === STATES.EVALUATING && (
+        <div className="max-w-md mx-auto py-24 text-center space-y-4">
+          <div className="w-8 h-8 border-3 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-sm font-semibold text-surface-900 dark:text-white">Evaluating response with Gemini AI...</p>
         </div>
       )}
+      {state === STATES.COMPLETE && renderComplete()}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const LiveInterviewSession = require('../models/LiveInterviewSession');
 const aiService = require('./ai.service');
+const mysqlService = require('./mysql.service');
 const ApiError = require('../utils/apiError');
 const logger = require('../utils/logger');
 const { INTERVIEW_STATUS } = require('../utils/constants');
@@ -274,28 +275,247 @@ class LiveInterviewService {
     return { message: 'Live interview session cancelled successfully' };
   }
 
-  async getSession(userId, roomId) {
-    const session = await LiveInterviewSession.findOne({ roomId });
-    if (!session) {
-      throw ApiError.notFound('Live interview session not found');
+  async getSession(userId, roomId, userContext = {}) {
+    if (!roomId) {
+      throw ApiError.badRequest('Room ID is required');
     }
-    if (session.userId.toString() !== userId.toString()) {
-      throw ApiError.forbidden('You do not have access to this session');
+
+    const isAdmin = userContext?.role === 'ADMIN' ||
+      (Array.isArray(userContext?.roles) && userContext.roles.some((r) => ['Admin', 'ADMIN', 'Super Admin'].includes(r)));
+
+    // 1. Check MongoDB LiveInterviewSession (AI Practice Session)
+    try {
+      const session = await LiveInterviewSession.findOne({ roomId });
+      if (session) {
+        const userMongoId = userContext?.mongoId?.toString() || userId?.toString();
+        const sessionOwner = session.userId?.toString();
+        const isAuthorized = sessionOwner === userMongoId || sessionOwner === userId?.toString() || isAdmin;
+
+        if (!isAuthorized) {
+          throw ApiError.forbidden('You do not have access to this AI live practice session');
+        }
+
+        return {
+          type: 'ai_practice',
+          roomId: session.roomId,
+          targetRole: session.role,
+          category: session.category,
+          difficulty: session.difficulty,
+          totalQuestions: session.totalQuestions,
+          status: this._mapMongoStatus(session.status),
+          rawStatus: session.status,
+          currentQuestionIndex: session.currentQuestionIndex,
+          startedAt: session.startedAt,
+          completedAt: session.completedAt,
+          transcript: session.transcript,
+          evaluation: session.evaluation,
+          otherParticipant: {
+            name: 'MaVi AI Interviewer',
+            role: 'AI Simulation',
+            avatar: 'https://ui-avatars.com/api/?name=AI+Interviewer&background=4F46E5&color=fff&bold=true',
+          },
+          userRole: 'fresher',
+          canReenter: session.status !== INTERVIEW_STATUS.COMPLETED && session.status !== INTERVIEW_STATUS.CANCELLED,
+        };
+      }
+    } catch (err) {
+      if (err.statusCode) throw err;
+      logger.warn(`Error querying MongoDB LiveInterviewSession for room ${roomId}: ${err.message}`);
+    }
+
+    // 2. Check MySQL interview_requests (Human Recruiter - Candidate 1-on-1)
+    const liveReq = await mysqlService.queryOne(
+      `SELECT ir.*,
+              cu.email AS candidate_email, cp.first_name AS candidate_first_name, cp.last_name AS candidate_last_name, cp.avatar_url AS candidate_avatar,
+              ru.email AS recruiter_email, rp.first_name AS recruiter_first_name, rp.last_name AS recruiter_last_name, rprof.company_name, rp.avatar_url AS recruiter_avatar
+       FROM interview_requests ir
+       JOIN users cu ON ir.fresher_id = cu.id
+       LEFT JOIN user_profiles cp ON cu.id = cp.user_id
+       LEFT JOIN users ru ON ir.assigned_recruiter_id = ru.id
+       LEFT JOIN user_profiles rp ON ru.id = rp.user_id
+       LEFT JOIN recruiter_profiles rprof ON ru.id = rprof.user_id
+       WHERE ir.room_id = ?`,
+      [roomId]
+    );
+
+    if (!liveReq) {
+      throw ApiError.notFound('Live interview room not found or session has expired');
+    }
+
+    const currentUserId = userContext?.id || userId;
+    const isFresher = liveReq.fresher_id === currentUserId;
+    const isRecruiter = liveReq.assigned_recruiter_id === currentUserId;
+
+    if (!isFresher && !isRecruiter && !isAdmin) {
+      throw ApiError.forbidden('Unauthorized: You are not an assigned participant for this interview room');
+    }
+
+    const candidateName = `${liveReq.candidate_first_name || ''} ${liveReq.candidate_last_name || ''}`.trim() || liveReq.candidate_email?.split('@')[0] || 'Candidate';
+    const recruiterName = `${liveReq.recruiter_first_name || ''} ${liveReq.recruiter_last_name || ''}`.trim() || liveReq.recruiter_email?.split('@')[0] || 'Verified Recruiter';
+
+    const candidateObj = {
+      id: liveReq.fresher_id,
+      name: candidateName,
+      email: liveReq.candidate_email,
+      role: 'Candidate',
+      avatar: liveReq.candidate_avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(candidateName)}&background=2563EB&color=fff&bold=true`,
+    };
+
+    const recruiterObj = {
+      id: liveReq.assigned_recruiter_id,
+      name: recruiterName,
+      email: liveReq.recruiter_email,
+      role: 'Recruiter',
+      company: liveReq.company_name || 'Tech Enterprise',
+      avatar: liveReq.recruiter_avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(recruiterName)}&background=1E3A5F&color=fff&bold=true`,
+    };
+
+    const canonicalStatus = this._mapMysqlStatus(liveReq.status);
+
+    return {
+      type: 'live_connect',
+      roomId: liveReq.room_id,
+      requestId: liveReq.id,
+      targetRole: liveReq.target_role,
+      difficulty: liveReq.difficulty,
+      status: canonicalStatus,
+      rawStatus: liveReq.status,
+      candidate: candidateObj,
+      recruiter: recruiterObj,
+      otherParticipant: isFresher ? recruiterObj : candidateObj,
+      userRole: isFresher ? 'fresher' : (isRecruiter ? 'recruiter' : 'admin'),
+      scheduledAt: liveReq.updated_at || liveReq.created_at,
+      startedAt: liveReq.created_at,
+      canReenter: ['accepted', 'in_progress'].includes(liveReq.status),
+    };
+  }
+
+  /**
+   * Get active ongoing or scheduled interview for the authenticated user to support seamless re-entry.
+   */
+  async getActiveSession(userId, userContext = {}) {
+    const currentUserId = userContext?.id || userId;
+
+    // 1. Check MySQL for live recruiter-candidate session
+    const activeReq = await mysqlService.queryOne(
+      `SELECT ir.id, ir.room_id, ir.target_role, ir.difficulty, ir.status, ir.created_at, ir.updated_at,
+              ir.fresher_id, ir.assigned_recruiter_id,
+              cu.email AS candidate_email, cp.first_name AS candidate_first_name, cp.last_name AS candidate_last_name, cp.avatar_url AS candidate_avatar,
+              ru.email AS recruiter_email, rp.first_name AS recruiter_first_name, rp.last_name AS recruiter_last_name, rprof.company_name, rp.avatar_url AS recruiter_avatar
+       FROM interview_requests ir
+       JOIN users cu ON ir.fresher_id = cu.id
+       LEFT JOIN user_profiles cp ON cu.id = cp.user_id
+       LEFT JOIN users ru ON ir.assigned_recruiter_id = ru.id
+       LEFT JOIN user_profiles rp ON ru.id = rp.user_id
+       LEFT JOIN recruiter_profiles rprof ON ru.id = rprof.user_id
+       WHERE (ir.fresher_id = ? OR ir.assigned_recruiter_id = ?)
+         AND ir.status IN ('in_progress', 'accepted')
+       ORDER BY ir.updated_at DESC
+       LIMIT 1`,
+      [currentUserId, currentUserId]
+    );
+
+    if (activeReq && activeReq.room_id) {
+      const isFresher = activeReq.fresher_id === currentUserId;
+      const otherName = isFresher
+        ? `${activeReq.recruiter_first_name || ''} ${activeReq.recruiter_last_name || ''}`.trim() || activeReq.recruiter_email?.split('@')[0] || 'Technical Recruiter'
+        : `${activeReq.candidate_first_name || ''} ${activeReq.candidate_last_name || ''}`.trim() || activeReq.candidate_email?.split('@')[0] || 'Candidate';
+
+      const otherAvatar = isFresher ? activeReq.recruiter_avatar : activeReq.candidate_avatar;
+
+      return {
+        hasActive: true,
+        activeInterview: {
+          roomId: activeReq.room_id,
+          requestId: activeReq.id,
+          type: 'live_connect',
+          targetRole: activeReq.target_role,
+          difficulty: activeReq.difficulty,
+          status: this._mapMysqlStatus(activeReq.status),
+          rawStatus: activeReq.status,
+          userRole: isFresher ? 'fresher' : 'recruiter',
+          otherParticipant: {
+            name: otherName,
+            role: isFresher ? 'Recruiter' : 'Candidate',
+            company: activeReq.company_name || 'Tech Enterprise',
+            avatar: otherAvatar,
+          },
+          scheduledAt: activeReq.updated_at || activeReq.created_at,
+          rejoinUrl: `/live-interview?room=${encodeURIComponent(activeReq.room_id)}`,
+        },
+      };
+    }
+
+    // 2. Check MongoDB for active AI mock session
+    try {
+      const userMongoId = userContext?.mongoId?.toString() || currentUserId;
+      const aiSession = await LiveInterviewSession.findOne({
+        userId: userMongoId,
+        status: { $in: [INTERVIEW_STATUS.PENDING, INTERVIEW_STATUS.IN_PROGRESS] },
+      }).sort({ updatedAt: -1 });
+
+      if (aiSession) {
+        return {
+          hasActive: true,
+          activeInterview: {
+            roomId: aiSession.roomId,
+            type: 'ai_practice',
+            targetRole: aiSession.role,
+            difficulty: aiSession.difficulty,
+            status: this._mapMongoStatus(aiSession.status),
+            rawStatus: aiSession.status,
+            userRole: 'fresher',
+            otherParticipant: {
+              name: 'MaVi AI Interviewer',
+              role: 'AI Simulation',
+            },
+            scheduledAt: aiSession.createdAt,
+            rejoinUrl: `/live-interview?room=${encodeURIComponent(aiSession.roomId)}`,
+          },
+        };
+      }
+    } catch (err) {
+      logger.warn(`Error querying active AI session: ${err.message}`);
     }
 
     return {
-      roomId: session.roomId,
-      category: session.category,
-      role: session.role,
-      difficulty: session.difficulty,
-      totalQuestions: session.totalQuestions,
-      status: session.status,
-      currentQuestionIndex: session.currentQuestionIndex,
-      startedAt: session.startedAt,
-      completedAt: session.completedAt,
-      transcript: session.transcript,
-      evaluation: session.evaluation,
+      hasActive: false,
+      activeInterview: null,
     };
+  }
+
+  _mapMysqlStatus(status) {
+    switch (status) {
+      case 'accepted':
+      case 'offered':
+      case 'pending':
+        return 'SCHEDULED';
+      case 'in_progress':
+        return 'ACTIVE';
+      case 'completed':
+        return 'COMPLETED';
+      case 'cancelled':
+      case 'expired':
+      case 'no_match':
+        return 'CANCELLED';
+      default:
+        return 'ACTIVE';
+    }
+  }
+
+  _mapMongoStatus(status) {
+    switch (status) {
+      case 'pending':
+        return 'SCHEDULED';
+      case 'in_progress':
+        return 'ACTIVE';
+      case 'completed':
+        return 'COMPLETED';
+      case 'cancelled':
+        return 'CANCELLED';
+      default:
+        return 'ACTIVE';
+    }
   }
 
   _average(values) {

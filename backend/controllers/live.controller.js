@@ -71,10 +71,19 @@ class LiveController {
     }
   }
 
+  async getActiveSession(req, res, next) {
+    try {
+      const activeData = await liveService.getActiveSession(req.user.id || req.user._id, req.user);
+      return ApiResponse.success(res, 200, 'Active interview status retrieved', activeData);
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async getSession(req, res, next) {
     try {
       const { roomId } = req.params;
-      const session = await liveService.getSession(req.user._id, roomId);
+      const session = await liveService.getSession(req.user.id || req.user._id, roomId, req.user);
       return ApiResponse.success(res, 200, 'Live interview session retrieved', session);
     } catch (error) {
       next(error);
