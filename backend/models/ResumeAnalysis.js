@@ -1,8 +1,11 @@
 const mongoose = require('mongoose');
+const crypto = require('crypto');
 
 /**
  * ResumeAnalysis — MongoDB Document Schema
- * Stores comprehensive AI resume intelligence, ATS scorecards, JD match results, and tailored questions.
+ * Stores comprehensive AI resume intelligence, version history, ATS scorecards,
+ * structured extraction (Work Experience, Projects, Education, Certifications, Skills),
+ * JD match results, and tailored questions.
  */
 const resumeAnalysisSchema = new mongoose.Schema(
   {
@@ -10,6 +13,31 @@ const resumeAnalysisSchema = new mongoose.Schema(
       type: String, // Supabase UUID string or ObjectId string
       required: true,
       index: true,
+    },
+    versionNumber: {
+      type: Number,
+      default: 1,
+      index: true,
+    },
+    versionId: {
+      type: String,
+      default: () => crypto.randomUUID(),
+      index: true,
+    },
+    isLatest: {
+      type: Boolean,
+      default: true,
+      index: true,
+    },
+    status: {
+      type: String,
+      enum: ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED'],
+      default: 'COMPLETED',
+      index: true,
+    },
+    errorMessage: {
+      type: String,
+      default: null,
     },
     targetRole: {
       type: String,
@@ -43,32 +71,86 @@ const resumeAnalysisSchema = new mongoose.Schema(
       name: { type: String, default: '' },
       email: { type: String, default: '' },
       phone: { type: String, default: '' },
+      location: { type: String, default: '' },
       linkedin: { type: String, default: '' },
       github: { type: String, default: '' },
+      portfolio: { type: String, default: '' },
     },
     atsScore: {
       type: Number,
-      default: 70,
+      default: null,
       min: 0,
       max: 100,
+    },
+    scoreBreakdown: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
     },
     summary: {
       type: String,
       default: '',
     },
     skills: {
-      technical: { type: [String], default: [] },
-      soft: { type: [String], default: [] },
+      languages: { type: [String], default: [] },
+      frameworks: { type: [String], default: [] },
+      databases: { type: [String], default: [] },
+      cloudAndDevops: { type: [String], default: [] },
       tools: { type: [String], default: [] },
+      soft: { type: [String], default: [] },
+      technical: { type: [String], default: [] },
     },
     sections: {
-      hasEducation: { type: Boolean, default: false },
-      hasExperience: { type: Boolean, default: false },
-      hasProjects: { type: Boolean, default: false },
-      hasSkills: { type: Boolean, default: false },
       hasContact: { type: Boolean, default: false },
+      hasSummary: { type: Boolean, default: false },
+      hasExperience: { type: Boolean, default: false },
+      hasSkills: { type: Boolean, default: false },
+      hasProjects: { type: Boolean, default: false },
+      hasEducation: { type: Boolean, default: false },
+      hasCertifications: { type: Boolean, default: false },
     },
+    workExperience: [
+      {
+        role: { type: String, default: '' },
+        company: { type: String, default: '' },
+        location: { type: String, default: '' },
+        duration: { type: String, default: '' },
+        isCurrent: { type: Boolean, default: false },
+        highlights: { type: [String], default: [] },
+      },
+    ],
     workExperienceHighlights: {
+      type: [String],
+      default: [],
+    },
+    projects: [
+      {
+        title: { type: String, default: '' },
+        technologies: { type: [String], default: [] },
+        description: { type: String, default: '' },
+        highlights: { type: [String], default: [] },
+        link: { type: String, default: '' },
+      },
+    ],
+    education: [
+      {
+        degree: { type: String, default: '' },
+        institution: { type: String, default: '' },
+        year: { type: String, default: '' },
+        gpaOrScore: { type: String, default: '' },
+      },
+    ],
+    certifications: [
+      {
+        name: { type: String, default: '' },
+        issuer: { type: String, default: '' },
+        year: { type: String, default: '' },
+      },
+    ],
+    achievements: {
+      type: [String],
+      default: [],
+    },
+    quantifiableMetrics: {
       type: [String],
       default: [],
     },
@@ -93,6 +175,8 @@ const resumeAnalysisSchema = new mongoose.Schema(
 );
 
 resumeAnalysisSchema.index({ userId: 1, createdAt: -1 });
+resumeAnalysisSchema.index({ userId: 1, versionNumber: -1 });
+resumeAnalysisSchema.index({ userId: 1, isLatest: 1 });
 
 // Ensure any old compiled schema is purged
 if (mongoose.models && mongoose.models.ResumeAnalysis) {

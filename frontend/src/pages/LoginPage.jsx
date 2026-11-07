@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { RiRobot2Fill } from 'react-icons/ri';
 import { FcGoogle } from 'react-icons/fc';
 import toast from 'react-hot-toast';
+import PasswordInput from '../components/common/PasswordInput';
+import MaViLogo from '../components/common/MaViLogo';
 
 export default function LoginPage() {
   const { login, loginWithGoogle } = useAuth();
@@ -78,8 +79,8 @@ export default function LoginPage() {
           
           {/* Header */}
           <div className="text-center mb-8">
-            <div className="w-14 h-14 rounded-2xl bg-primary-600 flex items-center justify-center mx-auto mb-4 shadow-sm text-white">
-              <RiRobot2Fill className="text-2xl" />
+            <div className="flex justify-center mb-4">
+              <MaViLogo size="lg" showWordmark={false} to="/" />
             </div>
             <h1 className="text-2xl font-display font-bold text-surface-900 dark:text-white">
               Welcome back to MaVi
@@ -133,14 +134,13 @@ export default function LoginPage() {
                   Forgot password?
                 </Link>
               </div>
-              <input
+              <PasswordInput
                 id="login-password"
-                type="password"
-                className="input-field"
                 placeholder="Enter your password"
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
                 required
+                autoComplete="current-password"
               />
             </div>
 

@@ -14,6 +14,8 @@ import {
   HiOutlineLightningBolt,
   HiOutlineArrowRight,
   HiOutlineRefresh,
+  HiOutlineClock,
+  HiOutlineSwitchHorizontal,
 } from 'react-icons/hi';
 import { resumeAPI } from '../api';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/Card';
@@ -25,6 +27,8 @@ import LoadingSpinner from '../components/common/LoadingSpinner';
 export default function ResumePage() {
   const navigate = useNavigate();
   const [analysis, setAnalysis] = useState(null);
+  const [versions, setVersions] = useState([]);
+  const [selectedVersionId, setSelectedVersionId] = useState('');
   const [loadingInitial, setLoadingInitial] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
@@ -32,6 +36,11 @@ export default function ResumePage() {
 
   // Target role configuration
   const [targetRole, setTargetRole] = useState('Full Stack Developer');
+
+  // Comparison State
+  const [comparing, setComparing] = useState(false);
+  const [comparisonResult, setComparisonResult] = useState(null);
+  const [showComparisonModal, setShowComparisonModal] = useState(false);
 
   // JD Matcher State
   const [jdText, setJdText] = useState('');
@@ -42,20 +51,31 @@ export default function ResumePage() {
   const [questions, setQuestions] = useState([]);
   const [generatingQuestions, setGeneratingQuestions] = useState(false);
 
-  // Load existing analysis on mount
+  // Load existing analysis and version history on mount
   useEffect(() => {
     let ignore = false;
-    async function loadLatest() {
+    async function loadResumeData() {
       try {
-        const res = await resumeAPI.getLatest();
-        if (!ignore && res.data?.success && res.data.data?.analysis) {
-          const rec = res.data.data.analysis;
-          setAnalysis(rec);
-          if (rec.lastJdMatch) setJdMatchResult(rec.lastJdMatch);
-          if (rec.tailoredQuestions && rec.tailoredQuestions.length > 0) {
-            setQuestions(rec.tailoredQuestions);
+        const [latestRes, versionsRes] = await Promise.allSettled([
+          resumeAPI.getLatest(),
+          resumeAPI.getVersions(),
+        ]);
+
+        if (!ignore) {
+          if (latestRes.status === 'fulfilled' && latestRes.value.data?.success && latestRes.value.data.data?.analysis) {
+            const rec = latestRes.value.data.data.analysis;
+            setAnalysis(rec);
+            setSelectedVersionId(rec.versionId || rec._id);
+            if (rec.lastJdMatch) setJdMatchResult(rec.lastJdMatch);
+            if (rec.tailoredQuestions && rec.tailoredQuestions.length > 0) {
+              setQuestions(rec.tailoredQuestions);
+            }
+            if (rec.targetRole) setTargetRole(rec.targetRole);
           }
-          if (rec.targetRole) setTargetRole(rec.targetRole);
+
+          if (versionsRes.status === 'fulfilled' && versionsRes.value.data?.success) {
+            setVersions(versionsRes.value.data.data?.versions || []);
+          }
         }
       } catch (err) {
         console.warn('No previously analyzed resume found:', err.message);
@@ -63,15 +83,61 @@ export default function ResumePage() {
         if (!ignore) setLoadingInitial(false);
       }
     }
-    loadLatest();
-    return () => { ignore = true; };
+    loadResumeData();
+    return () => {
+      ignore = true;
+    };
   }, []);
+
+  const handleSelectVersion = async (vId) => {
+    setSelectedVersionId(vId);
+    try {
+      const res = await resumeAPI.getVersion(vId);
+      if (res.data?.success && res.data.data?.analysis) {
+        const rec = res.data.data.analysis;
+        setAnalysis(rec);
+        if (rec.lastJdMatch) setJdMatchResult(rec.lastJdMatch);
+        if (rec.tailoredQuestions && rec.tailoredQuestions.length > 0) {
+          setQuestions(rec.tailoredQuestions);
+        }
+        toast.success(`Loaded Version ${rec.versionNumber || 1}`);
+      }
+    } catch (err) {
+      toast.error('Failed to load selected resume version.');
+    }
+  };
+
+  const handleCompare = async () => {
+    if (versions.length < 2) {
+      toast.error('At least two resume versions are required for comparison.');
+      return;
+    }
+
+    setComparing(true);
+    try {
+      const vLatest = versions[0];
+      const vPrev = versions[1];
+      const res = await resumeAPI.compareVersions({
+        version1Id: vPrev.versionId || vPrev._id,
+        version2Id: vLatest.versionId || vLatest._id,
+      });
+
+      if (res.data?.success) {
+        setComparisonResult(res.data.data.comparison);
+        setShowComparisonModal(true);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to compare resume versions.');
+    } finally {
+      setComparing(false);
+    }
+  };
 
   const handleUpload = async (file) => {
     if (!file) return;
     const ext = file.name.split('.').pop().toLowerCase();
-    if (!['pdf', 'docx'].includes(ext)) {
-      toast.error('Only PDF and DOCX documents are accepted.');
+    if (!['pdf', 'docx', 'txt'].includes(ext)) {
+      toast.error('Only PDF, DOCX, and TXT documents are accepted.');
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
@@ -89,10 +155,19 @@ export default function ResumePage() {
       if (res.data.success) {
         const newRecord = res.data.data.analysis;
         setAnalysis(newRecord);
-        toast.success('Resume analyzed & securely stored in cloud vault!');
+        setSelectedVersionId(newRecord.versionId || newRecord._id);
+        toast.success(`Resume Version ${newRecord.versionNumber || 1} analyzed & saved!`);
+
+        // Refresh version list
+        try {
+          const vRes = await resumeAPI.getVersions();
+          if (vRes.data?.success) setVersions(vRes.data.data?.versions || []);
+        } catch (e) {}
 
         // Pre-fetch questions in background
-        loadTailoredQuestions(newRecord.rawText);
+        if (newRecord.rawText) {
+          loadTailoredQuestions(newRecord.rawText);
+        }
       }
     } catch (e) {
       toast.error(e.response?.data?.message || 'Resume upload and analysis failed.');
@@ -157,32 +232,45 @@ export default function ResumePage() {
     return <LoadingSpinner size="lg" text="Loading Resume Intelligence vault..." />;
   }
 
-  const atsScore = analysis?.atsScore || 0;
-  const atsVariant = atsScore >= 80 ? 'success' : atsScore >= 60 ? 'info' : atsScore >= 45 ? 'warning' : 'error';
+  const atsScore = analysis?.atsScore;
+  const isFailed = analysis?.status === 'FAILED';
+  const atsVariant = atsScore >= 80 ? 'success' : atsScore >= 65 ? 'info' : atsScore >= 45 ? 'warning' : 'error';
+  const breakdown = analysis?.scoreBreakdown || null;
 
   return (
-    <div className="page-container py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 animate-fade-in">
+    <div className="page-container py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 animate-fade-in font-sans">
       {/* 1. Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-surface-200 dark:border-surface-800">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-surface-200 dark:border-surface-800">
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-2xl sm:text-3xl font-bold text-surface-900 dark:text-white tracking-tight">
-              AI Resume Intelligence & JD Matcher
+              AI Resume Intelligence & ATS Auditor
             </h1>
             <Badge variant="primary" size="sm">
               Gemini Powered
             </Badge>
           </div>
           <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">
-            ATS scoring, structured extraction, Job Description keyword alignment, and resume-tailored interview preparation.
+            Deterministic ATS scoring, version control, Job Description keyword alignment, and tailored interview prep.
           </p>
         </div>
 
         {analysis && (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center flex-wrap gap-2.5">
+            {versions.length > 1 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={HiOutlineSwitchHorizontal}
+                loading={comparing}
+                onClick={handleCompare}
+              >
+                Compare Versions
+              </Button>
+            )}
             <Button
-              variant="secondary"
-              size="md"
+              variant="primary"
+              size="sm"
               icon={HiOutlineUpload}
               onClick={() => document.getElementById('resume-file-input').click()}
             >
@@ -192,7 +280,42 @@ export default function ResumePage() {
         )}
       </div>
 
-      {/* 2. Upload Zone (Collapsible or Main if no analysis) */}
+      {/* Version Selector Bar (When versions exist) */}
+      {versions.length > 0 && analysis && (
+        <div className="flex items-center justify-between flex-wrap gap-3 p-3 bg-surface-50 dark:bg-surface-800/40 border border-surface-200 dark:border-surface-800 rounded-xl">
+          <div className="flex items-center gap-2">
+            <HiOutlineClock className="w-4 h-4 text-surface-400" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-surface-600 dark:text-surface-400">
+              Version History ({versions.length}):
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+            {versions.map((v) => {
+              const isSelected = (v.versionId || v._id) === selectedVersionId;
+              return (
+                <button
+                  key={v.versionId || v._id}
+                  onClick={() => handleSelectVersion(v.versionId || v._id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 shrink-0 ${
+                    isSelected
+                      ? 'bg-[#2563EB] text-white shadow-xs'
+                      : 'bg-white dark:bg-surface-800 text-surface-700 dark:text-surface-300 border border-surface-200 dark:border-surface-700 hover:border-[#2563EB]'
+                  }`}
+                >
+                  <span>v{v.versionNumber || 1}</span>
+                  {v.isLatest && <span className="text-[10px] opacity-80">(Latest)</span>}
+                  <span className="font-mono text-[11px] opacity-90">
+                    {v.atsScore !== null && v.atsScore !== undefined ? `${v.atsScore}/100` : '—'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 2. Upload Zone (Shown if no analysis or during active upload) */}
       {(!analysis || uploading) && (
         <Card className={`border-2 border-dashed transition-colors ${dragActive ? 'border-primary-500 bg-primary-50/20' : 'border-surface-300 dark:border-surface-700 hover:border-primary-500'}`}>
           <CardContent className="p-8 sm:p-12 text-center">
@@ -208,7 +331,7 @@ export default function ResumePage() {
             >
               {uploading ? (
                 <div className="py-8">
-                  <LoadingSpinner size="lg" text="Uploading to encrypted cloud vault & parsing with Gemini AI..." />
+                  <LoadingSpinner size="lg" text="Extracting selectable text, uploading to secure vault, and auditing ATS metrics..." />
                 </div>
               ) : (
                 <>
@@ -220,7 +343,7 @@ export default function ResumePage() {
                       Drop your resume here or click to browse
                     </p>
                     <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">
-                      Supports PDF and DOCX formats up to 10MB. Stored securely in private cloud storage.
+                      Supports PDF, DOCX, and TXT formats up to 10MB. Stored securely in private cloud storage.
                     </p>
                   </div>
 
@@ -262,13 +385,41 @@ export default function ResumePage() {
       <input
         id="resume-file-input"
         type="file"
-        accept=".pdf,.docx"
+        accept=".pdf,.docx,.txt"
         className="hidden"
         onChange={(e) => handleUpload(e.target.files[0])}
       />
 
+      {/* FAILED STATE ALERT */}
+      {analysis && isFailed && !uploading && (
+        <Card className="border-red-300 dark:border-red-900/60 bg-red-50/40 dark:bg-red-950/20">
+          <CardContent className="p-6">
+            <div className="flex items-start gap-4">
+              <HiOutlineExclamationCircle className="w-8 h-8 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+              <div className="space-y-2">
+                <h3 className="text-base font-bold text-red-900 dark:text-red-200">
+                  Resume Analysis Encountered an Error
+                </h3>
+                <p className="text-xs sm:text-sm text-red-800/90 dark:text-red-300 leading-relaxed">
+                  {analysis.errorMessage || 'Text extraction or AI evaluation could not complete. This usually occurs with scanned image PDFs or unselectable text.'}
+                </p>
+                <div className="pt-2">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => document.getElementById('resume-file-input').click()}
+                  >
+                    Re-upload Selectable Resume
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* 3. Interactive Analysis Workspace */}
-      {analysis && !uploading && (
+      {analysis && !isFailed && !uploading && (
         <div className="space-y-6">
           {/* Document Summary Card */}
           <Card>
@@ -283,15 +434,31 @@ export default function ResumePage() {
                       <h2 className="text-lg font-bold text-surface-900 dark:text-white">
                         {analysis.candidateInfo?.name || analysis.fileName || 'Candidate Resume'}
                       </h2>
+                      <Badge variant="primary" size="sm">
+                        Version {analysis.versionNumber || 1}
+                      </Badge>
                       <Badge variant="neutral" size="sm">
                         {analysis.targetRole || targetRole}
                       </Badge>
                     </div>
-                    <p className="text-xs text-surface-500 dark:text-surface-400 mt-0.5">
-                      {analysis.fileName} · {analysis.wordCount} words · {analysis.updatedAt ? `Analyzed on ${new Date(analysis.updatedAt).toLocaleDateString()}` : 'Analyzed recently'}
+                    <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">
+                      {analysis.fileName} · {analysis.wordCount || 0} words · {analysis.updatedAt ? `Audited ${new Date(analysis.updatedAt).toLocaleDateString()}` : 'Audited recently'}
                     </p>
+                    {analysis.candidateInfo && (
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-surface-600 dark:text-surface-400 mt-1.5">
+                        {analysis.candidateInfo.email && analysis.candidateInfo.email !== 'Not specified' && (
+                          <span>✉ {analysis.candidateInfo.email}</span>
+                        )}
+                        {analysis.candidateInfo.phone && analysis.candidateInfo.phone !== 'Not specified' && (
+                          <span>☎ {analysis.candidateInfo.phone}</span>
+                        )}
+                        {analysis.candidateInfo.location && analysis.candidateInfo.location !== 'Not specified' && (
+                          <span>📍 {analysis.candidateInfo.location}</span>
+                        )}
+                      </div>
+                    )}
                     {analysis.fileUrl && (
-                      <div className="mt-2">
+                      <div className="mt-2.5">
                         <a
                           href={analysis.fileUrl}
                           target="_blank"
@@ -306,28 +473,61 @@ export default function ResumePage() {
                 </div>
 
                 {/* ATS Scorecard Pill */}
-                <div className="flex items-center gap-4 p-4 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700">
+                <div className="flex items-center gap-5 p-4 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700">
                   <div className="text-right">
                     <p className="text-xs font-semibold uppercase tracking-wider text-surface-500">
                       ATS Readability Score
                     </p>
                     <p className="text-xs text-surface-400 mt-0.5">
-                      {atsScore >= 80 ? 'Ready for screening' : 'Optimization advised'}
+                      {atsScore >= 80 ? 'Optimized for screening' : atsScore >= 65 ? 'Competitive foundation' : 'Optimization advised'}
                     </p>
                   </div>
                   <div className="text-center">
                     <span className="text-3xl font-extrabold text-surface-900 dark:text-white">
-                      {atsScore}
+                      {atsScore !== null && atsScore !== undefined ? atsScore : '—'}
                     </span>
                     <span className="text-sm font-semibold text-surface-500">/100</span>
                     <div className="mt-0.5">
                       <Badge variant={atsVariant} size="sm">
-                        {atsScore >= 80 ? 'Excellent' : atsScore >= 60 ? 'Strong' : 'Needs Polish'}
+                        {atsScore >= 80 ? 'Excellent' : atsScore >= 65 ? 'Strong' : 'Needs Polish'}
                       </Badge>
                     </div>
                   </div>
                 </div>
               </div>
+
+              {/* Deterministic ATS Score Breakdown */}
+              {breakdown && (
+                <div className="mt-6 pt-5 border-t border-surface-200 dark:border-surface-800">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-surface-500 mb-3">
+                    Audited ATS Scoring Breakdown (Deterministic Weights):
+                  </h4>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                    {[
+                      { label: 'Contact Details', score: breakdown.contact, max: 15 },
+                      { label: 'Essential Sections', score: breakdown.sections, max: 25 },
+                      { label: 'Technical Keywords', score: breakdown.skills, max: 20 },
+                      { label: 'Impact & Metrics', score: breakdown.impact, max: 25 },
+                      { label: 'Format & Length', score: breakdown.formatting, max: 15 },
+                    ].map((item) => (
+                      <div
+                        key={item.label}
+                        className="p-3 bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-xl text-center space-y-1 shadow-2xs"
+                      >
+                        <span className="text-[11px] font-medium text-surface-500 dark:text-surface-400 block truncate">
+                          {item.label}
+                        </span>
+                        <div className="text-sm font-bold text-surface-900 dark:text-white">
+                          <span className={item.score / item.max >= 0.75 ? 'text-emerald-600' : 'text-amber-600'}>
+                            {item.score}
+                          </span>
+                          <span className="text-xs text-surface-400 font-normal"> / {item.max}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -335,6 +535,7 @@ export default function ResumePage() {
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabList>
               <TabTrigger value="overview">Overview & ATS Audit</TabTrigger>
+              <TabTrigger value="structured">Structured Profile Content</TabTrigger>
               <TabTrigger value="matcher">Job Description Matcher</TabTrigger>
               <TabTrigger value="questions">Resume-Tailored Questions ({questions.length})</TabTrigger>
             </TabList>
@@ -365,7 +566,7 @@ export default function ResumePage() {
                   { key: 'hasEducation', label: 'Education Credentials', icon: HiOutlineAcademicCap },
                   { key: 'hasContact', label: 'Contact Details', icon: HiOutlineDocumentText },
                 ].map(({ key, label, icon: Icon }) => {
-                  const present = analysis.sections?.[key];
+                  const present = Boolean(analysis.sections?.[key]);
                   return (
                     <div
                       key={key}
@@ -489,7 +690,139 @@ export default function ResumePage() {
               </div>
             </TabContent>
 
-            {/* TAB 2: JOB DESCRIPTION MATCHER */}
+            {/* TAB 2: STRUCTURED PROFILE CONTENT */}
+            <TabContent value="structured" className="space-y-6">
+              {/* Work Experience */}
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center gap-2">
+                    <HiOutlineBriefcase className="w-5 h-5 text-primary-600" />
+                    <CardTitle>Work Experience ({analysis.workExperience?.length || 0})</CardTitle>
+                  </div>
+                  <CardDescription>Extracted roles, companies, and achievements</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {analysis.workExperience && analysis.workExperience.length > 0 ? (
+                    analysis.workExperience.map((exp, i) => (
+                      <div
+                        key={`exp-${i}`}
+                        className="p-4 bg-surface-50 dark:bg-surface-800/40 border border-surface-200 dark:border-surface-800 rounded-xl space-y-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h4 className="text-sm font-bold text-surface-900 dark:text-white">
+                            {exp.role || 'Position'} · <span className="text-primary-600 font-semibold">{exp.company || 'Organization'}</span>
+                          </h4>
+                          {exp.duration && (
+                            <Badge variant="neutral" size="sm">{exp.duration}</Badge>
+                          )}
+                        </div>
+                        {exp.location && (
+                          <p className="text-xs text-surface-500">📍 {exp.location}</p>
+                        )}
+                        {Array.isArray(exp.highlights) && exp.highlights.length > 0 && (
+                          <ul className="space-y-1.5 pt-1 pl-4 list-disc text-xs sm:text-sm text-surface-700 dark:text-surface-300">
+                            {exp.highlights.map((h, hIdx) => (
+                              <li key={hIdx}>{h}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-xs text-surface-400">No structured work experience recorded.</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Projects & Portfolio */}
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center gap-2">
+                    <HiOutlineSparkles className="w-5 h-5 text-primary-600" />
+                    <CardTitle>Projects & Technical Portfolio ({analysis.projects?.length || 0})</CardTitle>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {analysis.projects && analysis.projects.length > 0 ? (
+                    analysis.projects.map((proj, pIdx) => (
+                      <div
+                        key={`proj-${pIdx}`}
+                        className="p-4 bg-surface-50 dark:bg-surface-800/40 border border-surface-200 dark:border-surface-800 rounded-xl space-y-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h4 className="text-sm font-bold text-surface-900 dark:text-white">
+                            {proj.title}
+                          </h4>
+                          {proj.link && (
+                            <a
+                              href={proj.link}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-xs text-primary-600 hover:underline flex items-center gap-1"
+                            >
+                              View Project <HiOutlineExternalLink />
+                            </a>
+                          )}
+                        </div>
+                        {proj.description && (
+                          <p className="text-xs text-surface-600 dark:text-surface-400">{proj.description}</p>
+                        )}
+                        {Array.isArray(proj.technologies) && proj.technologies.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {proj.technologies.map((t, tIdx) => (
+                              <span
+                                key={tIdx}
+                                className="px-2 py-0.5 rounded text-[10px] font-semibold bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300"
+                              >
+                                {t}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-xs text-surface-400">No structured projects extracted.</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Education & Credentials */}
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center gap-2">
+                    <HiOutlineAcademicCap className="w-5 h-5 text-primary-600" />
+                    <CardTitle>Education & Academic Credentials</CardTitle>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {analysis.education && analysis.education.length > 0 ? (
+                    analysis.education.map((edu, eIdx) => (
+                      <div
+                        key={`edu-${eIdx}`}
+                        className="p-3 bg-surface-50 dark:bg-surface-800/40 border border-surface-200 dark:border-surface-800 rounded-xl flex items-center justify-between gap-4"
+                      >
+                        <div>
+                          <h4 className="text-sm font-bold text-surface-900 dark:text-white">
+                            {edu.degree || 'Degree'}
+                          </h4>
+                          <p className="text-xs text-surface-500">
+                            {edu.institution || 'University / College'} {edu.year ? `· ${edu.year}` : ''}
+                          </p>
+                        </div>
+                        {edu.gpaOrScore && (
+                          <Badge variant="neutral" size="sm">CGPA: {edu.gpaOrScore}</Badge>
+                        )}
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-xs text-surface-400">No education credentials detected.</p>
+                  )}
+                </CardContent>
+              </Card>
+            </TabContent>
+
+            {/* TAB 3: JOB DESCRIPTION MATCHER */}
             <TabContent value="matcher" className="space-y-6">
               <Card>
                 <CardHeader>
@@ -641,7 +974,7 @@ export default function ResumePage() {
               )}
             </TabContent>
 
-            {/* TAB 3: RESUME-TAILORED QUESTIONS */}
+            {/* TAB 4: RESUME-TAILORED QUESTIONS */}
             <TabContent value="questions" className="space-y-6">
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between">
@@ -756,6 +1089,71 @@ export default function ResumePage() {
               </Card>
             </TabContent>
           </Tabs>
+        </div>
+      )}
+
+      {/* VERSION COMPARISON MODAL */}
+      {showComparisonModal && comparisonResult && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-surface-200 dark:border-surface-800">
+              <h3 className="text-lg font-bold text-surface-900 dark:text-white flex items-center gap-2">
+                <HiOutlineSwitchHorizontal className="text-primary-600" />
+                Resume Version Comparison
+              </h3>
+              <button
+                onClick={() => setShowComparisonModal(false)}
+                className="text-surface-400 hover:text-surface-600 dark:hover:text-white text-lg font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Score Delta Pill */}
+            <div className="p-4 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 flex items-center justify-between">
+              <div>
+                <p className="text-xs text-surface-500">
+                  Version {comparisonResult.version1.versionNumber} ({comparisonResult.version1.atsScore}/100) → Version {comparisonResult.version2.versionNumber} ({comparisonResult.version2.atsScore}/100)
+                </p>
+                <h4 className="text-base font-bold text-surface-900 dark:text-white mt-0.5">
+                  Net ATS Score Evolution
+                </h4>
+              </div>
+              <div className="text-right">
+                <span className={`text-2xl font-extrabold ${comparisonResult.scoreDelta >= 0 ? 'text-emerald-600' : 'text-amber-600'}`}>
+                  {comparisonResult.scoreDelta >= 0 ? `+${comparisonResult.scoreDelta}` : comparisonResult.scoreDelta}
+                </span>
+                <span className="text-xs text-surface-400 block">points</span>
+              </div>
+            </div>
+
+            {/* Newly Added Skills */}
+            {comparisonResult.newlyAddedSkills && comparisonResult.newlyAddedSkills.length > 0 && (
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-600">
+                  Newly Detected Skills in Latest Version ({comparisonResult.newlyAddedSkills.length})
+                </h4>
+                <div className="flex flex-wrap gap-1.5">
+                  {comparisonResult.newlyAddedSkills.map((s, idx) => (
+                    <Badge key={idx} variant="success" size="sm">
+                      + {s}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Close Button */}
+            <div className="pt-2 flex justify-end">
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setShowComparisonModal(false)}
+              >
+                Done
+              </Button>
+            </div>
+          </div>
         </div>
       )}
     </div>

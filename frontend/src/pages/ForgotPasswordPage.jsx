@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import { HiOutlineMail, HiOutlineArrowLeft } from 'react-icons/hi';
+import MaViLogo from '../components/common/MaViLogo';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -35,12 +36,15 @@ export default function ForgotPasswordPage() {
     <div className="min-h-[85vh] flex items-center justify-center px-4 animate-fade-in">
       <div className="w-full max-w-md">
         <div className="glass-card p-8">
-          <Link
-            to="/login"
-            className="inline-flex items-center text-sm text-surface-400 hover:text-white mb-6 transition-colors"
-          >
-            <HiOutlineArrowLeft className="mr-1.5" /> Back to Login
-          </Link>
+          <div className="flex items-center justify-between mb-6">
+            <Link
+              to="/login"
+              className="inline-flex items-center text-sm text-surface-400 hover:text-white transition-colors"
+            >
+              <HiOutlineArrowLeft className="mr-1.5" /> Back to Login
+            </Link>
+            <MaViLogo size="sm" showWordmark to="/" />
+          </div>
 
           <h2 className="text-2xl font-display font-bold text-white mb-2">Reset Password</h2>
           <p className="text-sm text-surface-400 mb-6">

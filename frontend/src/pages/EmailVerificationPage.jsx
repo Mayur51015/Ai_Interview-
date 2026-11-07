@@ -1,11 +1,16 @@
 import { Link } from 'react-router-dom';
 import { HiOutlineMailOpen, HiOutlineArrowRight } from 'react-icons/hi';
+import MaViLogo from '../components/common/MaViLogo';
 
 export default function EmailVerificationPage() {
   return (
     <div className="min-h-[85vh] flex items-center justify-center px-4 animate-fade-in">
       <div className="w-full max-w-md">
         <div className="glass-card p-8 text-center">
+          <div className="flex justify-center mb-6">
+            <MaViLogo size="sm" to="/" />
+          </div>
+
           <div className="w-16 h-16 rounded-2xl bg-primary-600/20 border border-primary-500/30 flex items-center justify-center mx-auto mb-6">
             <HiOutlineMailOpen className="text-3xl text-primary-400" />
           </div>

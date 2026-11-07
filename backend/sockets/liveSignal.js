@@ -92,6 +92,62 @@ async function verifyRoomAccess(user, roomId) {
     logger.warn(`Error verifying room access in MySQL: ${err.message}`);
   }
 
+  // 1b. Check MySQL interviewer_bookings (Expert Interviewer - Candidate 1-on-1)
+  try {
+    const booking = await mysqlService.queryOne(
+      `SELECT b.id, b.candidate_id, b.interviewer_id, b.status, ip.user_id AS interviewer_user_id
+       FROM interviewer_bookings b
+       JOIN interviewer_profiles ip ON b.interviewer_id = ip.id
+       WHERE b.room_id = ?`,
+      [roomId]
+    );
+
+    if (booking) {
+      if (booking.status === 'completed') {
+        return {
+          allowed: false,
+          reason: 'This expert interview has been completed and concluded. Re-entry is no longer permitted.',
+          code: 'INTERVIEW_COMPLETED',
+        };
+      }
+
+      if (['rejected', 'cancelled', 'no_show'].includes(booking.status)) {
+        return {
+          allowed: false,
+          reason: `This interview has been ${booking.status}. Re-entry is not permitted.`,
+          code: 'INTERVIEW_CANCELLED',
+        };
+      }
+
+      const isCandidate = booking.candidate_id === user.id;
+      const isInterviewer = booking.interviewer_user_id === user.id;
+
+      if (isCandidate || isInterviewer || isAdmin) {
+        if (booking.status === 'accepted') {
+          await mysqlService.query(
+            "UPDATE interviewer_bookings SET status = 'in_progress', started_at = CURRENT_TIMESTAMP WHERE id = ?",
+            [booking.id]
+          );
+        }
+
+        return {
+          allowed: true,
+          type: 'expert_interview',
+          role: isCandidate ? 'fresher' : (isInterviewer ? 'recruiter' : 'admin'),
+          bookingId: booking.id,
+        };
+      } else {
+        return {
+          allowed: false,
+          reason: 'Unauthorized: You are not an assigned participant for this expert interview room',
+          code: 'FORBIDDEN',
+        };
+      }
+    }
+  } catch (err) {
+    logger.warn(`Error verifying room access in interviewer_bookings: ${err.message}`);
+  }
+
   // 2. Check MongoDB LiveInterviewSession (AI Practice Interview)
   try {
     const aiSession = await LiveInterviewSession.findOne({ roomId });

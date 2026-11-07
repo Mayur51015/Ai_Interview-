@@ -338,11 +338,78 @@ class LiveInterviewService {
       [roomId]
     );
 
+    const currentUserId = userContext?.id || userId;
+
     if (!liveReq) {
-      throw ApiError.notFound('Live interview room not found or session has expired');
+      // 2b. Check MySQL interviewer_bookings (Expert Interviewer - Candidate 1-on-1)
+      const expertBooking = await mysqlService.queryOne(
+        `SELECT b.*,
+                cu.email AS candidate_email, cp.first_name AS candidate_first_name, cp.last_name AS candidate_last_name, cp.avatar_url AS candidate_avatar,
+                iu.email AS interviewer_email, iprof.user_id AS interviewer_user_id, iprof.company_name, iprof.designation,
+                iup.first_name AS interviewer_first_name, iup.last_name AS interviewer_last_name, iup.avatar_url AS interviewer_avatar
+         FROM interviewer_bookings b
+         JOIN users cu ON b.candidate_id = cu.id
+         LEFT JOIN user_profiles cp ON cu.id = cp.user_id
+         JOIN interviewer_profiles iprof ON b.interviewer_id = iprof.id
+         JOIN users iu ON iprof.user_id = iu.id
+         LEFT JOIN user_profiles iup ON iu.id = iup.user_id
+         WHERE b.room_id = ?`,
+        [roomId]
+      );
+
+      if (!expertBooking) {
+        throw ApiError.notFound('Live interview room not found or session has expired');
+      }
+
+      const isCandidate = expertBooking.candidate_id === currentUserId;
+      const isInterviewer = expertBooking.interviewer_user_id === currentUserId;
+
+      if (!isCandidate && !isInterviewer && !isAdmin) {
+        throw ApiError.forbidden('Unauthorized: You are not an assigned participant for this interview room');
+      }
+
+      const candidateName = `${expertBooking.candidate_first_name || ''} ${expertBooking.candidate_last_name || ''}`.trim() || expertBooking.candidate_email?.split('@')[0] || 'Candidate';
+      const interviewerName = `${expertBooking.interviewer_first_name || ''} ${expertBooking.interviewer_last_name || ''}`.trim() || expertBooking.interviewer_email?.split('@')[0] || 'Expert Interviewer';
+
+      const candidateObj = {
+        id: expertBooking.candidate_id,
+        name: candidateName,
+        email: expertBooking.candidate_email,
+        role: 'Candidate',
+        avatar: expertBooking.candidate_avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(candidateName)}&background=2563EB&color=fff&bold=true`,
+      };
+
+      const interviewerObj = {
+        id: expertBooking.interviewer_user_id,
+        name: interviewerName,
+        email: expertBooking.interviewer_email,
+        role: 'Expert Interviewer',
+        company: expertBooking.company_name || 'Independent Expert',
+        designation: expertBooking.designation || 'Staff Engineer',
+        avatar: expertBooking.interviewer_avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(interviewerName)}&background=1E3A5F&color=fff&bold=true`,
+      };
+
+      const canonicalStatus = this._mapMysqlStatus(expertBooking.status);
+
+      return {
+        type: 'expert_interview',
+        roomId: expertBooking.room_id,
+        bookingId: expertBooking.id,
+        interviewType: expertBooking.interview_type,
+        targetRole: expertBooking.interview_type,
+        difficulty: 'intermediate',
+        status: canonicalStatus,
+        rawStatus: expertBooking.status,
+        candidate: candidateObj,
+        recruiter: interviewerObj,
+        otherParticipant: isCandidate ? interviewerObj : candidateObj,
+        userRole: isCandidate ? 'fresher' : (isInterviewer ? 'recruiter' : 'admin'),
+        scheduledAt: expertBooking.scheduled_at,
+        startedAt: expertBooking.started_at || expertBooking.created_at,
+        canReenter: ['accepted', 'in_progress'].includes(expertBooking.status),
+      };
     }
 
-    const currentUserId = userContext?.id || userId;
     const isFresher = liveReq.fresher_id === currentUserId;
     const isRecruiter = liveReq.assigned_recruiter_id === currentUserId;
 
@@ -442,6 +509,56 @@ class LiveInterviewService {
           },
           scheduledAt: activeReq.updated_at || activeReq.created_at,
           rejoinUrl: `/live-interview?room=${encodeURIComponent(activeReq.room_id)}`,
+        },
+      };
+    }
+
+    // 1b. Check MySQL interviewer_bookings for active expert interview
+    const activeBooking = await mysqlService.queryOne(
+      `SELECT b.*,
+              cu.email AS candidate_email, cp.first_name AS candidate_first_name, cp.last_name AS candidate_last_name, cp.avatar_url AS candidate_avatar,
+              iu.email AS interviewer_email, iprof.user_id AS interviewer_user_id, iprof.company_name, iprof.designation,
+              iup.first_name AS interviewer_first_name, iup.last_name AS interviewer_last_name, iup.avatar_url AS interviewer_avatar
+       FROM interviewer_bookings b
+       JOIN users cu ON b.candidate_id = cu.id
+       LEFT JOIN user_profiles cp ON cu.id = cp.user_id
+       JOIN interviewer_profiles iprof ON b.interviewer_id = iprof.id
+       JOIN users iu ON iprof.user_id = iu.id
+       LEFT JOIN user_profiles iup ON iu.id = iup.user_id
+       WHERE (b.candidate_id = ? OR iprof.user_id = ?)
+         AND b.status IN ('in_progress', 'accepted')
+       ORDER BY b.updated_at DESC
+       LIMIT 1`,
+      [currentUserId, currentUserId]
+    );
+
+    if (activeBooking && activeBooking.room_id) {
+      const isCandidate = activeBooking.candidate_id === currentUserId;
+      const otherName = isCandidate
+        ? `${activeBooking.interviewer_first_name || ''} ${activeBooking.interviewer_last_name || ''}`.trim() || activeBooking.interviewer_email?.split('@')[0] || 'Expert Interviewer'
+        : `${activeBooking.candidate_first_name || ''} ${activeBooking.candidate_last_name || ''}`.trim() || activeBooking.candidate_email?.split('@')[0] || 'Candidate';
+
+      const otherAvatar = isCandidate ? activeBooking.interviewer_avatar : activeBooking.candidate_avatar;
+
+      return {
+        hasActive: true,
+        activeInterview: {
+          roomId: activeBooking.room_id,
+          bookingId: activeBooking.id,
+          type: 'expert_interview',
+          targetRole: activeBooking.interview_type,
+          difficulty: 'intermediate',
+          status: this._mapMysqlStatus(activeBooking.status),
+          rawStatus: activeBooking.status,
+          userRole: isCandidate ? 'fresher' : 'recruiter',
+          otherParticipant: {
+            name: otherName,
+            role: isCandidate ? 'Expert Interviewer' : 'Candidate',
+            company: activeBooking.company_name || 'Independent Expert',
+            avatar: otherAvatar,
+          },
+          scheduledAt: activeBooking.scheduled_at,
+          rejoinUrl: `/live-interview?room=${encodeURIComponent(activeBooking.room_id)}`,
         },
       };
     }

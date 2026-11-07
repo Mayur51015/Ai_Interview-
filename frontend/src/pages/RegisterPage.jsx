@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { RiRobot2Fill, RiBriefcase4Line, RiGraduationCapLine, RiCheckLine, RiShieldCheckLine } from 'react-icons/ri';
+import { RiBriefcase4Line, RiGraduationCapLine, RiCheckLine, RiShieldCheckLine } from 'react-icons/ri';
 import { FcGoogle } from 'react-icons/fc';
 import toast from 'react-hot-toast';
+import PasswordInput from '../components/common/PasswordInput';
+import MaViLogo from '../components/common/MaViLogo';
 
 export default function RegisterPage() {
   const { register, loginWithGoogle } = useAuth();
@@ -143,8 +145,8 @@ export default function RegisterPage() {
           
           {/* Header */}
           <div className="text-center mb-8">
-            <div className="w-14 h-14 rounded-2xl bg-primary-600 flex items-center justify-center mx-auto mb-4 shadow-sm text-white">
-              <RiRobot2Fill className="text-2xl" />
+            <div className="flex justify-center mb-4">
+              <MaViLogo size="lg" showWordmark={false} to="/" />
             </div>
             <h1 className="text-2xl sm:text-3xl font-display font-bold text-surface-900 dark:text-white">
               Create your MaVi account
@@ -274,31 +276,31 @@ export default function RegisterPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label htmlFor="fresher-password" className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
                     Password *
                   </label>
-                  <input
-                    type="password"
+                  <PasswordInput
+                    id="fresher-password"
                     required
                     minLength={6}
-                    className="input-field"
                     placeholder="Min 6 characters"
                     value={fresherForm.password}
                     onChange={(e) => setFresherForm({ ...fresherForm, password: e.target.value })}
+                    autoComplete="new-password"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label htmlFor="fresher-confirm-password" className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
                     Confirm Password *
                   </label>
-                  <input
-                    type="password"
+                  <PasswordInput
+                    id="fresher-confirm-password"
                     required
                     minLength={6}
-                    className="input-field"
                     placeholder="Confirm password"
                     value={fresherForm.confirmPassword}
                     onChange={(e) => setFresherForm({ ...fresherForm, confirmPassword: e.target.value })}
+                    autoComplete="new-password"
                   />
                 </div>
               </div>
@@ -406,31 +408,31 @@ export default function RegisterPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label htmlFor="recruiter-password" className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
                     Password *
                   </label>
-                  <input
-                    type="password"
+                  <PasswordInput
+                    id="recruiter-password"
                     required
                     minLength={6}
-                    className="input-field"
                     placeholder="Min 6 characters"
                     value={recruiterForm.password}
                     onChange={(e) => setRecruiterForm({ ...recruiterForm, password: e.target.value })}
+                    autoComplete="new-password"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label htmlFor="recruiter-confirm-password" className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
                     Confirm Password *
                   </label>
-                  <input
-                    type="password"
+                  <PasswordInput
+                    id="recruiter-confirm-password"
                     required
                     minLength={6}
-                    className="input-field"
                     placeholder="Confirm password"
                     value={recruiterForm.confirmPassword}
                     onChange={(e) => setRecruiterForm({ ...recruiterForm, confirmPassword: e.target.value })}
+                    autoComplete="new-password"
                   />
                 </div>
               </div>

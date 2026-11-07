@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
+import MaViLogo from '../common/MaViLogo';
 import {
   LayoutDashboard,
   FileText,
@@ -20,6 +21,8 @@ import {
   X,
   Shield,
   Server,
+  Award,
+  UserCheck,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import AvatarModal from '../common/AvatarModal';
@@ -65,6 +68,7 @@ export default function Sidebar({
   // 1. Candidate Navigation
   const candidateNav = [
     { label: 'Dashboard', path: '/fresher/dashboard', icon: LayoutDashboard },
+    { label: 'Expert Interviewers', path: '/candidate/interviewers', icon: Award, badge: 'Free' },
     { label: 'AI Mock Interview', path: '/interview', icon: BrainCircuit, badge: 'AI' },
     { label: 'HR Simulator (STAR)', path: '/hr-coach', icon: Compass },
     { label: 'Coding Playground', path: '/coding', icon: Code2 },
@@ -77,6 +81,7 @@ export default function Sidebar({
   // 2. Recruiter Navigation
   const recruiterNav = [
     { label: 'Recruiter Dashboard', path: '/recruiter/dashboard', icon: LayoutDashboard },
+    { label: 'Interviewer Workspace', path: '/interviewer/dashboard', icon: Award },
     { label: 'Discover Candidates', path: '/recruiter/candidates', icon: Users, badge: 'Pipeline' },
     { label: 'Live Interview Rooms', path: '/live-interview', icon: Video, badge: 'Active' },
     { label: 'Evaluations & Reports', path: '/reports', icon: BarChart3 },
@@ -89,6 +94,7 @@ export default function Sidebar({
     { label: 'Control Center', path: '/admin/dashboard', icon: LayoutDashboard },
     { label: 'User Directory', path: '/admin/users', icon: Users },
     { label: 'Recruiter Verification', path: '/admin/recruiters', icon: ShieldCheck, badge: 'Queue' },
+    { label: 'Interviewer Approvals', path: '/admin/expert-interviewers', icon: UserCheck, badge: 'Queue' },
     { label: 'Interview Monitoring', path: '/admin/interviews', icon: Video, badge: 'Live' },
     { label: 'Platform Analytics', path: '/admin/analytics', icon: BarChart3 },
     { label: 'Evaluation Reports', path: '/reports', icon: FileText },
@@ -117,19 +123,14 @@ export default function Sidebar({
             <Link
               to="/dashboard"
               onClick={() => setMobileOpen && setMobileOpen(false)}
-              className="flex items-center gap-3 overflow-hidden min-w-0 group"
+              className="flex items-center overflow-hidden min-w-0 group"
             >
-              <div className="w-9 h-9 rounded-xl bg-[#1E3A5F] flex items-center justify-center shrink-0 shadow-xs group-hover:bg-[#2563EB] transition-colors">
-                <span className="text-white font-extrabold text-base tracking-wider font-mono">M</span>
-              </div>
-              <div className="min-w-0">
-                <span className="font-bold text-base text-[#1E3A5F] dark:text-white tracking-tight leading-none block">
-                  MaVi AI
-                </span>
-                <span className="text-[10px] uppercase font-semibold tracking-wider text-[#64748B] dark:text-surface-400 block mt-0.5 truncate">
-                  Interview Platform
-                </span>
-              </div>
+              <MaViLogo
+                size="sm"
+                showWordmark
+                subtitle="Interview Platform"
+                imgClassName="w-8 h-8 group-hover:scale-105 transition-transform"
+              />
             </Link>
 
             <div className="flex items-center gap-1">
@@ -163,11 +164,15 @@ export default function Sidebar({
           <button
             type="button"
             onClick={() => setIsCollapsed(false)}
-            className="w-10 h-10 rounded-xl bg-[#1E3A5F] text-white flex items-center justify-center font-extrabold text-base font-mono shadow-xs hover:bg-[#2563EB] transition-all"
+            className="w-10 h-10 rounded-xl flex items-center justify-center shadow-2xs hover:bg-surface-100 dark:hover:bg-surface-800 transition-all p-1"
             title="Expand sidebar"
             aria-label="Expand sidebar"
           >
-            M
+            <img
+              src="/brand/mavi-logo.png"
+              alt="Expand sidebar — MaVi AI"
+              className="w-8 h-8 object-contain"
+            />
           </button>
         )}
       </div>

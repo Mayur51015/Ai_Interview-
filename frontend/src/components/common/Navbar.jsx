@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { HiOutlineMenu, HiOutlineX } from 'react-icons/hi';
-import { RiRobot2Fill } from 'react-icons/ri';
 import NotificationBell from './NotificationBell';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
+import MaViLogo from './MaViLogo';
 
 export default function Navbar() {
   const { user, isAuthenticated, roles, logout } = useAuth();
@@ -56,19 +56,7 @@ export default function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           {/* Brand Logo */}
-          <Link to="/" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 rounded-lg bg-primary-600 flex items-center justify-center text-white shadow-sm">
-              <RiRobot2Fill className="text-lg" />
-            </div>
-            <div className="flex items-baseline gap-1">
-              <span className="font-bold text-xl text-surface-900 dark:text-white tracking-tight">
-                MaVi
-              </span>
-              <span className="text-xs font-semibold uppercase tracking-wider text-primary-600 dark:text-primary-400">
-                AI Interview
-              </span>
-            </div>
-          </Link>
+          <MaViLogo to="/" size="sm" showWordmark subtitle="AI Interview" />
 
           {/* Desktop Navigation Links */}
           <div className="hidden md:flex items-center gap-1">

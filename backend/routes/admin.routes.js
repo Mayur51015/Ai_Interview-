@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const adminController = require('../controllers/admin.controller');
+const expertInterviewerController = require('../controllers/expertInterviewer.controller');
 const { authenticate, authorize } = require('../middleware/auth');
 const { destructiveLimiter } = require('../middleware/rateLimiter');
 
@@ -14,6 +15,10 @@ router.get('/stats', adminController.getStats);
 // Recruiter verification queue
 router.get('/recruiters', adminController.listRecruiters);
 router.patch('/recruiters/:userId/verify', adminController.verifyRecruiter);
+
+// Expert Interviewers verification & audit queue
+router.get('/expert-interviewers', expertInterviewerController.adminListInterviewers);
+router.patch('/expert-interviewers/:id/verify', expertInterviewerController.adminVerifyInterviewer);
 
 // User management
 router.get('/users', adminController.listUsers);

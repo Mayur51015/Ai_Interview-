@@ -1,21 +1,21 @@
 const progressService = require('../services/progress.service');
 const ApiResponse = require('../utils/apiResponse');
+const ApiError = require('../utils/apiError');
 
 /**
- * Progress Controller — dashboard and analytics endpoints.
+ * Progress Controller — Candidate dashboard, authentic analytics, and streak tracking.
  */
 class ProgressController {
   /**
    * GET /api/v1/progress/dashboard
-   * Get full dashboard data
+   * Get full authentic candidate dashboard data
    */
   async getDashboard(req, res, next) {
     try {
-      const targetUserId = req.user?._id || req.user?.mongoId;
-      if (!targetUserId) {
-        throw ApiError.unauthorized('User progress context not found');
+      if (!req.user) {
+        throw ApiError.unauthorized('Candidate authentication context not found');
       }
-      const data = await progressService.getDashboard(targetUserId);
+      const data = await progressService.getDashboard(req.user);
       return ApiResponse.success(res, 200, 'Dashboard data retrieved', data);
     } catch (error) {
       next(error);
@@ -28,12 +28,11 @@ class ProgressController {
    */
   async getScoreTrend(req, res, next) {
     try {
-      const targetUserId = req.user?._id || req.user?.mongoId;
-      if (!targetUserId) {
-        throw ApiError.unauthorized('User progress context not found');
+      if (!req.user) {
+        throw ApiError.unauthorized('Candidate authentication context not found');
       }
-      const limit = parseInt(req.query.limit) || 20;
-      const data = await progressService.getScoreTrend(targetUserId, limit);
+      const limit = parseInt(req.query.limit, 10) || 20;
+      const data = await progressService.getScoreTrend(req.user, limit);
       return ApiResponse.success(res, 200, 'Score trend retrieved', data);
     } catch (error) {
       next(error);
@@ -46,7 +45,10 @@ class ProgressController {
    */
   async getCategoryBreakdown(req, res, next) {
     try {
-      const data = await progressService.getCategoryBreakdown(req.user._id);
+      if (!req.user) {
+        throw ApiError.unauthorized('Candidate authentication context not found');
+      }
+      const data = await progressService.getCategoryBreakdown(req.user);
       return ApiResponse.success(res, 200, 'Category breakdown retrieved', data);
     } catch (error) {
       next(error);
@@ -59,7 +61,10 @@ class ProgressController {
    */
   async getStreakInfo(req, res, next) {
     try {
-      const data = await progressService.getStreakInfo(req.user._id);
+      if (!req.user) {
+        throw ApiError.unauthorized('Candidate authentication context not found');
+      }
+      const data = await progressService.getStreakInfo(req.user);
       return ApiResponse.success(res, 200, 'Streak info retrieved', data);
     } catch (error) {
       next(error);

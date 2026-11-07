@@ -74,6 +74,21 @@ router.get(
   resumeController.getLatestAnalysis
 );
 
+// 4b. Version Management: list all versions, fetch specific version, compare versions
+router.get(
+  '/versions',
+  resumeController.getVersions
+);
+router.get(
+  '/versions/:versionId',
+  resumeController.getVersionById
+);
+router.post(
+  '/compare',
+  aiLimiter,
+  resumeController.compareVersions
+);
+
 // 5. Skill gap analysis
 router.post(
   '/gap-analysis',

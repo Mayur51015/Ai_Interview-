@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import {
   progressAPI,
@@ -16,6 +16,7 @@ import RecentEvaluations from './RecentEvaluations';
 import ResumeATSCard from './ResumeATSCard';
 import SkillPerformance from './SkillPerformance';
 import UpcomingInterviews from './UpcomingInterviews';
+import { RefreshCw } from 'lucide-react';
 
 /**
  * CandidateDashboard Orchestrator
@@ -27,10 +28,11 @@ export default function CandidateDashboard({
   dashboard: initialDashboard,
   recentInterviews: initialRecent,
 }) {
-  const { user: authUser, isAuthenticated } = useAuth();
+  const { user: authUser, isAuthenticated, socket } = useAuth();
   const currentUser = initialUser || authUser;
 
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [dashboardData, setDashboardData] = useState(initialDashboard || null);
   const [recentInterviews, setRecentInterviews] = useState(initialRecent || []);
   const [resumeAnalysis, setResumeAnalysis] = useState(null);
@@ -46,13 +48,11 @@ export default function CandidateDashboard({
     }
   };
 
-  useEffect(() => {
-    let isMounted = true;
-    if (!isAuthenticated) return;
+  const loadAllCandidateData = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
 
-    async function loadAllCandidateData() {
-      setLoading(true);
-
+    try {
       const [dashRes, intRes, resumeRes, reqRes, recRes, profRes] = await Promise.allSettled([
         progressAPI.getDashboard(),
         interviewAPI.list({ limit: 5 }),
@@ -61,8 +61,6 @@ export default function CandidateDashboard({
         recruiterAPI.listVerified(),
         profileAPI.getMyProfile(),
       ]);
-
-      if (!isMounted) return;
 
       if (dashRes.status === 'fulfilled' && dashRes.value.data?.success) {
         setDashboardData(dashRes.value.data.data);
@@ -88,24 +86,58 @@ export default function CandidateDashboard({
       if (profRes.status === 'fulfilled' && profRes.value.data?.success) {
         setUserProfile(profRes.value.data.data?.profile || null);
       }
-
+    } catch (err) {
+      console.warn('Dashboard data fetch warning:', err.message);
+    } finally {
       setLoading(false);
+      setRefreshing(false);
     }
+  }, []);
 
+  useEffect(() => {
+    if (!isAuthenticated) return;
     loadAllCandidateData();
+  }, [isAuthenticated, loadAllCandidateData]);
+
+  // Real-time socket listener for dashboard refresh events (evaluations, completed interviews)
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleRealtimeUpdate = (data) => {
+      // Refresh on notification or interview completion event
+      if (data?.type === 'EVALUATION_COMPLETED' || data?.type === 'INTERVIEW_UPDATED' || data?.type === 'RESUME_ANALYZED') {
+        loadAllCandidateData(true);
+      }
+    };
+
+    socket.on('notification', handleRealtimeUpdate);
+    socket.on('interview-status-changed', handleRealtimeUpdate);
 
     return () => {
-      isMounted = false;
+      socket.off('notification', handleRealtimeUpdate);
+      socket.off('interview-status-changed', handleRealtimeUpdate);
     };
-  }, [isAuthenticated]);
+  }, [socket, loadAllCandidateData]);
 
   return (
     <div className="space-y-6 pb-12 font-sans animate-fade-in">
-      {/* 1. In-Canvas Page Header */}
-      <PageHeader
-        title="Candidate Preparation Workspace"
-        subtitle="Practice role-tailored technical and behavioral mock interviews, optimize your ATS resume score, and review performance reports."
-      />
+      {/* 1. In-Canvas Page Header with Refresh Action */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <PageHeader
+          title="Candidate Preparation Workspace"
+          subtitle="Practice role-tailored technical and behavioral mock interviews, optimize your ATS resume score, and review performance reports."
+        />
+
+        <button
+          onClick={() => loadAllCandidateData(true)}
+          disabled={loading || refreshing}
+          className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-surface-600 dark:text-surface-300 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 hover:border-[#2563EB] hover:text-[#2563EB] transition-colors shadow-2xs"
+          title="Refresh authentic statistics"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-[#2563EB]' : ''}`} />
+          <span>{refreshing ? 'Syncing...' : 'Refresh Stats'}</span>
+        </button>
+      </div>
 
       {/* 2. Welcome & Real Profile Summary */}
       <CandidateWelcome
@@ -120,9 +152,9 @@ export default function CandidateDashboard({
         loading={loading && !dashboardData}
       />
 
-      {/* 4. Primary AI Interview Launch Hub */}
+      {/* 4. Primary AI Interview Launch Hub with Integrated Stats */}
       <div ref={launchHubRef}>
-        <InterviewLaunchHub />
+        <InterviewLaunchHub launchHub={dashboardData?.launchHub} />
       </div>
 
       {/* 5. Main Split Columns: Evaluations, Resume Health, Skills & Scheduled Sessions */}
@@ -157,4 +189,3 @@ export default function CandidateDashboard({
     </div>
   );
 }
-

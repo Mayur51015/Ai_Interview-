@@ -66,6 +66,9 @@ export const profileAPI = {
 export const resumeAPI = {
   upload: (formData) => api.post('/resume/upload', formData),
   getLatest: () => api.get('/resume/latest'),
+  getVersions: () => api.get('/resume/versions'),
+  getVersion: (versionId) => api.get(`/resume/versions/${encodeURIComponent(versionId)}`),
+  compareVersions: (data) => api.post('/resume/compare', data),
   matchJD: (data) => api.post('/resume/match-jd', data),
   getTailoredQuestions: (data) => api.post('/resume/tailored-questions', data),
   generateQuestions: (payload) => api.post('/resume/questions', payload),
@@ -175,6 +178,46 @@ export const notificationAPI = {
   markAsRead: (id) => api.patch(`/notifications/${id}/read`),
   markAllAsRead: () => api.patch('/notifications/read-all'),
   deleteNotification: (id) => api.delete(`/notifications/${id}`),
+};
+
+export const expertInterviewerAPI = {
+  // Discovery
+  listInterviewers: (params) => api.get('/expert-interviewers', { params }),
+  getPublicProfile: (id) => api.get(`/expert-interviewers/profile/${id}`),
+  getAvailableSlots: (interviewerId, params) => api.get(`/expert-interviewers/availability/${interviewerId}/slots`, { params }),
+  getReviews: (id, params) => api.get(`/expert-interviewers/reviews/${id}`, { params }),
+
+  // Interviewer Profile & Availability
+  getMyProfile: () => api.get('/expert-interviewers/profile/me'),
+  registerOrUpdateProfile: (data) => api.post('/expert-interviewers/profile', data),
+  setAvailabilityStatus: (status) => api.patch('/expert-interviewers/profile/availability-status', { status }),
+  getMyAvailability: () => api.get('/expert-interviewers/availability/my'),
+  setAvailability: (data) => api.post('/expert-interviewers/availability/my', data),
+  deleteAvailabilityRule: (id) => api.delete(`/expert-interviewers/availability/my/${id}`),
+
+  // Free Bookings
+  createBooking: (data) => api.post('/expert-interviewers/bookings', data),
+  getCandidateBookings: (params) => api.get('/expert-interviewers/bookings/candidate', { params }),
+  getInterviewerBookings: (params) => api.get('/expert-interviewers/bookings/interviewer', { params }),
+  getBooking: (id) => api.get(`/expert-interviewers/bookings/${id}`),
+  acceptBooking: (id) => api.patch(`/expert-interviewers/bookings/${id}/accept`),
+  rejectBooking: (id, rejectionReason) => api.patch(`/expert-interviewers/bookings/${id}/reject`, { rejectionReason }),
+  requestReschedule: (id, data) => api.patch(`/expert-interviewers/bookings/${id}/reschedule`, data),
+  respondReschedule: (id, decision) => api.patch(`/expert-interviewers/bookings/${id}/respond-reschedule`, { decision }),
+  cancelBooking: (id, cancellationReason) => api.patch(`/expert-interviewers/bookings/${id}/cancel`, { cancellationReason }),
+
+  // Evaluations & Reviews
+  submitEvaluation: (data) => api.post('/expert-interviewers/evaluations', data),
+  getEvaluation: (bookingId) => api.get(`/expert-interviewers/evaluations/booking/${bookingId}`),
+  getCandidateEvaluations: () => api.get('/expert-interviewers/evaluations/my'),
+  submitReview: (data) => api.post('/expert-interviewers/reviews', data),
+
+  // Interviewer Workspace
+  getDashboard: () => api.get('/expert-interviewers/dashboard'),
+
+  // Admin Verification
+  adminListInterviewers: (params) => api.get('/admin/expert-interviewers', { params }),
+  adminVerifyInterviewer: (id, data) => api.patch(`/admin/expert-interviewers/${id}/verify`, data),
 };
 
 export { liveAPI } from './liveApi';

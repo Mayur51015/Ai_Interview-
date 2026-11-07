@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { RiRobot2Fill, RiBarChartBoxLine, RiTeamLine, RiFileTextLine } from 'react-icons/ri';
 import { HiOutlineArrowRight, HiOutlineSparkles } from 'react-icons/hi';
+import MaViLogo from '../components/common/MaViLogo';
 
 const features = [
   {
@@ -49,8 +50,12 @@ export default function LandingPage() {
       </div>
 
       {/* Hero */}
-      <section className="relative pt-20 pb-32 px-4">
+      <section className="relative pt-16 pb-32 px-4">
         <div className="max-w-5xl mx-auto text-center">
+          <div className="flex justify-center mb-6 animate-scale-in">
+            <MaViLogo size="xl" showWordmark={false} imgClassName="w-24 h-24 drop-shadow-lg" />
+          </div>
+
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary-500/10 border border-primary-500/20 mb-8 animate-fade-in">
             <HiOutlineSparkles className="text-primary-400" />
             <span className="text-sm text-primary-300 font-medium">AI-Powered Interview Prep for Freshers</span>
@@ -155,9 +160,12 @@ export default function LandingPage() {
       {/* Footer */}
       <footer className="border-t border-surface-800/50 py-8 px-4">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="text-surface-500 text-sm">
-            © {new Date().getFullYear()} MaVi AI. Built for freshers, powered by AI.
-          </p>
+          <div className="flex items-center gap-2.5">
+            <MaViLogo size="xs" showWordmark={false} />
+            <p className="text-surface-500 text-sm">
+              © {new Date().getFullYear()} MaVi AI. Built for freshers, powered by AI.
+            </p>
+          </div>
           <div className="flex items-center gap-6 text-sm text-surface-500">
             <a href="#" className="hover:text-primary-400 transition-colors">About</a>
             <a href="#" className="hover:text-primary-400 transition-colors">Privacy</a>

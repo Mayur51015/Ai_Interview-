@@ -19,6 +19,9 @@ const BUCKET_CONFIGS = {
     allowedMimes: [
       'application/pdf',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/msword',
+      'application/octet-stream',
+      'text/plain',
     ],
   },
   'interview-recordings': {

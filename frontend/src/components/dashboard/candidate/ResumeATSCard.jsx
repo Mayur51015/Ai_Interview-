@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom';
-import { FileText, ArrowRight, Upload, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, Upload, AlertCircle, RefreshCw, CheckCircle2 } from 'lucide-react';
 
 /**
  * ResumeATSCard Component
  * Displays candidate's actual ATS score, parsed skills, and key improvement
- * indicators returned by backend. Shows useful empty state if no resume exists.
+ * indicators returned by backend. Shows useful empty state if no resume exists,
+ * or failure state if analysis failed.
  */
 export default function ResumeATSCard({ resumeAnalysis = null, loading = false }) {
   if (loading) {
@@ -13,6 +14,37 @@ export default function ResumeATSCard({ resumeAnalysis = null, loading = false }
         <div className="w-40 h-5 bg-surface-200 dark:bg-surface-800 rounded" />
         <div className="w-full h-16 bg-surface-100 dark:bg-surface-800/60 rounded-xl" />
         <div className="w-28 h-4 bg-surface-200 dark:bg-surface-800 rounded" />
+      </div>
+    );
+  }
+
+  // Handle Failure State
+  if (resumeAnalysis?.status === 'FAILED') {
+    return (
+      <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-bold text-[#172033] dark:text-white tracking-tight">
+              Resume ATS Health
+            </h2>
+            <p className="text-xs text-red-600 dark:text-red-400 mt-0.5">
+              Analysis failed on last upload
+            </p>
+          </div>
+        </div>
+
+        <div className="p-4 bg-red-50/50 dark:bg-red-950/20 border border-red-200 dark:border-red-800/60 rounded-xl space-y-2">
+          <p className="text-xs text-red-800 dark:text-red-300">
+            {resumeAnalysis.errorMessage || 'Text extraction or parsing could not complete for the uploaded document.'}
+          </p>
+          <Link
+            to="/resume"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700 dark:text-red-400 hover:underline pt-1"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Re-upload Selectable Resume</span>
+          </Link>
+        </div>
       </div>
     );
   }
@@ -56,11 +88,11 @@ export default function ResumeATSCard({ resumeAnalysis = null, loading = false }
     );
   }
 
-  const atsScore = resumeAnalysis.atsScore || 0;
+  const atsScore = resumeAnalysis.atsScore ?? 0;
   const targetRole = resumeAnalysis.targetRole || 'Software Engineer';
   const fileName = resumeAnalysis.fileName || 'Resume Document';
   const technicalSkills = resumeAnalysis.skills?.technical || [];
-  const weaknesses = resumeAnalysis.weaknesses || resumeAnalysis.recommendations || [];
+  const weaknesses = resumeAnalysis.atsFeedback?.improvements || resumeAnalysis.weaknesses || resumeAnalysis.recommendations || [];
 
   const getScoreColor = (score) => {
     if (score >= 80) return 'text-emerald-600 dark:text-emerald-400';
@@ -118,7 +150,7 @@ export default function ResumeATSCard({ resumeAnalysis = null, loading = false }
               className={`h-full rounded-full transition-all duration-500 ${
                 atsScore >= 80 ? 'bg-emerald-500' : atsScore >= 65 ? 'bg-[#2563EB]' : 'bg-amber-500'
               }`}
-              style={{ width: `${atsScore}%` }}
+              style={{ width: `${Math.min(100, Math.max(0, atsScore))}%` }}
             />
           </div>
           <span className="text-[10px] text-slate-400 block text-right mt-1 truncate">
@@ -161,4 +193,3 @@ export default function ResumeATSCard({ resumeAnalysis = null, loading = false }
     </div>
   );
 }
-

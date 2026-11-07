@@ -23,27 +23,29 @@ export default function CandidateStats({ overview = {}, loading = false }) {
     );
   }
 
-  const totalInterviews = overview.totalInterviews ?? 0;
+  const completedAiMocks = overview.completedAiMocks ?? overview.totalInterviews ?? 0;
   const averageScore = overview.averageScore;
   const durationFormatted = overview.totalDurationFormatted || '0 mins';
-  const currentStreak = overview.currentStreak ?? 0;
+  const currentStreak = overview.practiceStreakDays ?? overview.currentStreak ?? 0;
+
+  const hasScore = averageScore !== null && averageScore !== undefined;
 
   const statItems = [
     {
       label: 'Completed AI Mocks',
-      value: totalInterviews,
+      value: completedAiMocks,
       icon: BrainCircuit,
       color: 'text-[#2563EB]',
       bg: 'bg-blue-50 dark:bg-blue-950/50',
-      hint: totalInterviews === 0 ? 'Establish your baseline' : 'Evaluated sessions',
+      hint: completedAiMocks === 0 ? 'Establish your baseline' : 'Evaluated sessions',
     },
     {
       label: 'Average Score',
-      value: averageScore > 0 ? `${averageScore}%` : '—',
+      value: hasScore ? `${averageScore}%` : '—',
       icon: Award,
       color: 'text-emerald-600 dark:text-emerald-400',
       bg: 'bg-emerald-50 dark:bg-emerald-950/50',
-      hint: averageScore > 0 ? 'AI evaluation score' : 'No scored sessions yet',
+      hint: hasScore ? 'Authentic evaluation score' : 'No scored sessions yet',
     },
     {
       label: 'Practice Time',
@@ -51,7 +53,7 @@ export default function CandidateStats({ overview = {}, loading = false }) {
       icon: Clock,
       color: 'text-indigo-600 dark:text-indigo-400',
       bg: 'bg-indigo-50 dark:bg-indigo-950/50',
-      hint: 'Total time in sessions',
+      hint: 'Recorded session duration',
     },
     {
       label: 'Practice Streak',
@@ -65,7 +67,7 @@ export default function CandidateStats({ overview = {}, loading = false }) {
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      {statItems.map((stat, idx) => {
+      {statItems.map((stat) => {
         const Icon = stat.icon;
         return (
           <div
@@ -93,4 +95,3 @@ export default function CandidateStats({ overview = {}, loading = false }) {
     </div>
   );
 }
-

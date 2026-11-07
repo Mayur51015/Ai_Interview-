@@ -395,6 +395,16 @@ class HRService {
     session.isAwaitingFollowUp = false;
     session.activeFollowUpQuestion = null;
 
+    // Calculate and persist session duration from transcript timestamps
+    if (Array.isArray(session.transcript) && session.transcript.length >= 2) {
+      const firstTime = new Date(session.transcript[0].timestamp || session.createdAt).getTime();
+      const lastTime = new Date(session.transcript[session.transcript.length - 1].timestamp || Date.now()).getTime();
+      const diffSec = Math.round((lastTime - firstTime) / 1000);
+      session.duration = diffSec > 10 && diffSec < 7200 ? diffSec : (session.questions?.length || 3) * 120;
+    } else {
+      session.duration = (session.questions?.length || 3) * 120;
+    }
+
     await session.save();
 
     logger.info(`HR session [${sessionId}] completed with score ${scorecard.overallScore}/100`);

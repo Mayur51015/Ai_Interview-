@@ -1,12 +1,16 @@
 import { Link } from 'react-router-dom';
-import { BrainCircuit, Compass, Code2, ArrowUpRight } from 'lucide-react';
+import { BrainCircuit, Compass, Code2, ArrowUpRight, CheckCircle2, Clock } from 'lucide-react';
 
 /**
  * InterviewLaunchHub Component
  * Primary workspace launcher for candidate's 3 core practice modalities.
- * Navigates directly to existing working application routes.
+ * Enriched with real backend practice activity and latest scores.
  */
-export default function InterviewLaunchHub() {
+export default function InterviewLaunchHub({ launchHub = {} }) {
+  const technicalStats = launchHub?.technical || {};
+  const behavioralStats = launchHub?.behavioral || {};
+  const codingStats = launchHub?.coding || {};
+
   const hubs = [
     {
       title: 'Technical AI Mock Interview',
@@ -18,6 +22,9 @@ export default function InterviewLaunchHub() {
       icon: BrainCircuit,
       badge: 'Interactive AI',
       badgeColor: 'bg-blue-50 text-[#2563EB] dark:bg-blue-950/60 dark:text-blue-300 border-blue-200/50',
+      completedCount: technicalStats.completedCount || 0,
+      latestScore: technicalStats.latestScore || null,
+      lastDate: technicalStats.lastPracticeDate || null,
     },
     {
       title: 'Behavioral HR Simulator (STAR)',
@@ -29,6 +36,9 @@ export default function InterviewLaunchHub() {
       icon: Compass,
       badge: 'STAR Method',
       badgeColor: 'bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border-purple-200/50',
+      completedCount: behavioralStats.completedCount || 0,
+      latestScore: behavioralStats.latestScore || null,
+      lastDate: behavioralStats.lastPracticeDate || null,
     },
     {
       title: 'Coding Playground',
@@ -40,11 +50,15 @@ export default function InterviewLaunchHub() {
       icon: Code2,
       badge: 'Live Execution',
       badgeColor: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200/50',
+      completedCount: codingStats.submissionCount || 0,
+      latestScore: null,
+      lastDate: codingStats.lastPracticeDate || null,
+      customCountLabel: 'Submissions',
     },
   ];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 font-sans">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-base font-bold text-[#172033] dark:text-white tracking-tight">
@@ -85,6 +99,31 @@ export default function InterviewLaunchHub() {
                     {hub.description}
                   </p>
                 </div>
+
+                {/* Real Practice Activity Indicators */}
+                <div className="pt-2 flex flex-wrap items-center gap-2 text-[11px] text-[#64748B] dark:text-surface-400">
+                  {hub.completedCount > 0 ? (
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#172033] dark:text-surface-200 bg-surface-100 dark:bg-surface-800 px-2 py-0.5 rounded-md">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                      {hub.completedCount} {hub.customCountLabel || (hub.completedCount === 1 ? 'Session' : 'Sessions')}
+                    </span>
+                  ) : (
+                    <span className="text-surface-400 italic">Not started yet</span>
+                  )}
+
+                  {hub.latestScore && (
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md">
+                      Latest: {hub.latestScore}
+                    </span>
+                  )}
+
+                  {hub.lastDate && (
+                    <span className="inline-flex items-center gap-1 text-[10px] text-surface-400">
+                      <Clock className="w-2.5 h-2.5" />
+                      {new Date(hub.lastDate).toLocaleDateString()}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="pt-4 mt-2 border-t border-surface-100 dark:border-surface-800">
@@ -103,4 +142,3 @@ export default function InterviewLaunchHub() {
     </div>
   );
 }
-

@@ -3,6 +3,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import { HiOutlineLockClosed, HiOutlineArrowLeft, HiOutlineShieldExclamation } from 'react-icons/hi';
+import PasswordInput from '../components/common/PasswordInput';
+import MaViLogo from '../components/common/MaViLogo';
 
 export default function ResetPasswordPage() {
   const [password, setPassword] = useState('');
@@ -41,12 +43,15 @@ export default function ResetPasswordPage() {
     <div className="min-h-[85vh] flex items-center justify-center px-4 animate-fade-in">
       <div className="w-full max-w-md">
         <div className="glass-card p-8">
-          <Link
-            to="/login"
-            className="inline-flex items-center text-sm text-surface-400 hover:text-white mb-6 transition-colors"
-          >
-            <HiOutlineArrowLeft className="mr-1.5" /> Back to Login
-          </Link>
+          <div className="flex items-center justify-between mb-6">
+            <Link
+              to="/login"
+              className="inline-flex items-center text-sm text-surface-400 hover:text-white transition-colors"
+            >
+              <HiOutlineArrowLeft className="mr-1.5" /> Back to Login
+            </Link>
+            <MaViLogo size="sm" showWordmark to="/" />
+          </div>
 
           {!loading && !session && !hasRecoveryHash ? (
             <div className="text-center py-4">
@@ -68,33 +73,33 @@ export default function ResetPasswordPage() {
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-surface-300 mb-1.5">New Password</label>
-                  <div className="relative">
-                    <HiOutlineLockClosed className="absolute left-3.5 top-1/2 -translate-y-1/2 text-surface-500 text-lg" />
-                    <input
-                      type="password"
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="At least 6 characters"
-                      className="input-field pl-10"
-                    />
-                  </div>
+                  <label htmlFor="reset-new-password" className="block text-sm font-medium text-surface-300 mb-1.5">New Password</label>
+                  <PasswordInput
+                    id="reset-new-password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="At least 6 characters"
+                    showLeftIcon
+                    icon={HiOutlineLockClosed}
+                    autoComplete="new-password"
+                  />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-surface-300 mb-1.5">Confirm Password</label>
-                  <div className="relative">
-                    <HiOutlineLockClosed className="absolute left-3.5 top-1/2 -translate-y-1/2 text-surface-500 text-lg" />
-                    <input
-                      type="password"
-                      required
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Repeat new password"
-                      className="input-field pl-10"
-                    />
-                  </div>
+                  <label htmlFor="reset-confirm-password" className="block text-sm font-medium text-surface-300 mb-1.5">Confirm Password</label>
+                  <PasswordInput
+                    id="reset-confirm-password"
+                    required
+                    minLength={6}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Repeat new password"
+                    showLeftIcon
+                    icon={HiOutlineLockClosed}
+                    autoComplete="new-password"
+                  />
                 </div>
 
                 <button
