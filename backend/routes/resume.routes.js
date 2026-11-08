@@ -84,6 +84,12 @@ router.get(
   resumeController.getVersionById
 );
 router.post(
+  '/versions/:versionId/retry',
+  requirePermission('resume.upload'),
+  aiLimiter,
+  resumeController.retryAnalysis
+);
+router.post(
   '/compare',
   aiLimiter,
   resumeController.compareVersions

@@ -1,0 +1,224 @@
+{
+  "version": "1.0.0",
+  "description": "Human-reviewed validation dataset with candidate-level train/test separation for the MaVi Skill Intelligence Engine.",
+  "train_split": [
+    {
+      "candidate_id": "cand_train_001",
+      "text": "Full stack engineer with 3 years of hands-on experience in ReactJS, TypeScript, Node.js, and Express. Built RESTful APIs and optimized PostgreSQL database queries. Deployed microservices using Docker and CI/CD pipelines.",
+      "ground_truth_skills": [
+        "lang_javascript",
+        "lang_typescript",
+        "fe_react",
+        "be_nodejs",
+        "be_express",
+        "sys_rest_apis",
+        "db_postgresql",
+        "sys_microservices",
+        "devops_docker",
+        "devops_cicd"
+      ],
+      "target_role": "Full Stack Developer",
+      "ground_truth_competencies": {
+        "fe_react": "DEMONSTRATED",
+        "be_nodejs": "DEMONSTRATED",
+        "lang_typescript": "DEVELOPING",
+        "test_unit_testing": "JOB_REQUIREMENT_GAP"
+      }
+    },
+    {
+      "candidate_id": "cand_train_002",
+      "text": "Python Backend developer proficient in FastAPI, Django, and SQL. Experience with Redis caching and Docker containers. Familiar with Git version control and writing PyTest unit tests.",
+      "ground_truth_skills": [
+        "lang_python",
+        "be_fastapi",
+        "be_django",
+        "lang_sql",
+        "db_redis",
+        "sys_caching",
+        "devops_docker",
+        "prac_git",
+        "test_unit_testing"
+      ],
+      "target_role": "Python Developer",
+      "ground_truth_competencies": {
+        "lang_python": "DEMONSTRATED",
+        "be_fastapi": "DEMONSTRATED",
+        "db_redis": "DEVELOPING",
+        "devops_kubernetes": "JOB_REQUIREMENT_GAP"
+      }
+    },
+    {
+      "candidate_id": "cand_train_003",
+      "text": "Data Analyst skilled in SQL queries, Python data analysis with Pandas and NumPy. Experience in building reports and problem solving with cross-functional teams.",
+      "ground_truth_skills": [
+        "lang_sql",
+        "lang_python",
+        "fw_pandas",
+        "fw_numpy",
+        "comm_problem_solving",
+        "comm_collaboration"
+      ],
+      "target_role": "Data Analyst",
+      "ground_truth_competencies": {
+        "lang_sql": "DEMONSTRATED",
+        "fw_pandas": "DEMONSTRATED",
+        "fw_scikit_learn": "JOB_REQUIREMENT_GAP"
+      }
+    },
+    {
+      "candidate_id": "cand_train_004",
+      "text": "Java engineer with expertise in Java 17, Spring Boot, REST APIs, and MySQL. Implemented MVC design patterns and unit tests using JUnit. Familiar with Git branching and Agile sprints.",
+      "ground_truth_skills": [
+        "lang_java",
+        "be_spring_boot",
+        "sys_rest_apis",
+        "db_mysql",
+        "prac_design_patterns",
+        "test_unit_testing",
+        "prac_git",
+        "prac_agile"
+      ],
+      "target_role": "Java Developer",
+      "ground_truth_competencies": {
+        "lang_java": "DEMONSTRATED",
+        "be_spring_boot": "DEMONSTRATED",
+        "sys_microservices": "JOB_REQUIREMENT_GAP"
+      }
+    },
+    {
+      "candidate_id": "cand_train_005",
+      "text": "Frontend engineer with React, Tailwind CSS, HTML5, CSS3, and Redux Toolkit. Built responsive web applications and collaborated in Scrum teams.",
+      "ground_truth_skills": [
+        "fe_react",
+        "fe_tailwind",
+        "lang_html_css",
+        "fe_redux",
+        "prac_agile"
+      ],
+      "target_role": "Frontend Developer",
+      "ground_truth_competencies": {
+        "fe_react": "DEMONSTRATED",
+        "fe_tailwind": "DEMONSTRATED",
+        "lang_typescript": "JOB_REQUIREMENT_GAP"
+      }
+    }
+  ],
+  "test_split": [
+    {
+      "candidate_id": "cand_test_001",
+      "text": "Senior Full Stack developer specializing in React, Next.js, Node.js, Express, and MongoDB Atlas. Engineered high-throughput REST APIs and containerized services using Docker.",
+      "ground_truth_skills": [
+        "fe_react",
+        "fe_nextjs",
+        "be_nodejs",
+        "be_express",
+        "db_mongodb",
+        "sys_rest_apis",
+        "devops_docker"
+      ],
+      "target_role": "Full Stack Developer",
+      "ground_truth_competencies": {
+        "fe_react": "DEMONSTRATED",
+        "be_nodejs": "DEMONSTRATED",
+        "db_postgresql": "JOB_REQUIREMENT_GAP",
+        "test_unit_testing": "JOB_REQUIREMENT_GAP"
+      },
+      "ideal_recommendations": [
+        "lang_sql",
+        "db_postgresql",
+        "test_unit_testing"
+      ]
+    },
+    {
+      "candidate_id": "cand_test_002",
+      "text": "Software Engineer with strong Data Structures and Algorithms foundation in C++. Solved 300+ problems using dynamic programming and trees. Proficient in Git version control.",
+      "ground_truth_skills": [
+        "dsa_data_structures",
+        "dsa_algorithms",
+        "lang_cpp",
+        "prac_git"
+      ],
+      "target_role": "Software Engineer",
+      "ground_truth_competencies": {
+        "dsa_algorithms": "DEMONSTRATED",
+        "dsa_data_structures": "DEMONSTRATED",
+        "lang_javascript": "JOB_REQUIREMENT_GAP",
+        "sys_rest_apis": "JOB_REQUIREMENT_GAP"
+      },
+      "ideal_recommendations": [
+        "lang_javascript",
+        "sys_rest_apis",
+        "test_unit_testing"
+      ]
+    },
+    {
+      "candidate_id": "cand_test_003",
+      "text": "Python Engineer with experience in FastAPI, PostgreSQL, and Docker. Implemented Redis caching for microservices and utilized Git for collaboration.",
+      "ground_truth_skills": [
+        "lang_python",
+        "be_fastapi",
+        "db_postgresql",
+        "devops_docker",
+        "db_redis",
+        "sys_caching",
+        "sys_microservices",
+        "prac_git"
+      ],
+      "target_role": "Python Developer",
+      "ground_truth_competencies": {
+        "lang_python": "DEMONSTRATED",
+        "be_fastapi": "DEMONSTRATED",
+        "test_unit_testing": "JOB_REQUIREMENT_GAP"
+      },
+      "ideal_recommendations": [
+        "test_unit_testing",
+        "be_django"
+      ]
+    },
+    {
+      "candidate_id": "cand_test_004",
+      "text": "Frontend developer skilled in JavaScript, Vue.js, HTML5, CSS3, and Tailwind. Strong technical communication and agile teamwork.",
+      "ground_truth_skills": [
+        "lang_javascript",
+        "fe_vue",
+        "lang_html_css",
+        "fe_tailwind",
+        "comm_technical_communication",
+        "prac_agile"
+      ],
+      "target_role": "Frontend Developer",
+      "ground_truth_competencies": {
+        "lang_javascript": "DEMONSTRATED",
+        "fe_vue": "DEMONSTRATED",
+        "fe_react": "JOB_REQUIREMENT_GAP",
+        "lang_typescript": "JOB_REQUIREMENT_GAP"
+      },
+      "ideal_recommendations": [
+        "fe_react",
+        "lang_typescript"
+      ]
+    },
+    {
+      "candidate_id": "cand_test_005",
+      "text": "Data Analyst proficient in SQL, Python, Pandas, and exploratory data analysis. Solved business analytics problems and communicated findings to leadership.",
+      "ground_truth_skills": [
+        "lang_sql",
+        "lang_python",
+        "fw_pandas",
+        "comm_problem_solving",
+        "comm_technical_communication"
+      ],
+      "target_role": "Data Analyst",
+      "ground_truth_competencies": {
+        "lang_sql": "DEMONSTRATED",
+        "fw_pandas": "DEMONSTRATED",
+        "fw_numpy": "JOB_REQUIREMENT_GAP",
+        "fw_scikit_learn": "JOB_REQUIREMENT_GAP"
+      },
+      "ideal_recommendations": [
+        "fw_numpy",
+        "fw_scikit_learn"
+      ]
+    }
+  ]
+}

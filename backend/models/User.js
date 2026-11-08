@@ -81,6 +81,7 @@ userSchema.methods.comparePassword = async function (candidatePassword) {
  */
 userSchema.methods.toSafeObject = function () {
   const { password, refreshToken, __v, ...safe } = this.toObject();
+  safe.id = (this._id || '').toString();
   return safe;
 };
 

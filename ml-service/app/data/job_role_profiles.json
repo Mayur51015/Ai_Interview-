@@ -1,0 +1,137 @@
+{
+  "version": "1.0.0",
+  "roles": [
+    {
+      "role_id": "role_full_stack_developer",
+      "title": "Full Stack Developer",
+      "description": "Designs, implements, and maintains robust end-to-end web applications across modern frontend architectures and scalable backend services.",
+      "required_skills": [
+        { "skill_id": "lang_javascript", "importance": "CRITICAL", "min_proficiency": 0.70, "weight": 1.0 },
+        { "skill_id": "fe_react", "importance": "CRITICAL", "min_proficiency": 0.65, "weight": 0.95 },
+        { "skill_id": "be_nodejs", "importance": "CRITICAL", "min_proficiency": 0.65, "weight": 0.95 },
+        { "skill_id": "sys_rest_apis", "importance": "CRITICAL", "min_proficiency": 0.60, "weight": 0.90 },
+        { "skill_id": "lang_sql", "importance": "HIGH", "min_proficiency": 0.55, "weight": 0.85 },
+        { "skill_id": "db_postgresql", "importance": "HIGH", "min_proficiency": 0.50, "weight": 0.80 },
+        { "skill_id": "devops_docker", "importance": "HIGH", "min_proficiency": 0.50, "weight": 0.75 },
+        { "skill_id": "prac_git", "importance": "CRITICAL", "min_proficiency": 0.60, "weight": 0.85 },
+        { "skill_id": "test_unit_testing", "importance": "MEDIUM", "min_proficiency": 0.50, "weight": 0.70 }
+      ],
+      "recommended_skills": [
+        { "skill_id": "lang_typescript", "importance": "MEDIUM", "min_proficiency": 0.50, "weight": 0.60 },
+        { "skill_id": "fe_nextjs", "importance": "MEDIUM", "min_proficiency": 0.50, "weight": 0.55 },
+        { "skill_id": "db_redis", "importance": "MEDIUM", "min_proficiency": 0.45, "weight": 0.50 },
+        { "skill_id": "devops_cicd", "importance": "MEDIUM", "min_proficiency": 0.45, "weight": 0.50 },
+        { "skill_id": "sys_microservices", "importance": "LOW", "min_proficiency": 0.40, "weight": 0.40 }
+      ]
+    },
+    {
+      "role_id": "role_frontend_developer",
+      "title": "Frontend Developer",
+      "description": "Architects responsive, high-performance, and accessible user interfaces with deep knowledge of component lifecycles, state management, and modern CSS frameworks.",
+      "required_skills": [
+        { "skill_id": "lang_javascript", "importance": "CRITICAL", "min_proficiency": 0.75, "weight": 1.0 },
+        { "skill_id": "lang_html_css", "importance": "CRITICAL", "min_proficiency": 0.75, "weight": 0.95 },
+        { "skill_id": "fe_react", "importance": "CRITICAL", "min_proficiency": 0.70, "weight": 0.95 },
+        { "skill_id": "fe_tailwind", "importance": "HIGH", "min_proficiency": 0.60, "weight": 0.85 },
+        { "skill_id": "sys_rest_apis", "importance": "HIGH", "min_proficiency": 0.60, "weight": 0.80 },
+        { "skill_id": "prac_git", "importance": "CRITICAL", "min_proficiency": 0.60, "weight": 0.85 }
+      ],
+      "recommended_skills": [
+        { "skill_id": "lang_typescript", "importance": "HIGH", "min_proficiency": 0.60, "weight": 0.75 },
+        { "skill_id": "fe_redux", "importance": "MEDIUM", "min_proficiency": 0.50, "weight": 0.60 },
+        { "skill_id": "fe_nextjs", "importance": "HIGH", "min_proficiency": 0.55, "weight": 0.70 },
+        { "skill_id": "test_unit_testing", "importance": "MEDIUM", "min_proficiency": 0.50, "weight": 0.60 }
+      ]
+    },
+    {
+      "role_id": "role_backend_developer",
+      "title": "Backend Developer",
+      "description": "Builds resilient, secure, and distributed server architectures, data models, APIs, and caching layers with high throughput and low latency.",
+      "required_skills": [
+        { "skill_id": "be_nodejs", "importance": "CRITICAL", "min_proficiency": 0.70, "weight": 1.0 },
+        { "skill_id": "sys_rest_apis", "importance": "CRITICAL", "min_proficiency": 0.70, "weight": 0.95 },
+        { "skill_id": "lang_sql", "importance": "CRITICAL", "min_proficiency": 0.65, "weight": 0.90 },
+        { "skill_id": "db_postgresql", "importance": "HIGH", "min_proficiency": 0.60, "weight": 0.85 },
+        { "skill_id": "devops_docker", "importance": "HIGH", "min_proficiency": 0.55, "weight": 0.80 },
+        { "skill_id": "prac_git", "importance": "CRITICAL", "min_proficiency": 0.60, "weight": 0.85 }
+      ],
+      "recommended_skills": [
+        { "skill_id": "db_redis", "importance": "HIGH", "min_proficiency": 0.55, "weight": 0.70 },
+        { "skill_id": "sys_microservices", "importance": "HIGH", "min_proficiency": 0.55, "weight": 0.70 },
+        { "skill_id": "devops_kubernetes", "importance": "MEDIUM", "min_proficiency": 0.45, "weight": 0.55 },
+        { "skill_id": "test_unit_testing", "importance": "HIGH", "min_proficiency": 0.60, "weight": 0.70 }
+      ]
+    },
+    {
+      "role_id": "role_python_developer",
+      "title": "Python Developer",
+      "description": "Specializes in building backend APIs, data pipelines, automation tools, and asynchronous microservices leveraging the Python ecosystem.",
+      "required_skills": [
+        { "skill_id": "lang_python", "importance": "CRITICAL", "min_proficiency": 0.75, "weight": 1.0 },
+        { "skill_id": "be_fastapi", "importance": "HIGH", "min_proficiency": 0.65, "weight": 0.90 },
+        { "skill_id": "sys_rest_apis", "importance": "HIGH", "min_proficiency": 0.60, "weight": 0.85 },
+        { "skill_id": "lang_sql", "importance": "HIGH", "min_proficiency": 0.60, "weight": 0.85 },
+        { "skill_id": "prac_git", "importance": "CRITICAL", "min_proficiency": 0.60, "weight": 0.80 }
+      ],
+      "recommended_skills": [
+        { "skill_id": "be_django", "importance": "MEDIUM", "min_proficiency": 0.50, "weight": 0.65 },
+        { "skill_id": "fw_pandas", "importance": "MEDIUM", "min_proficiency": 0.50, "weight": 0.60 },
+        { "skill_id": "devops_docker", "importance": "HIGH", "min_proficiency": 0.55, "weight": 0.75 },
+        { "skill_id": "test_unit_testing", "importance": "HIGH", "min_proficiency": 0.60, "weight": 0.70 }
+      ]
+    },
+    {
+      "role_id": "role_java_developer",
+      "title": "Java Developer",
+      "description": "Implements enterprise-grade distributed systems, object-oriented design patterns, Spring-based microservices, and database persistence layers.",
+      "required_skills": [
+        { "skill_id": "lang_java", "importance": "CRITICAL", "min_proficiency": 0.75, "weight": 1.0 },
+        { "skill_id": "be_spring_boot", "importance": "CRITICAL", "min_proficiency": 0.70, "weight": 0.95 },
+        { "skill_id": "lang_sql", "importance": "CRITICAL", "min_proficiency": 0.65, "weight": 0.90 },
+        { "skill_id": "prac_design_patterns", "importance": "HIGH", "min_proficiency": 0.60, "weight": 0.85 },
+        { "skill_id": "sys_rest_apis", "importance": "HIGH", "min_proficiency": 0.60, "weight": 0.80 },
+        { "skill_id": "prac_git", "importance": "CRITICAL", "min_proficiency": 0.60, "weight": 0.80 }
+      ],
+      "recommended_skills": [
+        { "skill_id": "sys_microservices", "importance": "HIGH", "min_proficiency": 0.60, "weight": 0.75 },
+        { "skill_id": "devops_docker", "importance": "HIGH", "min_proficiency": 0.55, "weight": 0.70 },
+        { "skill_id": "test_unit_testing", "importance": "HIGH", "min_proficiency": 0.60, "weight": 0.70 }
+      ]
+    },
+    {
+      "role_id": "role_data_analyst",
+      "title": "Data Analyst",
+      "description": "Extracts insights from structured datasets, performs exploratory data analysis, formulates statistical aggregations, and delivers actionable business intelligence.",
+      "required_skills": [
+        { "skill_id": "lang_sql", "importance": "CRITICAL", "min_proficiency": 0.75, "weight": 1.0 },
+        { "skill_id": "lang_python", "importance": "CRITICAL", "min_proficiency": 0.65, "weight": 0.95 },
+        { "skill_id": "fw_pandas", "importance": "CRITICAL", "min_proficiency": 0.65, "weight": 0.90 },
+        { "skill_id": "fw_numpy", "importance": "HIGH", "min_proficiency": 0.55, "weight": 0.80 },
+        { "skill_id": "comm_problem_solving", "importance": "HIGH", "min_proficiency": 0.60, "weight": 0.80 }
+      ],
+      "recommended_skills": [
+        { "skill_id": "fw_scikit_learn", "importance": "MEDIUM", "min_proficiency": 0.45, "weight": 0.65 },
+        { "skill_id": "cloud_gcp", "importance": "MEDIUM", "min_proficiency": 0.45, "weight": 0.55 },
+        { "skill_id": "comm_technical_communication", "importance": "HIGH", "min_proficiency": 0.60, "weight": 0.70 }
+      ]
+    },
+    {
+      "role_id": "role_software_engineer",
+      "title": "Software Engineer",
+      "description": "Generalist software engineer proficient in computational problem-solving, algorithms, data structures, modular software design, and team collaboration.",
+      "required_skills": [
+        { "skill_id": "dsa_data_structures", "importance": "CRITICAL", "min_proficiency": 0.70, "weight": 1.0 },
+        { "skill_id": "dsa_algorithms", "importance": "CRITICAL", "min_proficiency": 0.70, "weight": 1.0 },
+        { "skill_id": "lang_javascript", "importance": "HIGH", "min_proficiency": 0.60, "weight": 0.85 },
+        { "skill_id": "prac_git", "importance": "CRITICAL", "min_proficiency": 0.60, "weight": 0.85 },
+        { "skill_id": "comm_problem_solving", "importance": "CRITICAL", "min_proficiency": 0.65, "weight": 0.90 }
+      ],
+      "recommended_skills": [
+        { "skill_id": "sys_rest_apis", "importance": "HIGH", "min_proficiency": 0.55, "weight": 0.75 },
+        { "skill_id": "test_unit_testing", "importance": "HIGH", "min_proficiency": 0.55, "weight": 0.70 },
+        { "skill_id": "devops_docker", "importance": "MEDIUM", "min_proficiency": 0.45, "weight": 0.60 },
+        { "skill_id": "prac_design_patterns", "importance": "MEDIUM", "min_proficiency": 0.50, "weight": 0.65 }
+      ]
+    }
+  ]
+}

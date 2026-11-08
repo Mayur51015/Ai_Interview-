@@ -26,14 +26,49 @@ const resumeAnalysisSchema = new mongoose.Schema(
     },
     isLatest: {
       type: Boolean,
+      default: false,
+      index: true,
+    },
+    isLatestAttempt: {
+      type: Boolean,
       default: true,
+      index: true,
+    },
+    isLatestSuccessful: {
+      type: Boolean,
+      default: false,
       index: true,
     },
     status: {
       type: String,
-      enum: ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED'],
-      default: 'COMPLETED',
+      enum: ['UPLOADED', 'EXTRACTING', 'EXTRACTED', 'ANALYZING', 'COMPLETED', 'RETRYABLE_FAILURE', 'FAILED'],
+      default: 'UPLOADED',
       index: true,
+    },
+    extractionQuality: {
+      type: String,
+      enum: ['HIGH', 'MEDIUM', 'POOR', 'UNREADABLE'],
+      default: 'HIGH',
+    },
+    isPartial: {
+      type: Boolean,
+      default: false,
+    },
+    retryCount: {
+      type: Number,
+      default: 0,
+    },
+    maxRetries: {
+      type: Number,
+      default: 3,
+    },
+    lastRetryAt: {
+      type: Date,
+      default: null,
+    },
+    failureReason: {
+      type: String,
+      default: null,
     },
     errorMessage: {
       type: String,
@@ -167,6 +202,10 @@ const resumeAnalysisSchema = new mongoose.Schema(
       type: Array,
       default: [],
     },
+    extractedSkillDetails: {
+      type: Array,
+      default: [],
+    },
   },
   {
     timestamps: true,
@@ -175,8 +214,10 @@ const resumeAnalysisSchema = new mongoose.Schema(
 );
 
 resumeAnalysisSchema.index({ userId: 1, createdAt: -1 });
-resumeAnalysisSchema.index({ userId: 1, versionNumber: -1 });
+resumeAnalysisSchema.index({ userId: 1, versionNumber: -1 }, { unique: true });
 resumeAnalysisSchema.index({ userId: 1, isLatest: 1 });
+resumeAnalysisSchema.index({ userId: 1, isLatestSuccessful: 1 });
+resumeAnalysisSchema.index({ userId: 1, isLatestAttempt: 1 });
 
 // Ensure any old compiled schema is purged
 if (mongoose.models && mongoose.models.ResumeAnalysis) {

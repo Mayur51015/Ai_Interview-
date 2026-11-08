@@ -3,10 +3,11 @@ const env = require('../../config/env');
 const ApiError = require('../../utils/apiError');
 const logger = require('../../utils/logger');
 
-// Updated to Google's current GenAI models
+// Updated to Google's current GenAI models with resilient fallback hierarchy
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash'];
 const DEEP_MODEL = 'gemini-3.5-flash';
-const MAX_RETRIES = 2;
+const MAX_RETRIES = 3;
 
 /**
  * GeminiClient — centralized Gemini API wrapper.
@@ -91,8 +92,13 @@ class GeminiClient {
       throw ApiError.badRequest('AI prompt must be a non-empty string');
     }
 
+    // Cycle through fallback models if previous model failed
+    const effectiveModel = retryCount > 0 && FALLBACK_MODELS[retryCount % FALLBACK_MODELS.length]
+      ? FALLBACK_MODELS[retryCount % FALLBACK_MODELS.length]
+      : model;
+
     try {
-      const modelClient = this.client.getGenerativeModel({ model }, this.requestOptions);
+      const modelClient = this.client.getGenerativeModel({ model: effectiveModel }, this.requestOptions);
       const request = {
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
@@ -123,9 +129,11 @@ class GeminiClient {
       return JSON.parse(cleanJson);
     } catch (error) {
       const statusCode = error.code || error.status || 500;
-      const isRetryable = retryCount < MAX_RETRIES && (statusCode === 429 || statusCode >= 500);
+      const isRetryable = retryCount < MAX_RETRIES && (statusCode === 429 || statusCode >= 500 || error.message?.includes('fetch failed'));
       if (isRetryable) {
-        logger.warn(`Gemini JSON retry ${retryCount + 1}: ${error.message}`);
+        const delayMs = (retryCount + 1) * 800 + Math.floor(Math.random() * 400);
+        logger.warn(`Gemini JSON retry ${retryCount + 1} (model: ${effectiveModel}) after ${delayMs}ms: ${error.message}`);
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
         return this.generateJson({ model, prompt, temperature, maxOutputTokens, retryCount: retryCount + 1 });
       }
 

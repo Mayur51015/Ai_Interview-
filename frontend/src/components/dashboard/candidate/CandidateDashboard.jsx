@@ -15,6 +15,7 @@ import InterviewLaunchHub from './InterviewLaunchHub';
 import RecentEvaluations from './RecentEvaluations';
 import ResumeATSCard from './ResumeATSCard';
 import SkillPerformance from './SkillPerformance';
+import SkillIntelligenceHub from './SkillIntelligenceHub';
 import UpcomingInterviews from './UpcomingInterviews';
 import { RefreshCw } from 'lucide-react';
 
@@ -166,10 +167,8 @@ export default function CandidateDashboard({
             loading={loading && recentInterviews.length === 0}
           />
 
-          <SkillPerformance
-            categories={dashboardData?.categoryPerformance}
-            loading={loading && !dashboardData}
-          />
+          {/* ML-01 Intelligent Skill Gap Detection & Competency Intelligence Engine */}
+          <SkillIntelligenceHub />
         </div>
 
         {/* Right Column (5 cols): Resume ATS Card & Upcoming Scheduled Sessions */}

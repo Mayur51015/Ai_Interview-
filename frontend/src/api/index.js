@@ -68,6 +68,7 @@ export const resumeAPI = {
   getLatest: () => api.get('/resume/latest'),
   getVersions: () => api.get('/resume/versions'),
   getVersion: (versionId) => api.get(`/resume/versions/${encodeURIComponent(versionId)}`),
+  retryVersion: (versionId) => api.post(`/resume/versions/${encodeURIComponent(versionId)}/retry`),
   compareVersions: (data) => api.post('/resume/compare', data),
   matchJD: (data) => api.post('/resume/match-jd', data),
   getTailoredQuestions: (data) => api.post('/resume/tailored-questions', data),
@@ -218,6 +219,15 @@ export const expertInterviewerAPI = {
   // Admin Verification
   adminListInterviewers: (params) => api.get('/admin/expert-interviewers', { params }),
   adminVerifyInterviewer: (id, data) => api.patch(`/admin/expert-interviewers/${id}/verify`, data),
+};
+
+export const skillAPI = {
+  analyze: (data) => api.post('/skills/analyze', data),
+  getProfile: () => api.get('/skills/profile'),
+  getGaps: (params) => api.get('/skills/gaps', { params }),
+  getRecommendations: (params) => api.get('/skills/recommendations', { params }),
+  getRoles: () => api.get('/skills/roles'),
+  getCandidateProfile: (candidateId, params) => api.get(`/skills/candidates/${candidateId}/profile`, { params }),
 };
 
 export { liveAPI } from './liveApi';

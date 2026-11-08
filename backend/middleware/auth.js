@@ -37,16 +37,13 @@ const authenticate = async (req, res, next) => {
         userContext = await userSyncService.syncUser(supaUser);
       }
     } catch (supaErr) {
-      if (supaErr instanceof ApiError) {
-        throw supaErr;
-      }
-      // If not a valid Supabase token, check if it's a legacy local JWT token
+      // If not a valid Supabase token, check if it's a local JWT token
       if (env.JWT_SECRET) {
         try {
           const decoded = jwt.verify(token, env.JWT_SECRET);
           const legacyUser = await User.findById(decoded.userId).select('-password');
           if (legacyUser) {
-            // Find or create MySQL record for this legacy user
+            // Find or create MySQL record for this user
             const mockSupaUser = {
               id: legacyUser.supabaseId || legacyUser._id.toString(),
               email: legacyUser.email,

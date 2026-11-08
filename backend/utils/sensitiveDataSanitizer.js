@@ -98,6 +98,13 @@ function sanitizeObject(val, depth = 0) {
     return val;
   }
 
+  // Unwrap Mongoose documents or documents with toObject/toJSON
+  if (typeof val.toObject === 'function') {
+    val = val.toObject();
+  } else if (val._doc && typeof val._doc === 'object') {
+    val = val._doc;
+  }
+
   if (typeof val === 'string') {
     return sanitizeString(val);
   }

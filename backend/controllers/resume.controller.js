@@ -13,7 +13,11 @@ class ResumeController {
   async uploadResume(req, res, next) {
     try {
       const targetRole = req.body.targetRole || 'Software Engineer';
-      const analysis = await resumeService.analyzeResume(req.user.id, req.file, targetRole);
+      const options = {};
+      if (process.env.NODE_ENV !== 'production' && req.headers['x-simulate-ai-error']) {
+        options.simulateAiError = req.headers['x-simulate-ai-error'];
+      }
+      const analysis = await resumeService.analyzeResume(req.user.id, req.file, targetRole, options);
       return ApiResponse.success(res, 200, 'Resume uploaded and analyzed successfully', { analysis });
     } catch (error) {
       next(error);
@@ -67,11 +71,12 @@ class ResumeController {
    */
   async matchJobDescription(req, res, next) {
     try {
-      const { jobDescription, targetRole, resumeText } = req.body;
+      const { jobDescription, targetRole, resumeText, versionId } = req.body;
       const matchResult = await resumeService.matchJobDescription(req.user.id, {
         jobDescription,
         targetRole,
         resumeText,
+        versionId,
       });
       return ApiResponse.success(res, 200, 'Job description match analysis completed', { match: matchResult });
     } catch (error) {
@@ -85,11 +90,12 @@ class ResumeController {
    */
   async generateTailoredQuestions(req, res, next) {
     try {
-      const { targetRole, count, resumeText } = req.body;
+      const { targetRole, count, resumeText, versionId } = req.body;
       const questionSet = await resumeService.generateTailoredQuestions(req.user.id, {
         targetRole,
         count,
         resumeText,
+        versionId,
       });
       return ApiResponse.success(res, 200, 'Tailored interview questions generated', questionSet);
     } catch (error) {
@@ -99,12 +105,38 @@ class ResumeController {
 
   /**
    * GET /api/v1/resume/latest
-   * Fetch user's most recent analyzed resume
+   * Fetch candidate's latest successful analyzed resume (with latest attempt metadata)
    */
   async getLatestAnalysis(req, res, next) {
     try {
-      const analysis = await resumeService.getLatestAnalysis(req.user.id);
-      return ApiResponse.success(res, 200, 'Latest resume analysis retrieved', { analysis });
+      const canonicalUserId = String(req.user.id);
+      const latestSuccessful = await resumeService.getLatestSuccessful(canonicalUserId);
+      const latestAttempt = await resumeService.getLatestAttempt(canonicalUserId);
+      const analysis = latestSuccessful || latestAttempt;
+      const hasPendingOrFailedAttempt = Boolean(
+        latestAttempt && latestAttempt.status !== 'COMPLETED'
+      );
+
+      return ApiResponse.success(res, 200, 'Latest resume analysis retrieved', {
+        analysis,
+        latestSuccessful,
+        latestAttempt,
+        hasPendingOrFailedAttempt,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * POST /api/v1/resume/versions/:versionId/retry
+   * Retry AI analysis on a failed or retryable resume version
+   */
+  async retryAnalysis(req, res, next) {
+    try {
+      const { versionId } = req.params;
+      const analysis = await resumeService.retryAnalysis(req.user.id, versionId);
+      return ApiResponse.success(res, 200, 'Resume analysis retried successfully', { analysis });
     } catch (error) {
       next(error);
     }

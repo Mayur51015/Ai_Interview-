@@ -70,6 +70,10 @@ const env = {
 
   // Permanently Protected Super Admin
   SUPER_ADMIN_EMAIL: (process.env.SUPER_ADMIN_EMAIL || 'nodemoon1718@gmail.com').trim().toLowerCase(),
+
+  // ML Microservice
+  ML_SERVICE_URL: process.env.ML_SERVICE_URL || 'http://localhost:8000',
+  INTERNAL_SERVICE_KEY: process.env.INTERNAL_SERVICE_KEY || 'mavi_internal_ml_secret_key_2026',
 };
 
 // Validate required env vars in production

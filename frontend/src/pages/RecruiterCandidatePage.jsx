@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { recruiterAPI } from '../api';
 import PageHeader from '../components/layout/PageHeader';
+import CandidateSkillDossier from '../components/recruiter/CandidateSkillDossier';
 
 /**
  * RecruiterCandidatePage
@@ -527,6 +528,14 @@ export default function RecruiterCandidatePage() {
                       {inspectCandidate.breakdown?.problem !== null && inspectCandidate.breakdown?.problem !== undefined ? `${inspectCandidate.breakdown.problem}%` : 'Pending'}
                     </p>
                   </div>
+                </div>
+
+                {/* Evidence-Based ML Competency Dossier */}
+                <div className="mt-3">
+                  <CandidateSkillDossier
+                    candidateId={inspectCandidate.id}
+                    initialRole={inspectCandidate.role || 'Full Stack Developer'}
+                  />
                 </div>
               </div>
 

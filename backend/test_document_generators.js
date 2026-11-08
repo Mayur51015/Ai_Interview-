@@ -32,7 +32,10 @@ async function createValidDocx(content = '') {
 }
 
 function createValidPdf(textLines) {
-  const streamLines = textLines.map((line, idx) => {
+  const lines = Array.isArray(textLines)
+    ? textLines
+    : (typeof textLines === 'string' ? textLines.split('\n') : []);
+  const streamLines = lines.map((line, idx) => {
     const escaped = line.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
     if (idx === 0) return `72 720 Td (${escaped}) Tj`;
     return `0 -18 Td (${escaped}) Tj`;

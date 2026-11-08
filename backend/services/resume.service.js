@@ -8,6 +8,7 @@ const ResumeAnalysis = require('../models/ResumeAnalysis');
 const PerformanceMetrics = require('../models/PerformanceMetrics');
 const resumeAnalyzer = require('../src/ai/resumeAnalyzer');
 const storageService = require('./storage.service');
+const env = require('../config/env');
 const ApiError = require('../utils/apiError');
 const logger = require('../utils/logger');
 
@@ -21,7 +22,7 @@ class ResumeService {
    * Process a resume upload: validate integrity, extract text, run structured AI analysis,
    * create a new versioned record, store file in Supabase Storage, and persist in MongoDB.
    */
-  async analyzeResume(userId, file, targetRole = 'Software Engineer') {
+  async analyzeResume(userId, file, targetRole = 'Software Engineer', options = {}) {
     if (!file) {
       throw ApiError.badRequest('No resume file uploaded.');
     }
@@ -69,6 +70,7 @@ class ResumeService {
 
     // 3. Robust Text Extraction
     let extractedText = '';
+    let extractionError = null;
     try {
       if (ext === '.pdf') {
         extractedText = await this._extractFromPdf(buffer);
@@ -77,23 +79,112 @@ class ResumeService {
       } else if (ext === '.txt') {
         extractedText = buffer.toString('utf-8');
       }
-    } catch (extractError) {
-      if (file.path) this._cleanupFile(file.path);
-      logger.error(`Text extraction failed for ${file.originalname}: ${extractError.message}`);
-      throw ApiError.badRequest(`Failed to extract text from document: ${extractError.message}`);
+    } catch (extractErr) {
+      extractionError = extractErr;
+      logger.error(`Text extraction failed for ${file.originalname}: ${extractErr.message}`);
     }
 
     // Content Length & Readability Validation
     const cleanText = (extractedText || '').trim();
-    if (!cleanText || cleanText.length < 50) {
+    const wordCount = cleanText ? cleanText.split(/\s+/).filter(Boolean).length : 0;
+    const extractionQuality = this._assessExtractionQuality(cleanText);
+
+    // Fatal extraction failure: unreadable or empty document (< 20 chars or extraction thrown)
+    if (extractionError || !cleanText || cleanText.length < 20) {
       if (file.path) this._cleanupFile(file.path);
+
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const highestDoc = await ResumeAnalysis.findOne({ userId: canonicalUserId }).sort({ versionNumber: -1 });
+        const candidateVersion = (highestDoc?.versionNumber || 0) + 1;
+        try {
+          await ResumeAnalysis.updateMany(
+            { userId: canonicalUserId, versionNumber: { $lt: candidateVersion } },
+            { $set: { isLatestAttempt: false } }
+          );
+
+          await ResumeAnalysis.create({
+            userId: canonicalUserId,
+            versionNumber: candidateVersion,
+            versionId: crypto.randomUUID(),
+            isLatest: false,
+            isLatestSuccessful: false,
+            isLatestAttempt: true,
+            status: 'FAILED',
+            extractionQuality: 'UNREADABLE',
+            isPartial: false,
+            failureReason: extractionError ? `Extraction failed: ${extractionError.message}` : 'Document contains unselectable or empty text',
+            errorMessage: extractionError ? extractionError.message : 'Unreadable document',
+            targetRole,
+            fileName: file.originalname,
+            fileSize: file.size || buffer.length,
+            wordCount: 0,
+            rawText: '',
+            atsScore: null,
+          });
+          break;
+        } catch (err) {
+          if (err.code === 11000 || (err.name === 'MongoServerError' && err.code === 11000)) continue;
+          throw err;
+        }
+      }
+
       throw ApiError.badRequest('Could not extract readable text from the document. Please ensure your resume contains selectable text, not scanned images or empty pages.');
     }
 
-    // 4. Determine New Version Number
-    const existingCount = await ResumeAnalysis.countDocuments({ userId: canonicalUserId });
-    const versionNumber = existingCount + 1;
-    const versionId = crypto.randomUUID();
+    // 4. Atomically allocate new monotonic version number and register attempt
+    let versionNumber;
+    let initialDoc = null;
+    const partialData = this._buildPartialAnalysisData(cleanText, [], targetRole);
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const highestDoc = await ResumeAnalysis.findOne({ userId: canonicalUserId }).sort({ versionNumber: -1 });
+      const candidateVersion = (highestDoc?.versionNumber || 0) + 1;
+      try {
+        await ResumeAnalysis.updateMany(
+          { userId: canonicalUserId, versionNumber: { $lt: candidateVersion } },
+          { $set: { isLatestAttempt: false } }
+        );
+
+        initialDoc = await ResumeAnalysis.create({
+          userId: canonicalUserId,
+          versionNumber: candidateVersion,
+          versionId: crypto.randomUUID(),
+          isLatest: false,
+          isLatestSuccessful: false,
+          isLatestAttempt: true,
+          status: 'ANALYZING',
+          extractionQuality,
+          isPartial: true,
+          retryCount: 0,
+          maxRetries: 3,
+          targetRole,
+          fileName: file.originalname,
+          fileSize: file.size || buffer.length,
+          wordCount,
+          rawText: cleanText.substring(0, 15000),
+          atsScore: partialData.atsScore,
+          scoreBreakdown: partialData.scoreBreakdown,
+          summary: partialData.summary,
+          skills: partialData.skills,
+          sections: partialData.sections,
+          workExperience: partialData.workExperience,
+          workExperienceHighlights: partialData.workExperienceHighlights,
+          projects: partialData.projects,
+          education: partialData.education,
+          certifications: partialData.certifications,
+          achievements: partialData.achievements,
+          quantifiableMetrics: partialData.quantifiableMetrics,
+          atsFeedback: partialData.atsFeedback,
+          tailoredQuestions: partialData.tailoredQuestions,
+          extractedSkillDetails: [],
+        });
+        versionNumber = candidateVersion;
+        break;
+      } catch (err) {
+        if (err.code === 11000 || (err.name === 'MongoServerError' && err.code === 11000)) continue;
+        throw err;
+      }
+    }
 
     // 5. Upload to Supabase Storage private 'resumes' bucket
     let fileMetadata = null;
@@ -110,75 +201,175 @@ class ResumeService {
       logger.warn(`Could not store resume in Supabase Storage: ${storageError.message}`);
     }
 
-    // Mark previous versions for this candidate as isLatest: false
-    await ResumeAnalysis.updateMany(
-      { userId: canonicalUserId },
-      { $set: { isLatest: false } }
-    );
-
-    // 6. Run Structured Gemini Analysis & Deterministic ATS Scoring
-    let aiAnalysis = null;
+    // 6. Python ML Service Skill Extraction (Taxonomy & Canonical Normalization)
+    let mlSkills = [];
     try {
+      mlSkills = await this._extractSkillsViaMlService(cleanText);
+    } catch (mlErr) {
+      logger.warn(`Python ML Skill Extraction fallback: ${mlErr.message}`);
+    }
+
+    // 7. Run Structured Gemini Analysis & Deterministic ATS Scoring
+    let aiAnalysis = null;
+    let aiFailure = null;
+    try {
+      if (options.simulateAiError === '429') {
+        const simErr = new Error('HTTP 429 Too Many Requests: Resource has been exhausted (e.g. check quota).');
+        simErr.status = 429;
+        simErr.statusCode = 429;
+        throw simErr;
+      }
       aiAnalysis = await resumeAnalyzer.analyzeResumeStructured({
         resumeText: cleanText,
         targetRole,
       });
     } catch (aiError) {
+      aiFailure = aiError;
       logger.error(`Gemini analysis failed during upload for user ${canonicalUserId}: ${aiError.message}`);
-
-      // Persist failed version record so candidate sees explicit FAILED status instead of false 0/100
-      const failedRecord = await ResumeAnalysis.create({
-        userId: canonicalUserId,
-        versionNumber,
-        versionId,
-        isLatest: true,
-        status: 'FAILED',
-        errorMessage: aiError.message,
-        targetRole,
-        fileName: file.originalname,
-        fileId: fileMetadata?.fileId || null,
-        fileUrl: fileMetadata?.url || null,
-        fileSize: file.size || buffer.length,
-        wordCount: cleanText.split(/\s+/).filter(Boolean).length,
-        rawText: cleanText.substring(0, 15000),
-        atsScore: null,
-      });
-
-      if (file.path) this._cleanupFile(file.path);
-      throw ApiError.internal(`Resume processing failed: ${aiError.message}`);
     }
 
-    // 7. Persist New Version in MongoDB ResumeAnalysis collection
-    const wordCount = cleanText.split(/\s+/).filter(Boolean).length;
-    const resumeRecord = await ResumeAnalysis.create({
+    // 8. Handle AI Analysis Failure (429, Timeout, Quota, Malformed JSON, Network)
+    if (aiFailure || !aiAnalysis) {
+      if (file.path) this._cleanupFile(file.path);
+
+      const isRetryable = this._isRetryableError(aiFailure);
+      const partialData = this._buildPartialAnalysisData(cleanText, mlSkills, targetRole);
+
+      // Check if a newer attempt was registered concurrently
+      const newerAttempt = await ResumeAnalysis.findOne({
+        userId: canonicalUserId,
+        versionNumber: { $gt: versionNumber },
+      });
+      const shouldBeLatestAttempt = !newerAttempt;
+
+      if (shouldBeLatestAttempt) {
+        await ResumeAnalysis.updateMany(
+          { userId: canonicalUserId, versionNumber: { $lt: versionNumber } },
+          { $set: { isLatestAttempt: false } }
+        );
+      }
+
+      // CRITICAL: isLatestSuccessful MUST be false, isLatest MUST be false!
+      // This preserves any previous completed version without corruption!
+      const failedRecord = await ResumeAnalysis.findByIdAndUpdate(
+        initialDoc._id,
+        {
+          $set: {
+            isLatest: false,
+            isLatestSuccessful: false,
+            isLatestAttempt: shouldBeLatestAttempt,
+            status: isRetryable ? 'RETRYABLE_FAILURE' : 'FAILED',
+            extractionQuality,
+            isPartial: true,
+            retryCount: 0,
+            maxRetries: 3,
+            lastRetryAt: null,
+            failureReason: aiFailure?.message || 'AI analysis could not complete',
+            errorMessage: aiFailure?.message || 'AI analysis could not complete',
+            fileId: fileMetadata?.fileId || null,
+            fileUrl: fileMetadata?.url || null,
+            candidateInfo: partialData.candidateInfo,
+            atsScore: partialData.atsScore,
+            scoreBreakdown: partialData.scoreBreakdown,
+            summary: partialData.summary,
+            skills: partialData.skills,
+            sections: partialData.sections,
+            workExperience: partialData.workExperience,
+            workExperienceHighlights: partialData.workExperienceHighlights,
+            projects: partialData.projects,
+            education: partialData.education,
+            certifications: partialData.certifications,
+            achievements: partialData.achievements,
+            quantifiableMetrics: partialData.quantifiableMetrics,
+            atsFeedback: partialData.atsFeedback,
+            tailoredQuestions: partialData.tailoredQuestions,
+            extractedSkillDetails: mlSkills,
+          },
+        },
+        { new: true }
+      );
+
+      logger.warn(
+        `Resume version ${versionNumber} saved with status ${failedRecord.status} for user ${canonicalUserId}. Previous successful version preserved.`
+      );
+
+      throw ApiError.internal(`Resume processing failed: ${aiFailure ? aiFailure.message : 'Unknown AI error'}`);
+    }
+
+    // 9. AI Analysis Succeeded:
+    // Consolidate Python ML skills into technical skills
+    if (mlSkills && mlSkills.length > 0) {
+      const mlSkillNames = mlSkills.map((s) => s.canonical_name || s.skill_id);
+      const existingTech = Array.isArray(aiAnalysis.skills?.technical) ? aiAnalysis.skills.technical : [];
+      aiAnalysis.skills.technical = Array.from(new Set([...existingTech, ...mlSkillNames]));
+    }
+
+    // Check if a newer version has already completed successfully
+    const newerCompleted = await ResumeAnalysis.findOne({
       userId: canonicalUserId,
-      versionNumber,
-      versionId,
-      isLatest: true,
+      versionNumber: { $gt: versionNumber },
       status: 'COMPLETED',
-      errorMessage: null,
-      targetRole,
-      fileName: file.originalname,
-      fileId: fileMetadata?.fileId || null,
-      fileUrl: fileMetadata?.url || null,
-      fileSize: file.size || buffer.length,
-      wordCount,
-      rawText: cleanText.substring(0, 15000),
-      candidateInfo: aiAnalysis.candidateInfo,
-      atsScore: aiAnalysis.atsScore,
-      scoreBreakdown: aiAnalysis.scoreBreakdown,
-      summary: aiAnalysis.summary,
-      skills: aiAnalysis.skills,
-      sections: aiAnalysis.sections,
-      workExperience: aiAnalysis.workExperience,
-      workExperienceHighlights: aiAnalysis.workExperienceHighlights,
-      projects: aiAnalysis.projects,
-      education: aiAnalysis.education,
-      certifications: aiAnalysis.certifications,
-      achievements: aiAnalysis.achievements,
-      quantifiableMetrics: aiAnalysis.quantifiableMetrics,
-      atsFeedback: aiAnalysis.atsFeedback,
+      isLatestSuccessful: true,
     });
+    const shouldBeLatestSuccessful = !newerCompleted;
+
+    // Check if a newer attempt has been registered
+    const newerAttempt = await ResumeAnalysis.findOne({
+      userId: canonicalUserId,
+      versionNumber: { $gt: versionNumber },
+    });
+    const shouldBeLatestAttempt = !newerAttempt;
+
+    // Demote only older versions if this is latest successful
+    if (shouldBeLatestSuccessful) {
+      await ResumeAnalysis.updateMany(
+        { userId: canonicalUserId, versionNumber: { $lt: versionNumber } },
+        { $set: { isLatest: false, isLatestSuccessful: false } }
+      );
+    }
+
+    if (shouldBeLatestAttempt) {
+      await ResumeAnalysis.updateMany(
+        { userId: canonicalUserId, versionNumber: { $lt: versionNumber } },
+        { $set: { isLatestAttempt: false } }
+      );
+    }
+
+    // 10. Persist New Completed Version
+    const resumeRecord = await ResumeAnalysis.findByIdAndUpdate(
+      initialDoc._id,
+      {
+        $set: {
+          isLatest: shouldBeLatestSuccessful,
+          isLatestSuccessful: shouldBeLatestSuccessful,
+          isLatestAttempt: shouldBeLatestAttempt,
+          status: 'COMPLETED',
+          extractionQuality,
+          isPartial: false,
+          failureReason: null,
+          errorMessage: null,
+          fileId: fileMetadata?.fileId || null,
+          fileUrl: fileMetadata?.url || null,
+          candidateInfo: aiAnalysis.candidateInfo || partialData.candidateInfo,
+          atsScore: aiAnalysis.atsScore || partialData.atsScore,
+          scoreBreakdown: aiAnalysis.scoreBreakdown || partialData.scoreBreakdown,
+          summary: aiAnalysis.summary || partialData.summary,
+          skills: aiAnalysis.skills || partialData.skills,
+          sections: aiAnalysis.sections || partialData.sections,
+          workExperience: aiAnalysis.workExperience || partialData.workExperience,
+          workExperienceHighlights: aiAnalysis.workExperienceHighlights || partialData.workExperienceHighlights,
+          projects: aiAnalysis.projects || partialData.projects,
+          education: aiAnalysis.education || partialData.education,
+          certifications: aiAnalysis.certifications || partialData.certifications,
+          achievements: aiAnalysis.achievements || partialData.achievements,
+          quantifiableMetrics: aiAnalysis.quantifiableMetrics || partialData.quantifiableMetrics,
+          atsFeedback: aiAnalysis.atsFeedback || partialData.atsFeedback,
+          tailoredQuestions: Array.isArray(aiAnalysis.tailoredQuestions) ? aiAnalysis.tailoredQuestions : [],
+          extractedSkillDetails: mlSkills,
+        },
+      },
+      { new: true }
+    );
 
     if (file.path) this._cleanupFile(file.path);
 
@@ -192,16 +383,28 @@ class ResumeService {
   /**
    * Match a candidate's resume against a target Job Description
    */
-  async matchJobDescription(userId, { resumeText, jobDescription, targetRole = 'Software Engineer' }) {
+  async matchJobDescription(userId, { resumeText, jobDescription, targetRole = 'Software Engineer', versionId = null }) {
     let textToMatch = resumeText;
     const canonicalUserId = String(userId);
+    let targetDoc = null;
+
+    if (versionId) {
+      targetDoc = await this.getVersionById(canonicalUserId, versionId).catch(() => null);
+    }
+
+    if (!targetDoc) {
+      targetDoc = await ResumeAnalysis.findOne({ userId: canonicalUserId, status: 'COMPLETED', isLatest: true });
+    }
+
+    if (!targetDoc) {
+      targetDoc = await ResumeAnalysis.findOne({ userId: canonicalUserId, status: 'COMPLETED' }).sort({ versionNumber: -1, createdAt: -1 });
+    }
 
     if (!textToMatch) {
-      const latest = await ResumeAnalysis.findOne({ userId: canonicalUserId, status: 'COMPLETED' }).sort({ versionNumber: -1, createdAt: -1 });
-      if (!latest || !latest.rawText) {
+      if (!targetDoc || !targetDoc.rawText) {
         throw ApiError.badRequest('No analyzed resume found on file. Please upload a resume first or provide resume text.');
       }
-      textToMatch = latest.rawText;
+      textToMatch = targetDoc.rawText;
     }
 
     const matchResult = await resumeAnalyzer.matchJobDescription({
@@ -210,10 +413,9 @@ class ResumeService {
       targetRole,
     });
 
-    // Persist last JD match result in MongoDB on latest resume
-    await ResumeAnalysis.findOneAndUpdate(
-      { userId: canonicalUserId, isLatest: true },
-      {
+    // Persist last JD match result on targeted document
+    if (targetDoc) {
+      await ResumeAnalysis.findByIdAndUpdate(targetDoc._id, {
         $set: {
           lastJdMatch: {
             ...matchResult,
@@ -221,8 +423,8 @@ class ResumeService {
             matchedAt: new Date(),
           },
         },
-      }
-    );
+      });
+    }
 
     return matchResult;
   }
@@ -230,16 +432,28 @@ class ResumeService {
   /**
    * Generate interview questions derived directly from the candidate's actual resume bullet points
    */
-  async generateTailoredQuestions(userId, { resumeText, targetRole = 'Software Engineer', count = 5 }) {
+  async generateTailoredQuestions(userId, { resumeText, targetRole = 'Software Engineer', count = 5, versionId = null }) {
     let textToUse = resumeText;
     const canonicalUserId = String(userId);
+    let targetDoc = null;
+
+    if (versionId) {
+      targetDoc = await this.getVersionById(canonicalUserId, versionId).catch(() => null);
+    }
+
+    if (!targetDoc) {
+      targetDoc = await ResumeAnalysis.findOne({ userId: canonicalUserId, status: 'COMPLETED', isLatest: true });
+    }
+
+    if (!targetDoc) {
+      targetDoc = await ResumeAnalysis.findOne({ userId: canonicalUserId, status: 'COMPLETED' }).sort({ versionNumber: -1, createdAt: -1 });
+    }
 
     if (!textToUse) {
-      const latest = await ResumeAnalysis.findOne({ userId: canonicalUserId, status: 'COMPLETED' }).sort({ versionNumber: -1, createdAt: -1 });
-      if (!latest || !latest.rawText) {
+      if (!targetDoc || !targetDoc.rawText) {
         throw ApiError.badRequest('No analyzed resume found on file. Please upload a resume first or provide resume text.');
       }
-      textToUse = latest.rawText;
+      textToUse = targetDoc.rawText;
     }
 
     const result = await resumeAnalyzer.generateTailoredQuestions({
@@ -248,15 +462,14 @@ class ResumeService {
       count,
     });
 
-    // Save generated questions to MongoDB
-    await ResumeAnalysis.findOneAndUpdate(
-      { userId: canonicalUserId, isLatest: true },
-      {
+    // Save generated questions on targeted document
+    if (targetDoc) {
+      await ResumeAnalysis.findByIdAndUpdate(targetDoc._id, {
         $set: {
           tailoredQuestions: result.questions,
         },
-      }
-    );
+      });
+    }
 
     return result;
   }
@@ -266,49 +479,344 @@ class ResumeService {
    */
   async getLatestAnalysis(userId) {
     const canonicalUserId = String(userId);
-    // Find latest version; if isLatest flag exists use it, otherwise sort by versionNumber/createdAt
-    let latest = await ResumeAnalysis.findOne({ userId: canonicalUserId, isLatest: true });
+
+    // 1. Prefer latest COMPLETED analysis that has isLatestSuccessful: true
+    let latest = await ResumeAnalysis.findOne({
+      userId: canonicalUserId,
+      isLatestSuccessful: true,
+    });
+
+    // 2. Fallback to latest COMPLETED analysis (e.g. from earlier versions)
+    if (!latest) {
+      latest = await ResumeAnalysis.findOne({
+        userId: canonicalUserId,
+        status: 'COMPLETED',
+      }).sort({ versionNumber: -1, createdAt: -1 });
+    }
+
+    // 3. Fallback to latest attempt if no completed version exists for this user
+    if (!latest) {
+      latest = await ResumeAnalysis.findOne({
+        userId: canonicalUserId,
+        isLatestAttempt: true,
+      });
+    }
+
+    // 4. Fallback to most recent document
     if (!latest) {
       latest = await ResumeAnalysis.findOne({ userId: canonicalUserId }).sort({ versionNumber: -1, createdAt: -1 });
     }
+
+    if (latest && (!latest.wordCount || latest.wordCount === 0) && latest.rawText) {
+      latest.wordCount = latest.rawText.split(/\s+/).filter(Boolean).length;
+    }
+
     return latest;
   }
 
   /**
-   * Get all resume versions for a candidate
+   * Get the latest successful (COMPLETED) analysis for a candidate
+   */
+  async getLatestSuccessful(userId) {
+    const canonicalUserId = String(userId);
+    let doc = await ResumeAnalysis.findOne({ userId: canonicalUserId, isLatestSuccessful: true });
+    if (!doc) {
+      doc = await ResumeAnalysis.findOne({ userId: canonicalUserId, status: 'COMPLETED' })
+        .sort({ versionNumber: -1, createdAt: -1 });
+    }
+    if (doc && (!doc.wordCount || doc.wordCount === 0) && doc.rawText) {
+      doc.wordCount = doc.rawText.split(/\s+/).filter(Boolean).length;
+    }
+    return doc;
+  }
+
+  /**
+   * Get the latest upload attempt (regardless of status) for a candidate
+   */
+  async getLatestAttempt(userId) {
+    const canonicalUserId = String(userId);
+    let doc = await ResumeAnalysis.findOne({ userId: canonicalUserId, isLatestAttempt: true });
+    if (!doc) {
+      doc = await ResumeAnalysis.findOne({ userId: canonicalUserId }).sort({ versionNumber: -1, createdAt: -1 });
+    }
+    if (doc && (!doc.wordCount || doc.wordCount === 0) && doc.rawText) {
+      doc.wordCount = doc.rawText.split(/\s+/).filter(Boolean).length;
+    }
+    return doc;
+  }
+
+  /**
+   * Get all resume versions for a candidate with full lifecycle attributes
    */
   async getVersions(userId) {
     const canonicalUserId = String(userId);
     const versions = await ResumeAnalysis.find({ userId: canonicalUserId })
-      .select('versionNumber versionId isLatest status fileName fileSize wordCount atsScore scoreBreakdown targetRole createdAt')
+      .select(
+        'versionNumber versionId isLatest isLatestSuccessful isLatestAttempt status extractionQuality isPartial retryCount maxRetries failureReason errorMessage fileName fileSize wordCount rawText atsScore scoreBreakdown targetRole createdAt updatedAt'
+      )
       .sort({ versionNumber: -1, createdAt: -1 })
       .lean();
-    return versions;
+
+    return versions.map((v) => ({
+      ...v,
+      wordCount: v.wordCount || (v.rawText ? v.rawText.split(/\s+/).filter(Boolean).length : 0),
+    }));
   }
 
   /**
-   * Get a specific resume version by ID or versionNumber
+   * Get a specific resume version by ID, UUID, or versionNumber with strict candidate ownership
    */
   async getVersionById(userId, versionIdentifier) {
     const canonicalUserId = String(userId);
-    let query = { userId: canonicalUserId };
 
-    if (mongoose.Types.ObjectId.isValid(versionIdentifier)) {
-      query._id = versionIdentifier;
-    } else if (typeof versionIdentifier === 'string' && versionIdentifier.length === 36) {
-      query.versionId = versionIdentifier;
-    } else if (!isNaN(parseInt(versionIdentifier, 10))) {
-      query.versionNumber = parseInt(versionIdentifier, 10);
-    } else {
-      query.versionId = versionIdentifier;
+    const userConditions = [{ userId: canonicalUserId }];
+    if (mongoose.Types.ObjectId.isValid(canonicalUserId)) {
+      userConditions.push({ userId: new mongoose.Types.ObjectId(canonicalUserId) });
     }
 
-    const doc = await ResumeAnalysis.findOne(query);
+    const idConditions = [];
+    if (mongoose.Types.ObjectId.isValid(versionIdentifier)) {
+      idConditions.push({ _id: versionIdentifier });
+    }
+    if (typeof versionIdentifier === 'string') {
+      idConditions.push({ versionId: versionIdentifier });
+      const trimmed = versionIdentifier.trim();
+      if (/^\d+$/.test(trimmed)) {
+        idConditions.push({ versionNumber: parseInt(trimmed, 10) });
+      }
+    } else if (typeof versionIdentifier === 'number') {
+      idConditions.push({ versionNumber: versionIdentifier });
+    }
+
+    if (idConditions.length === 0) {
+      throw ApiError.badRequest('Invalid version identifier specified');
+    }
+
+    const doc = await ResumeAnalysis.findOne({
+      $and: [
+        { $or: userConditions },
+        { $or: idConditions },
+      ],
+    });
+
     if (!doc) {
+      // Check if document exists under another candidate to enforce cross-user access denial
+      const otherUserDoc = await ResumeAnalysis.findOne({ $or: idConditions });
+      if (otherUserDoc && String(otherUserDoc.userId) !== canonicalUserId) {
+        throw ApiError.forbidden('Access denied. You cannot access another candidate’s resume version.');
+      }
       throw ApiError.notFound('Resume version not found');
     }
 
+    if ((!doc.wordCount || doc.wordCount === 0) && doc.rawText) {
+      doc.wordCount = doc.rawText.split(/\s+/).filter(Boolean).length;
+    }
+
     return doc;
+  }
+
+  /**
+   * Retry AI analysis for a failed or retryable resume version
+   * Enforces:
+   * 1. Candidate ownership.
+   * 2. Eligible failure states (only RETRYABLE_FAILURE or FAILED).
+   * 3. Maximum retry limit enforcement (default: 3).
+   * 4. Cooldown window (10 seconds between attempts).
+   * 5. Atomic state locking via findOneAndUpdate to prevent duplicate concurrent retries.
+   * 6. Concurrency check: older retries never overwrite newer completed versions.
+   */
+  async retryAnalysis(userId, versionIdentifier) {
+    if (!userId) {
+      throw ApiError.unauthorized('Authentication required to retry resume analysis.');
+    }
+    const canonicalUserId = String(userId);
+    const targetDoc = await this.getVersionById(canonicalUserId, versionIdentifier);
+
+    if (String(targetDoc.userId) !== canonicalUserId) {
+      throw ApiError.forbidden('Access denied. You can only retry your own resume versions.');
+    }
+
+    // 1. State eligibility: ONLY RETRYABLE_FAILURE or FAILED can be retried
+    if (targetDoc.status === 'COMPLETED') {
+      throw ApiError.badRequest('This resume version has already been successfully analyzed.');
+    }
+    if (targetDoc.status === 'ANALYZING' || targetDoc.status === 'EXTRACTING') {
+      throw ApiError.conflict('An analysis or retry is already in progress for this resume version. Please wait.');
+    }
+    if (!['RETRYABLE_FAILURE', 'FAILED'].includes(targetDoc.status)) {
+      throw ApiError.badRequest(`Resume version with status '${targetDoc.status}' is not eligible for retry.`);
+    }
+
+    // 2. Maximum retry limit enforcement
+    const maxRetries = targetDoc.maxRetries || 3;
+    if ((targetDoc.retryCount || 0) >= maxRetries) {
+      throw ApiError.badRequest(
+        `Maximum retry limit reached (${targetDoc.retryCount}/${maxRetries}) for this resume version. Please upload a new resume document.`
+      );
+    }
+
+    // 3. Cooldown enforcement (10-second window)
+    const COOLDOWN_MS = 10000;
+    if (targetDoc.lastRetryAt) {
+      const elapsedMs = Date.now() - new Date(targetDoc.lastRetryAt).getTime();
+      if (elapsedMs < COOLDOWN_MS) {
+        const remainingSec = Math.ceil((COOLDOWN_MS - elapsedMs) / 1000);
+        throw ApiError.tooManyRequests(
+          `Retry cooldown active. Please wait ${remainingSec} second${remainingSec > 1 ? 's' : ''} before attempting another retry.`
+        );
+      }
+    }
+
+    const textToAnalyze = targetDoc.rawText ? targetDoc.rawText.trim() : '';
+    if (!textToAnalyze || textToAnalyze.length < 20) {
+      throw ApiError.badRequest('This resume version has unreadable or missing text and cannot be re-analyzed.');
+    }
+
+    // 4. Atomic lock: Only transition to ANALYZING if currently RETRYABLE_FAILURE or FAILED
+    const lockedDoc = await ResumeAnalysis.findOneAndUpdate(
+      {
+        _id: targetDoc._id,
+        userId: canonicalUserId,
+        status: { $in: ['RETRYABLE_FAILURE', 'FAILED'] },
+      },
+      {
+        $set: {
+          status: 'ANALYZING',
+          lastRetryAt: new Date(),
+        },
+        $inc: { retryCount: 1 },
+      },
+      { new: true }
+    );
+
+    if (!lockedDoc) {
+      throw ApiError.conflict('A concurrent retry or analysis is already underway for this resume version.');
+    }
+
+    // Re-extract skills via Python ML service if not previously extracted
+    let mlSkills = Array.isArray(lockedDoc.extractedSkillDetails) && lockedDoc.extractedSkillDetails.length > 0
+      ? lockedDoc.extractedSkillDetails
+      : [];
+    if (mlSkills.length === 0) {
+      try {
+        mlSkills = await this._extractSkillsViaMlService(textToAnalyze);
+      } catch (e) {
+        logger.warn(`Retry ML skill extraction: ${e.message}`);
+      }
+    }
+
+    try {
+      const aiAnalysis = await resumeAnalyzer.analyzeResumeStructured({
+        resumeText: textToAnalyze,
+        targetRole: lockedDoc.targetRole || 'Software Engineer',
+      });
+
+      if (mlSkills && mlSkills.length > 0) {
+        const mlSkillNames = mlSkills.map((s) => s.canonical_name || s.skill_id);
+        const existingTech = Array.isArray(aiAnalysis.skills?.technical) ? aiAnalysis.skills.technical : [];
+        aiAnalysis.skills.technical = Array.from(new Set([...existingTech, ...mlSkillNames]));
+      }
+
+      // Check if a newer version has already completed successfully
+      const newerCompleted = await ResumeAnalysis.findOne({
+        userId: canonicalUserId,
+        versionNumber: { $gt: lockedDoc.versionNumber },
+        status: 'COMPLETED',
+        isLatestSuccessful: true,
+      });
+      const shouldBeLatestSuccessful = !newerCompleted;
+
+      // Check if a newer attempt exists
+      const newerAttempt = await ResumeAnalysis.findOne({
+        userId: canonicalUserId,
+        versionNumber: { $gt: lockedDoc.versionNumber },
+      });
+      const shouldBeLatestAttempt = !newerAttempt;
+
+      if (shouldBeLatestSuccessful) {
+        await ResumeAnalysis.updateMany(
+          { userId: canonicalUserId, versionNumber: { $lt: lockedDoc.versionNumber } },
+          { $set: { isLatest: false, isLatestSuccessful: false } }
+        );
+      }
+
+      if (shouldBeLatestAttempt) {
+        await ResumeAnalysis.updateMany(
+          { userId: canonicalUserId, versionNumber: { $lt: lockedDoc.versionNumber } },
+          { $set: { isLatestAttempt: false } }
+        );
+      }
+
+      // Promote this version
+      lockedDoc.status = 'COMPLETED';
+      lockedDoc.isLatest = shouldBeLatestSuccessful;
+      lockedDoc.isLatestSuccessful = shouldBeLatestSuccessful;
+      lockedDoc.isLatestAttempt = shouldBeLatestAttempt;
+      lockedDoc.isPartial = false;
+      lockedDoc.failureReason = null;
+      lockedDoc.errorMessage = null;
+      lockedDoc.candidateInfo = aiAnalysis.candidateInfo;
+      lockedDoc.atsScore = aiAnalysis.atsScore;
+      lockedDoc.scoreBreakdown = aiAnalysis.scoreBreakdown;
+      lockedDoc.summary = aiAnalysis.summary;
+      lockedDoc.skills = aiAnalysis.skills;
+      lockedDoc.sections = aiAnalysis.sections;
+      lockedDoc.workExperience = aiAnalysis.workExperience;
+      lockedDoc.workExperienceHighlights = aiAnalysis.workExperienceHighlights;
+      lockedDoc.projects = aiAnalysis.projects;
+      lockedDoc.education = aiAnalysis.education;
+      lockedDoc.certifications = aiAnalysis.certifications;
+      lockedDoc.achievements = aiAnalysis.achievements;
+      lockedDoc.quantifiableMetrics = aiAnalysis.quantifiableMetrics;
+      lockedDoc.atsFeedback = aiAnalysis.atsFeedback;
+      lockedDoc.tailoredQuestions = Array.isArray(aiAnalysis.tailoredQuestions) ? aiAnalysis.tailoredQuestions : [];
+      lockedDoc.extractedSkillDetails = mlSkills;
+
+      await lockedDoc.save();
+      logger.info(
+        `Resume version ${lockedDoc.versionNumber} successfully retried and completed for user ${canonicalUserId}`
+      );
+      return lockedDoc;
+    } catch (retryError) {
+      logger.error(`Retry failed for resume version ${lockedDoc.versionNumber}: ${retryError.message}`);
+      const isRetryable = this._isRetryableError(retryError);
+      lockedDoc.status = isRetryable ? 'RETRYABLE_FAILURE' : 'FAILED';
+      lockedDoc.failureReason = retryError.message;
+      lockedDoc.errorMessage = retryError.message;
+      await lockedDoc.save();
+      throw ApiError.internal(`Resume retry failed: ${retryError.message}`);
+    }
+  }
+
+  /**
+   * Recovers any in-flight analyses that were interrupted by a server restart or process crash
+   * @param {number} olderThanMs - Optional age threshold in ms. If > 0, only jobs older than this are recovered.
+   */
+  async recoverStaleInFlightAnalyses(olderThanMs = 0) {
+    try {
+      const query = { status: { $in: ['EXTRACTING', 'ANALYZING'] } };
+      if (olderThanMs > 0) {
+        query.updatedAt = { $lt: new Date(Date.now() - olderThanMs) };
+      }
+      const result = await ResumeAnalysis.updateMany(
+        query,
+        {
+          $set: {
+            status: 'RETRYABLE_FAILURE',
+            failureReason: 'Analysis interrupted by server restart or process termination. Ready for retry.',
+            errorMessage: 'Analysis interrupted by server restart',
+            isPartial: true,
+          },
+        }
+      );
+      if (result.modifiedCount > 0) {
+        logger.info(`Recovered ${result.modifiedCount} stale in-flight resume analyses to RETRYABLE_FAILURE.`);
+      }
+      return result.modifiedCount;
+    } catch (err) {
+      logger.warn(`Could not recover stale in-flight resume analyses: ${err.message}`);
+      return 0;
+    }
   }
 
   /**
@@ -450,6 +958,222 @@ class ResumeService {
     } catch (err) {
       logger.warn(`Failed to cleanup file: ${filePath}`);
     }
+  }
+
+  // ─── Private Extraction Quality & ML Integration Helpers ─────────
+
+  _assessExtractionQuality(cleanText) {
+    if (!cleanText || typeof cleanText !== 'string' || cleanText.trim().length === 0) {
+      return 'UNREADABLE';
+    }
+    const words = cleanText.trim().split(/\s+/).filter(Boolean);
+    const wordCount = words.length;
+
+    if (wordCount < 50) {
+      return 'POOR';
+    }
+
+    const sectionKeywords = [
+      /\b(experience|work history|employment|employment history)\b/i,
+      /\b(education|academics|qualifications|university|college|degree)\b/i,
+      /\b(skills|technical skills|competencies|technologies)\b/i,
+      /\b(projects|personal projects|portfolio|academic projects)\b/i,
+      /\b(certifications|certificates|licenses)\b/i,
+      /\b(summary|profile|about me|objective)\b/i,
+      /\b(contact|email|phone|linkedin|github)\b/i,
+    ];
+
+    const matchedSections = sectionKeywords.filter((regex) => regex.test(cleanText)).length;
+
+    if (wordCount >= 150 && matchedSections >= 3) {
+      return 'HIGH';
+    }
+    if (wordCount >= 50 && matchedSections >= 1) {
+      return 'MEDIUM';
+    }
+    return 'POOR';
+  }
+
+  async _extractSkillsViaMlService(cleanText) {
+    if (!cleanText || cleanText.length < 20) return [];
+    try {
+      const url = `${env.ML_SERVICE_URL}/internal/v1/skills/extract`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Internal-Service-Key': env.INTERNAL_SERVICE_KEY,
+        },
+        body: JSON.stringify({
+          text: cleanText.substring(0, 15000),
+          source_type: 'resume',
+          source_reference: 'upload',
+        }),
+      });
+
+      if (!response.ok) {
+        logger.warn(`ML Service skill extraction returned HTTP ${response.status}`);
+        return [];
+      }
+
+      const data = await response.json();
+      return Array.isArray(data?.skills) ? data.skills : [];
+    } catch (err) {
+      logger.warn(`ML Service skill extraction call failed: ${err.message}`);
+      return [];
+    }
+  }
+
+  _isRetryableError(error) {
+    if (!error) return false;
+    const status = error.status || error.code || error.statusCode;
+    if (status === 429 || status === 503 || status === 504 || (typeof status === 'number' && status >= 500 && status < 600)) {
+      return true;
+    }
+    const msg = String(error.message || '').toLowerCase();
+    const retryableKeywords = [
+      '429',
+      'resource_exhausted',
+      'quota',
+      'rate limit',
+      'too many requests',
+      'timeout',
+      'etimedout',
+      'esockettimedout',
+      'econnreset',
+      'fetch failed',
+      'network',
+      'service unavailable',
+      'temporarily unavailable',
+      'malformed',
+      'json',
+      'unexpected token',
+      'empty response',
+      'retryable',
+    ];
+    return retryableKeywords.some((keyword) => msg.includes(keyword));
+  }
+
+  _buildPartialAnalysisData(cleanText, mlSkills = [], targetRole = 'Software Engineer') {
+    // 1. Basic regex-based contact info extraction
+    const emailMatch = cleanText.match(/([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9._-]+)/i);
+    const phoneMatch = cleanText.match(/(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
+    const linkedinMatch = cleanText.match(/(https?:\/\/(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9_-]+)/i);
+    const githubMatch = cleanText.match(/(https?:\/\/(?:www\.)?github\.com\/[a-zA-Z0-9_-]+)/i);
+    const firstLine = cleanText.split('\n')[0]?.trim() || '';
+    const nameCandidate =
+      firstLine.length > 2 && firstLine.length < 50 && !firstLine.includes('@') ? firstLine : 'Candidate';
+
+    const candidateInfo = {
+      name: nameCandidate,
+      email: emailMatch ? emailMatch[1] : 'Not specified',
+      phone: phoneMatch ? phoneMatch[0] : 'Not specified',
+      location: 'Not specified',
+      linkedin: linkedinMatch ? linkedinMatch[1] : 'Not specified',
+      github: githubMatch ? githubMatch[1] : 'Not specified',
+      portfolio: '',
+    };
+
+    // 2. Section presence
+    const hasContact = Boolean(emailMatch || phoneMatch || linkedinMatch);
+    const hasExperience = /\b(experience|employment|work history)\b/i.test(cleanText);
+    const hasSkills = /\b(skills|technical skills|competencies)\b/i.test(cleanText) || mlSkills.length > 0;
+    const hasEducation = /\b(education|bachelor|master|degree|university|college|b\.tech|m\.tech|b\.s\.|m\.s\.)\b/i.test(
+      cleanText
+    );
+    const hasProjects = /\b(projects|portfolio)\b/i.test(cleanText);
+    const hasSummary = /\b(summary|objective|profile|about)\b/i.test(cleanText);
+
+    const sections = {
+      hasContact,
+      hasSummary,
+      hasExperience,
+      hasSkills,
+      hasProjects,
+      hasEducation,
+      hasCertifications: /\b(certifications|certified|certificates)\b/i.test(cleanText),
+    };
+
+    // 3. Technical competencies from ML taxonomy + heuristic keywords
+    const detectedSkills = mlSkills.map((s) => s.canonical_name || s.skill_id);
+    const commonTech = [
+      'JavaScript',
+      'TypeScript',
+      'React',
+      'Node.js',
+      'Python',
+      'Java',
+      'C++',
+      'SQL',
+      'MongoDB',
+      'PostgreSQL',
+      'Docker',
+      'AWS',
+      'Git',
+      'HTML',
+      'CSS',
+      'Redux',
+      'Express',
+      'Tailwind',
+    ];
+    commonTech.forEach((tech) => {
+      const regex = new RegExp(`\\b${tech.replace('+', '\\+')}\\b`, 'i');
+      if (regex.test(cleanText) && !detectedSkills.some((s) => s.toLowerCase() === tech.toLowerCase())) {
+        detectedSkills.push(tech);
+      }
+    });
+
+    const skills = {
+      languages: [],
+      frameworks: [],
+      databases: [],
+      cloudAndDevops: [],
+      tools: [],
+      soft: [],
+      technical: detectedSkills,
+    };
+
+    // 4. Calculate ATS score using deterministic scoring engine
+    const scoreResult = resumeAnalyzer.calculateAtsScore({
+      extractedData: {
+        candidateInfo,
+        sections,
+        skills,
+        workExperience: hasExperience
+          ? [{ role: 'Professional Experience', company: 'Extracted from resume', duration: '', highlights: [] }]
+          : [],
+        projects: hasProjects
+          ? [{ title: 'Projects Portfolio', technologies: [], description: 'Extracted from resume', highlights: [] }]
+          : [],
+        education: hasEducation ? [{ degree: 'Degree', institution: 'University/College', year: '' }] : [],
+      },
+      rawText: cleanText,
+      targetRole,
+    });
+
+    return {
+      candidateInfo,
+      sections,
+      skills,
+      atsScore: scoreResult.atsScore,
+      scoreBreakdown: scoreResult.scoreBreakdown,
+      summary: `Extracted profile for ${candidateInfo.name}. (AI narrative generation queued).`,
+      workExperience: [],
+      workExperienceHighlights: [],
+      projects: [],
+      education: [],
+      certifications: [],
+      achievements: [],
+      quantifiableMetrics: scoreResult.quantifiableMetricsDetected || [],
+      atsFeedback: {
+        strengths: ['Selectable text successfully extracted', `${detectedSkills.length} competencies identified`],
+        improvements: [
+          'Complete AI analysis retry to generate full structural narrative and tailored interview questions.',
+        ],
+        missingEssentialSections: [],
+      },
+      tailoredQuestions: [],
+    };
   }
 }
 

@@ -9,6 +9,7 @@ const errorHandler = require('./middleware/errorHandler');
 const { generalLimiter } = require('./middleware/rateLimiter');
 const sensitiveDataMasker = require('./middleware/sensitiveDataMasker');
 const logger = require('./utils/logger');
+const resumeService = require('./services/resume.service');
 
 /**
  * MaVi AI Interview Platform — Server Entry Point
@@ -81,6 +82,16 @@ const startServer = async () => {
   try {
     // Connect to MongoDB
     await connectDB();
+
+    // Recover any stale in-flight analyses interrupted by prior server shutdown
+    try {
+      const recoveredCount = await resumeService.recoverStaleInFlightAnalyses();
+      if (recoveredCount > 0) {
+        logger.info(`[Startup Recovery] Successfully recovered ${recoveredCount} stale in-flight resume analyses.`);
+      }
+    } catch (recErr) {
+      logger.warn(`[Startup Recovery] Warning during resume analysis recovery: ${recErr.message}`);
+    }
 
     // Create HTTP server for Express + socket.io
     const server = http.createServer(app);

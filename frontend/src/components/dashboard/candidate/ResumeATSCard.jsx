@@ -49,6 +49,37 @@ export default function ResumeATSCard({ resumeAnalysis = null, loading = false }
     );
   }
 
+  // Handle Retryable Failure State without Score
+  if (resumeAnalysis?.status === 'RETRYABLE_FAILURE' && !resumeAnalysis.atsScore) {
+    return (
+      <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-bold text-[#172033] dark:text-white tracking-tight">
+              Resume ATS Health
+            </h2>
+            <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">
+              AI analysis delayed · Ready for retry
+            </p>
+          </div>
+        </div>
+
+        <div className="p-4 bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/60 rounded-xl space-y-2">
+          <p className="text-xs text-amber-800 dark:text-amber-300">
+            {resumeAnalysis.failureReason || 'AI provider was momentarily busy during evaluation. Text was extracted.'}
+          </p>
+          <Link
+            to="/resume"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline pt-1"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Open Resume & Retry Analysis</span>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   // Handle Empty State
   if (!resumeAnalysis || (!resumeAnalysis.atsScore && !resumeAnalysis.fileName)) {
     return (

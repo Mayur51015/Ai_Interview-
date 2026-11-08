@@ -1,0 +1,456 @@
+{
+  "version": "1.0.0",
+  "updated_at": "2026-11-08T00:00:00Z",
+  "skills": [
+    {
+      "skill_id": "lang_javascript",
+      "canonical_name": "JavaScript",
+      "category": "programming_languages",
+      "aliases": ["js", "javascript", "ecmascript", "es6", "es6+", "vanilla js", "modern javascript"],
+      "related_skills": ["lang_typescript", "fe_react", "be_nodejs"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "lang_typescript",
+      "canonical_name": "TypeScript",
+      "category": "programming_languages",
+      "aliases": ["ts", "typescript"],
+      "related_skills": ["lang_javascript", "fe_react", "fe_angular"],
+      "prerequisites": ["lang_javascript"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "lang_python",
+      "canonical_name": "Python",
+      "category": "programming_languages",
+      "aliases": ["python", "python3", "py", "cpython"],
+      "related_skills": ["be_fastapi", "be_django", "be_flask", "fw_pandas", "fw_scikit_learn"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "lang_java",
+      "canonical_name": "Java",
+      "category": "programming_languages",
+      "aliases": ["java", "java8", "java11", "java17", "java21", "core java", "j2se"],
+      "related_skills": ["be_spring_boot", "prac_design_patterns"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "lang_cpp",
+      "canonical_name": "C++",
+      "category": "programming_languages",
+      "aliases": ["c++", "cpp", "c plus plus", "c++11", "c++17", "c++20"],
+      "related_skills": ["dsa_algorithms", "dsa_data_structures"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "lang_csharp",
+      "canonical_name": "C#",
+      "category": "programming_languages",
+      "aliases": ["c#", "csharp", "c-sharp", ".net c#"],
+      "related_skills": ["be_aspnet", "prac_design_patterns"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "lang_golang",
+      "canonical_name": "Go",
+      "category": "programming_languages",
+      "aliases": ["go", "golang"],
+      "related_skills": ["sys_microservices", "devops_docker"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "lang_sql",
+      "canonical_name": "SQL",
+      "category": "programming_languages",
+      "aliases": ["sql", "structured query language", "ansi sql", "tsql", "plsql"],
+      "related_skills": ["db_postgresql", "db_mysql"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "lang_html_css",
+      "canonical_name": "HTML5 / CSS3",
+      "category": "frontend_development",
+      "aliases": ["html", "html5", "css", "css3", "semantic html", "responsive design"],
+      "related_skills": ["fe_tailwind", "fe_react"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "fe_react",
+      "canonical_name": "React",
+      "category": "frontend_development",
+      "aliases": ["react", "reactjs", "react.js", "react 18", "react 19", "react hooks"],
+      "related_skills": ["lang_javascript", "lang_typescript", "fe_nextjs", "fe_redux"],
+      "prerequisites": ["lang_javascript"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "fe_nextjs",
+      "canonical_name": "Next.js",
+      "category": "frontend_development",
+      "aliases": ["next.js", "nextjs", "next js", "next 14", "next 15"],
+      "related_skills": ["fe_react", "be_nodejs"],
+      "prerequisites": ["fe_react"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "fe_vue",
+      "canonical_name": "Vue.js",
+      "category": "frontend_development",
+      "aliases": ["vue", "vuejs", "vue.js", "vue 3", "vuex", "pinia"],
+      "related_skills": ["lang_javascript"],
+      "prerequisites": ["lang_javascript"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "fe_angular",
+      "canonical_name": "Angular",
+      "category": "frontend_development",
+      "aliases": ["angular", "angularjs", "angular 2+", "angular io"],
+      "related_skills": ["lang_typescript"],
+      "prerequisites": ["lang_typescript"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "fe_tailwind",
+      "canonical_name": "Tailwind CSS",
+      "category": "frontend_development",
+      "aliases": ["tailwind", "tailwindcss", "tailwind-css"],
+      "related_skills": ["lang_html_css"],
+      "prerequisites": ["lang_html_css"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "fe_redux",
+      "canonical_name": "Redux",
+      "category": "frontend_development",
+      "aliases": ["redux", "redux toolkit", "rtk", "redux-thunk"],
+      "related_skills": ["fe_react"],
+      "prerequisites": ["fe_react"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "be_nodejs",
+      "canonical_name": "Node.js",
+      "category": "backend_development",
+      "aliases": ["node", "nodejs", "node.js", "node js"],
+      "related_skills": ["lang_javascript", "be_express"],
+      "prerequisites": ["lang_javascript"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "be_express",
+      "canonical_name": "Express.js",
+      "category": "backend_development",
+      "aliases": ["express", "expressjs", "express.js"],
+      "related_skills": ["be_nodejs", "sys_rest_apis"],
+      "prerequisites": ["be_nodejs"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "be_fastapi",
+      "canonical_name": "FastAPI",
+      "category": "backend_development",
+      "aliases": ["fastapi", "fast api", "fast-api"],
+      "related_skills": ["lang_python", "sys_rest_apis"],
+      "prerequisites": ["lang_python"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "be_django",
+      "canonical_name": "Django",
+      "category": "backend_development",
+      "aliases": ["django", "django rest framework", "drf"],
+      "related_skills": ["lang_python", "sys_rest_apis"],
+      "prerequisites": ["lang_python"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "be_flask",
+      "canonical_name": "Flask",
+      "category": "backend_development",
+      "aliases": ["flask", "flask python"],
+      "related_skills": ["lang_python"],
+      "prerequisites": ["lang_python"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "be_spring_boot",
+      "canonical_name": "Spring Boot",
+      "category": "backend_development",
+      "aliases": ["spring boot", "springboot", "spring framework", "spring mvc"],
+      "related_skills": ["lang_java", "sys_microservices"],
+      "prerequisites": ["lang_java"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "be_aspnet",
+      "canonical_name": "ASP.NET Core",
+      "category": "backend_development",
+      "aliases": ["asp.net", "asp.net core", ".net core", "dotnet", "dotnet core"],
+      "related_skills": ["lang_csharp"],
+      "prerequisites": ["lang_csharp"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "db_postgresql",
+      "canonical_name": "PostgreSQL",
+      "category": "databases",
+      "aliases": ["postgres", "postgresql", "psql", "postgre"],
+      "related_skills": ["lang_sql", "db_mysql"],
+      "prerequisites": ["lang_sql"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "db_mysql",
+      "canonical_name": "MySQL",
+      "category": "databases",
+      "aliases": ["mysql", "my-sql", "mariadb"],
+      "related_skills": ["lang_sql"],
+      "prerequisites": ["lang_sql"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "db_mongodb",
+      "canonical_name": "MongoDB",
+      "category": "databases",
+      "aliases": ["mongo", "mongodb", "mongodb atlas", "mongoose"],
+      "related_skills": ["be_nodejs"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "db_redis",
+      "canonical_name": "Redis",
+      "category": "databases",
+      "aliases": ["redis", "redis cache", "redis key-value"],
+      "related_skills": ["sys_caching"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "fw_pandas",
+      "canonical_name": "Pandas",
+      "category": "frameworks_libraries",
+      "aliases": ["pandas", "pd"],
+      "related_skills": ["lang_python", "fw_numpy"],
+      "prerequisites": ["lang_python"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "fw_numpy",
+      "canonical_name": "NumPy",
+      "category": "frameworks_libraries",
+      "aliases": ["numpy", "np"],
+      "related_skills": ["lang_python"],
+      "prerequisites": ["lang_python"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "fw_scikit_learn",
+      "canonical_name": "Scikit-Learn",
+      "category": "frameworks_libraries",
+      "aliases": ["scikit-learn", "sklearn", "scikit learn"],
+      "related_skills": ["lang_python", "fw_pandas"],
+      "prerequisites": ["lang_python", "fw_numpy"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "fw_pytorch",
+      "canonical_name": "PyTorch",
+      "category": "frameworks_libraries",
+      "aliases": ["pytorch", "torch"],
+      "related_skills": ["lang_python"],
+      "prerequisites": ["lang_python"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "cloud_aws",
+      "canonical_name": "AWS",
+      "category": "cloud_computing",
+      "aliases": ["aws", "amazon web services", "ec2", "s3", "aws lambda", "rds"],
+      "related_skills": ["devops_docker"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "cloud_gcp",
+      "canonical_name": "Google Cloud Platform",
+      "category": "cloud_computing",
+      "aliases": ["gcp", "google cloud", "google cloud platform", "gcs", "bigquery"],
+      "related_skills": ["cloud_aws"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "cloud_azure",
+      "canonical_name": "Microsoft Azure",
+      "category": "cloud_computing",
+      "aliases": ["azure", "microsoft azure", "azure devops"],
+      "related_skills": ["cloud_aws"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "devops_docker",
+      "canonical_name": "Docker",
+      "category": "devops",
+      "aliases": ["docker", "docker container", "docker-compose", "containerization"],
+      "related_skills": ["devops_kubernetes", "devops_cicd"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "devops_kubernetes",
+      "canonical_name": "Kubernetes",
+      "category": "devops",
+      "aliases": ["kubernetes", "k8s", "k8s cluster"],
+      "related_skills": ["devops_docker"],
+      "prerequisites": ["devops_docker"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "devops_cicd",
+      "canonical_name": "CI/CD Pipelines",
+      "category": "devops",
+      "aliases": ["ci/cd", "ci cd", "continuous integration", "github actions", "gitlab ci", "jenkins"],
+      "related_skills": ["devops_docker", "prac_git"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "test_unit_testing",
+      "canonical_name": "Unit Testing",
+      "category": "testing",
+      "aliases": ["unit testing", "unit tests", "jest", "pytest", "junit", "mocha", "vitest"],
+      "related_skills": ["prac_tdd"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "test_e2e_testing",
+      "canonical_name": "Integration & E2E Testing",
+      "category": "testing",
+      "aliases": ["integration testing", "e2e testing", "cypress", "playwright", "selenium"],
+      "related_skills": ["test_unit_testing"],
+      "prerequisites": ["test_unit_testing"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "dsa_data_structures",
+      "canonical_name": "Data Structures",
+      "category": "data_structures_algorithms",
+      "aliases": ["data structures", "arrays", "linked lists", "trees", "graphs", "hash tables", "heaps", "stacks", "queues"],
+      "related_skills": ["dsa_algorithms"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "dsa_algorithms",
+      "canonical_name": "Algorithms",
+      "category": "data_structures_algorithms",
+      "aliases": ["algorithms", "sorting", "searching", "dynamic programming", "two pointers", "sliding window", "binary search", "recursion", "dfs", "bfs"],
+      "related_skills": ["dsa_data_structures"],
+      "prerequisites": ["dsa_data_structures"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "sys_rest_apis",
+      "canonical_name": "RESTful API Design",
+      "category": "system_design",
+      "aliases": ["rest", "restful", "rest api", "restful api", "api design", "json api"],
+      "related_skills": ["sys_microservices"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "sys_microservices",
+      "canonical_name": "Microservices Architecture",
+      "category": "system_design",
+      "aliases": ["microservices", "microservice architecture", "distributed systems", "event driven architecture"],
+      "related_skills": ["sys_rest_apis", "devops_docker"],
+      "prerequisites": ["sys_rest_apis"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "sys_caching",
+      "canonical_name": "Caching Strategies",
+      "category": "system_design",
+      "aliases": ["caching", "cache strategies", "cache invalidation", "distributed cache"],
+      "related_skills": ["db_redis"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "prac_git",
+      "canonical_name": "Git Version Control",
+      "category": "software_engineering_practices",
+      "aliases": ["git", "github", "gitlab", "version control", "git branching", "pull requests"],
+      "related_skills": [],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "prac_agile",
+      "canonical_name": "Agile / Scrum Methodologies",
+      "category": "software_engineering_practices",
+      "aliases": ["agile", "scrum", "sprints", "kanban", "jira"],
+      "related_skills": [],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "prac_tdd",
+      "canonical_name": "Test-Driven Development (TDD)",
+      "category": "software_engineering_practices",
+      "aliases": ["tdd", "test driven development", "test-driven development"],
+      "related_skills": ["test_unit_testing"],
+      "prerequisites": ["test_unit_testing"],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "prac_design_patterns",
+      "canonical_name": "Design Patterns & Clean Architecture",
+      "category": "software_engineering_practices",
+      "aliases": ["design patterns", "clean architecture", "solid principles", "mvc", "singleton", "factory pattern"],
+      "related_skills": ["sys_system_design"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "comm_technical_communication",
+      "canonical_name": "Technical Communication",
+      "category": "communication_professional",
+      "aliases": ["technical communication", "verbal communication", "presentation skills", "technical articulation"],
+      "related_skills": ["comm_problem_solving"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "comm_problem_solving",
+      "canonical_name": "Analytical Problem Solving",
+      "category": "communication_professional",
+      "aliases": ["problem solving", "analytical thinking", "critical thinking", "root cause analysis"],
+      "related_skills": ["dsa_algorithms"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    },
+    {
+      "skill_id": "comm_collaboration",
+      "canonical_name": "Cross-Functional Collaboration",
+      "category": "communication_professional",
+      "aliases": ["collaboration", "teamwork", "cross functional teamwork", "peer programming"],
+      "related_skills": ["prac_agile"],
+      "prerequisites": [],
+      "taxonomy_version": "1.0.0"
+    }
+  ]
+}

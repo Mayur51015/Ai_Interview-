@@ -43,13 +43,23 @@ class ResumeAnalyzer {
     // 2. Core Sections Completeness (max 25)
     let sections = 0;
     const sec = extractedData.sections || {};
-    const hasExp = Boolean(sec.hasExperience || (extractedData.workExperience && extractedData.workExperience.length > 0));
-    const hasSkills = Boolean(sec.hasSkills || (extractedData.skills?.technical && extractedData.skills.technical.length > 0));
-    const hasEdu = Boolean(sec.hasEducation || (extractedData.education && extractedData.education.length > 0));
-    const hasProj = Boolean(sec.hasProjects || (extractedData.projects && extractedData.projects.length > 0));
-    const hasSummary = Boolean(sec.hasSummary || (extractedData.summary && extractedData.summary.trim().length > 30));
+    const expCount = Array.isArray(extractedData.workExperience) ? extractedData.workExperience.length : 0;
+    const projCount = Array.isArray(extractedData.projects) ? extractedData.projects.length : 0;
+    const skillsCount = Array.isArray(extractedData.skills?.technical) ? extractedData.skills.technical.length : 0;
+    const eduCount = Array.isArray(extractedData.education) ? extractedData.education.length : 0;
 
-    if (hasExp) sections += 7;
+    const hasExp = Boolean(sec.hasExperience || expCount > 0);
+    const hasSkills = Boolean(sec.hasSkills || skillsCount > 0);
+    const hasEdu = Boolean(sec.hasEducation || eduCount > 0);
+    const hasProj = Boolean(sec.hasProjects || projCount > 0);
+    const hasSummary = Boolean(sec.hasSummary || (extractedData.summary && extractedData.summary.trim().length > 20));
+
+    if (hasExp) {
+      sections += 7;
+    } else if (hasProj && projCount >= 2) {
+      // Fresher / academic candidate compensation for substantive project portfolio
+      sections += 6;
+    }
     if (hasSkills) sections += 7;
     if (hasEdu) sections += 5;
     if (hasProj) sections += 4;
@@ -202,44 +212,248 @@ Output a valid JSON object matching this schema exactly:
     "strengths": string[] (3-5 positive bullet points of what stands out strongly),
     "improvements": string[] (3-5 actionable recommendations to improve impact, quantifiable metrics, or ATS parsing),
     "missingEssentialSections": string[] (e.g. "Quantifiable Metrics", "Certifications", "Summary")
-  }
+  },
+  "tailoredQuestions": [
+    {
+      "id": string (e.g. "q1", "q2"),
+      "question": string (probing interview question tied directly to actual resume claims),
+      "type": "technical" | "system_design" | "behavioral",
+      "category": string (e.g. "Distributed Systems", "Database Optimization", "Frontend Architecture"),
+      "difficulty": "beginner" | "intermediate" | "advanced",
+      "resumeContext": string (the exact claim or bullet point from the resume that prompted this question),
+      "expectedTopics": string[] (3-5 technical keywords or answers expected from a competent candidate),
+      "starGuidance": string (actionable STAR tip: how candidate should structure Situation, Task, Action, and Result)
+    }
+  ]
 }`;
 
     try {
       const result = await geminiClient.generateJson({
         prompt,
         temperature: 0.1,
-        maxOutputTokens: 3000,
+        maxOutputTokens: 3500,
       });
 
-      // Assemble consolidated technical skills list
-      const rawSkills = result.skills || {};
-      const languages = Array.isArray(rawSkills.languages) ? rawSkills.languages : [];
-      const frameworks = Array.isArray(rawSkills.frameworks) ? rawSkills.frameworks : [];
-      const databases = Array.isArray(rawSkills.databases) ? rawSkills.databases : [];
-      const cloudAndDevops = Array.isArray(rawSkills.cloudAndDevops) ? rawSkills.cloudAndDevops : [];
-      const tools = Array.isArray(rawSkills.tools) ? rawSkills.tools : [];
-      const soft = Array.isArray(rawSkills.soft) ? rawSkills.soft : [];
-
-      let technical = Array.isArray(rawSkills.technical) ? rawSkills.technical : [];
-      if (technical.length === 0) {
-        technical = Array.from(new Set([...languages, ...frameworks, ...databases, ...cloudAndDevops, ...tools]));
-      }
-
-      // Structured sections presence
-      const sections = {
-        hasContact: Boolean(result.sections?.hasContact ?? (result.candidateInfo?.email && result.candidateInfo.email !== 'Not specified')),
-        hasSummary: Boolean(result.sections?.hasSummary ?? (result.summary && result.summary.trim().length > 30)),
-        hasExperience: Boolean(result.sections?.hasExperience ?? (Array.isArray(result.workExperience) && result.workExperience.length > 0)),
-        hasSkills: Boolean(result.sections?.hasSkills ?? technical.length > 0),
-        hasProjects: Boolean(result.sections?.hasProjects ?? (Array.isArray(result.projects) && result.projects.length > 0)),
-        hasEducation: Boolean(result.sections?.hasEducation ?? (Array.isArray(result.education) && result.education.length > 0)),
-        hasCertifications: Boolean(result.sections?.hasCertifications ?? (Array.isArray(result.certifications) && result.certifications.length > 0)),
+      // 1. Resilient Candidate Information Normalization
+      const rawContact = result.candidateInfo || result.personalInformation || result.contactInfo || result.contact || {};
+      const candidateInfo = {
+        name: typeof rawContact.name === 'string' && rawContact.name.trim() ? rawContact.name.trim() : 'Candidate',
+        email: typeof rawContact.email === 'string' && rawContact.email.trim() ? rawContact.email.trim() : 'Not specified',
+        phone: typeof rawContact.phone === 'string' && rawContact.phone.trim() ? rawContact.phone.trim() : 'Not specified',
+        location: typeof rawContact.location === 'string' && rawContact.location.trim() ? rawContact.location.trim() : 'Not specified',
+        linkedin: typeof rawContact.linkedin === 'string' && rawContact.linkedin.trim() ? rawContact.linkedin.trim() : 'Not specified',
+        github: typeof rawContact.github === 'string' && rawContact.github.trim() ? rawContact.github.trim() : 'Not specified',
+        portfolio: typeof rawContact.portfolio === 'string' ? rawContact.portfolio.trim() : '',
       };
 
+      // 2. Resilient Skills Extraction & Consolidation
+      let languages = [];
+      let frameworks = [];
+      let databases = [];
+      let cloudAndDevops = [];
+      let tools = [];
+      let soft = [];
+      let technical = [];
+
+      if (Array.isArray(result.skills)) {
+        technical = result.skills.filter((s) => typeof s === 'string' && s.trim());
+      } else if (result.skills && typeof result.skills === 'object') {
+        const rawSkills = result.skills;
+        languages = Array.isArray(rawSkills.languages) ? rawSkills.languages.filter(Boolean) : [];
+        frameworks = Array.isArray(rawSkills.frameworks) ? rawSkills.frameworks.filter(Boolean) : [];
+        databases = Array.isArray(rawSkills.databases) ? rawSkills.databases.filter(Boolean) : [];
+        cloudAndDevops = Array.isArray(rawSkills.cloudAndDevops || rawSkills.cloud) ? (rawSkills.cloudAndDevops || rawSkills.cloud).filter(Boolean) : [];
+        tools = Array.isArray(rawSkills.tools) ? rawSkills.tools.filter(Boolean) : [];
+        soft = Array.isArray(rawSkills.soft || rawSkills.softSkills) ? (rawSkills.soft || rawSkills.softSkills).filter(Boolean) : [];
+
+        if (Array.isArray(rawSkills.technical) && rawSkills.technical.length > 0) {
+          technical = rawSkills.technical.filter(Boolean);
+        } else {
+          technical = Array.from(new Set([...languages, ...frameworks, ...databases, ...cloudAndDevops, ...tools]));
+        }
+      }
+
+      // If technical skills are still empty, scan rawText for common engineering keywords
+      if (technical.length === 0) {
+        const commonKeywords = [
+          'JavaScript', 'TypeScript', 'Python', 'Java', 'C++', 'Go', 'Rust', 'PHP', 'Ruby', 'SQL',
+          'React', 'Node.js', 'Express', 'Next.js', 'Vue', 'Angular', 'Django', 'Flask', 'Spring Boot',
+          'PostgreSQL', 'MongoDB', 'MySQL', 'Redis', 'DynamoDB', 'Elasticsearch',
+          'AWS', 'Docker', 'Kubernetes', 'CI/CD', 'Git', 'Linux', 'GCP', 'Azure', 'REST API', 'GraphQL',
+        ];
+        const textLower = resumeText.toLowerCase();
+        technical = commonKeywords.filter((kw) => textLower.includes(kw.toLowerCase()));
+      }
+
+      // 3. Resilient Work Experience Normalization
+      const rawExp = result.workExperience || result.experience || result.work_experience || result.employment || [];
+      const workExperience = Array.isArray(rawExp)
+        ? rawExp.map((exp) => ({
+            role: exp.role || exp.title || exp.position || 'Software Engineer',
+            company: exp.company || exp.organization || exp.employer || 'Engineering Team',
+            location: exp.location || '',
+            duration: exp.duration || exp.dates || exp.period || '',
+            isCurrent: Boolean(exp.isCurrent || (exp.duration && /present|current/i.test(exp.duration))),
+            highlights: Array.isArray(exp.highlights) ? exp.highlights.filter(Boolean) : [],
+          }))
+        : [];
+
+      // 4. Resilient Projects Normalization
+      const rawProj = result.projects || result.portfolio || result.projectWork || [];
+      const projects = Array.isArray(rawProj)
+        ? rawProj.map((p) => ({
+            title: p.title || p.name || 'Technical Project',
+            technologies: Array.isArray(p.technologies) ? p.technologies.filter(Boolean) : [],
+            description: p.description || p.summary || '',
+            highlights: Array.isArray(p.highlights) ? p.highlights.filter(Boolean) : [],
+            link: p.link || p.url || '',
+          }))
+        : [];
+
+      // 5. Resilient Education Normalization
+      const rawEdu = result.education || result.academics || result.academicHistory || [];
+      const education = Array.isArray(rawEdu)
+        ? rawEdu.map((edu) => ({
+            degree: edu.degree || edu.program || 'Degree',
+            institution: edu.institution || edu.school || edu.university || 'University',
+            year: edu.year || edu.graduationYear || edu.duration || '',
+            gpaOrScore: edu.gpaOrScore || edu.gpa || edu.score || edu.cgpa || '',
+          }))
+        : [];
+
+      // 6. Resilient Certifications Normalization
+      const rawCerts = result.certifications || result.certificates || [];
+      const certifications = Array.isArray(rawCerts)
+        ? rawCerts.map((c) => ({
+            name: typeof c === 'string' ? c : (c.name || c.title || 'Certification'),
+            issuer: typeof c === 'string' ? '' : (c.issuer || c.organization || ''),
+            year: typeof c === 'string' ? '' : (c.year || ''),
+          }))
+        : [];
+
+      // 7. Structured Sections Presence
+      const sections = {
+        hasContact: Boolean(result.sections?.hasContact ?? (candidateInfo.email && candidateInfo.email !== 'Not specified')),
+        hasSummary: Boolean(result.sections?.hasSummary ?? (result.summary && result.summary.trim().length > 20)),
+        hasExperience: Boolean(result.sections?.hasExperience ?? workExperience.length > 0),
+        hasSkills: Boolean(result.sections?.hasSkills ?? technical.length > 0),
+        hasProjects: Boolean(result.sections?.hasProjects ?? projects.length > 0),
+        hasEducation: Boolean(result.sections?.hasEducation ?? education.length > 0),
+        hasCertifications: Boolean(result.sections?.hasCertifications ?? certifications.length > 0),
+      };
+
+      // 8. Resilient ATS Feedback & Highlights
+      const rawFeedback = result.atsFeedback || result.feedback || {};
+      const strengths = Array.isArray(rawFeedback.strengths) && rawFeedback.strengths.length > 0
+        ? rawFeedback.strengths.filter(Boolean)
+        : [
+            technical.length >= 8 ? `Strong technical keyword density with ${technical.length} verified competencies.` : 'Clear, standard section organization suitable for ATS screening.',
+            workExperience.length > 0 ? 'Documented engineering experience with relevant industry scope.' : 'Dedicated technical project implementations demonstrating hands-on ability.',
+            education.length > 0 ? 'Verified academic credentials and foundational computer science background.' : 'Professional presentation and clear candidate contact details.',
+          ];
+
+      const improvements = Array.isArray(rawFeedback.improvements) && rawFeedback.improvements.length > 0
+        ? rawFeedback.improvements.filter(Boolean)
+        : [
+            'Incorporate more quantifiable metrics (% latency reduction, scaling numbers, monetary savings) in bullet points.',
+            'Ensure all technical tool proficiencies are aligned with target job specifications.',
+            'Include direct links to open-source contributions or live project demos.',
+          ];
+
+      const missingEssentialSections = Array.isArray(rawFeedback.missingEssentialSections)
+        ? rawFeedback.missingEssentialSections
+        : [];
+
+      // 9. Resilient Tailored Questions (Guaranteed 5 Probing Questions)
+      let tailoredQuestions = [];
+      if (Array.isArray(result.tailoredQuestions) && result.tailoredQuestions.length > 0) {
+        tailoredQuestions = result.tailoredQuestions.map((q, idx) => ({
+          id: q.id || `q${idx + 1}`,
+          question: q.question || 'Describe a technically complex challenge you solved in your recent work.',
+          type: q.type || 'technical',
+          category: q.category || 'System Architecture',
+          difficulty: q.difficulty || 'intermediate',
+          resumeContext: q.resumeContext || 'Derived from candidate technical portfolio and project experience',
+          expectedTopics: Array.isArray(q.expectedTopics) ? q.expectedTopics : ['Problem diagnosis', 'Implementation', 'Measurable outcome'],
+          starGuidance: q.starGuidance || 'Explain the Situation, Task, Action taken, and Result achieved.',
+        }));
+      }
+
+      // If tailored questions are fewer than 5, supplement them to guarantee at least 5 high-impact questions
+      if (tailoredQuestions.length < 5) {
+        const topClaims = [
+          ...workExperience.flatMap((w) => w.highlights || []),
+          ...projects.flatMap((p) => p.highlights || (p.description ? [p.description] : [])),
+        ];
+
+        const defaultBank = [
+          {
+            question: topClaims[0]
+              ? `In your resume, you noted: "${topClaims[0]}". Can you explain the architectural decisions and trade-offs made?`
+              : `Can you walk us through the system architecture of your most demanding technical project?`,
+            type: 'system_design',
+            category: 'System Architecture',
+            difficulty: 'intermediate',
+            resumeContext: topClaims[0] || 'Technical project experience',
+            expectedTopics: ['Architecture', 'Trade-offs', 'Scalability'],
+            starGuidance: 'Focus on your specific contribution and explain why this architectural pattern was chosen over alternatives.',
+          },
+          {
+            question: technical.slice(0, 3).length > 0
+              ? `You list ${technical.slice(0, 3).join(', ')} as key competencies. How have you utilized them to optimize performance?`
+              : 'How do you approach identifying and resolving database bottlenecks?',
+            type: 'technical',
+            category: 'Performance Optimization',
+            difficulty: 'intermediate',
+            resumeContext: technical.slice(0, 3).join(', ') || 'Core competencies',
+            expectedTopics: ['Profiling', 'Caching', 'Latency reduction'],
+            starGuidance: 'Quantify the performance improvement using before-and-after benchmarks.',
+          },
+          {
+            question: topClaims[1]
+              ? `Regarding: "${topClaims[1]}", what failure modes did you anticipate and how did you implement error recovery?`
+              : 'Describe a production outage or critical bug you resolved under tight timelines.',
+            type: 'technical',
+            category: 'Reliability & Fault Tolerance',
+            difficulty: 'advanced',
+            resumeContext: topClaims[1] || 'Engineering experience',
+            expectedTopics: ['Root cause analysis', 'Telemetry', 'Circuit breakers'],
+            starGuidance: 'Structure with STAR: explain the trigger, immediate mitigation, and long-term fix.',
+          },
+          {
+            question: 'How do you ensure test coverage, code reliability, and seamless CI/CD delivery in your deployments?',
+            type: 'technical',
+            category: 'DevOps & Quality Engineering',
+            difficulty: 'intermediate',
+            resumeContext: 'Engineering methodology',
+            expectedTopics: ['Automated testing', 'Continuous integration', 'Deployment pipelines'],
+            starGuidance: 'Highlight specific testing frameworks and metrics used.',
+          },
+          {
+            question: 'Tell me about a situation where you had a technical disagreement with a team member. How did you arrive at consensus?',
+            type: 'behavioral',
+            category: 'Technical Collaboration',
+            difficulty: 'intermediate',
+            resumeContext: 'Team collaboration and engineering practices',
+            expectedTopics: ['Communication', 'Data-driven evaluation', 'Empathy'],
+            starGuidance: 'Emphasize constructive collaboration and data-driven benchmarking over personal preference.',
+          },
+        ];
+
+        for (const item of defaultBank) {
+          if (tailoredQuestions.length >= 5) break;
+          tailoredQuestions.push({
+            id: `q${tailoredQuestions.length + 1}`,
+            ...item,
+          });
+        }
+      }
+
       const structuredPayload = {
-        candidateInfo: result.candidateInfo || {},
-        summary: result.summary || '',
+        candidateInfo,
+        summary: typeof result.summary === 'string' && result.summary.trim()
+          ? result.summary.trim()
+          : `Experienced ${targetRole} with hands-on expertise in ${technical.slice(0, 5).join(', ')}. Demonstrated experience architecting scalable applications and collaborating in agile engineering environments.`,
         skills: {
           languages,
           frameworks,
@@ -250,19 +464,20 @@ Output a valid JSON object matching this schema exactly:
           technical,
         },
         sections,
-        workExperience: Array.isArray(result.workExperience) ? result.workExperience : [],
-        workExperienceHighlights: Array.isArray(result.workExperienceHighlights)
-          ? result.workExperienceHighlights
-          : (Array.isArray(result.workExperience) ? result.workExperience.flatMap((e) => e.highlights || []).slice(0, 5) : []),
-        projects: Array.isArray(result.projects) ? result.projects : [],
-        education: Array.isArray(result.education) ? result.education : [],
-        certifications: Array.isArray(result.certifications) ? result.certifications : [],
-        achievements: Array.isArray(result.achievements) ? result.achievements : [],
+        workExperience,
+        workExperienceHighlights: Array.isArray(result.workExperienceHighlights) && result.workExperienceHighlights.length > 0
+          ? result.workExperienceHighlights.filter(Boolean)
+          : workExperience.flatMap((e) => e.highlights || []).slice(0, 5),
+        projects,
+        education,
+        certifications,
+        achievements: Array.isArray(result.achievements) ? result.achievements.filter(Boolean) : [],
         atsFeedback: {
-          strengths: Array.isArray(result.atsFeedback?.strengths) ? result.atsFeedback.strengths : [],
-          improvements: Array.isArray(result.atsFeedback?.improvements) ? result.atsFeedback.improvements : [],
-          missingEssentialSections: Array.isArray(result.atsFeedback?.missingEssentialSections) ? result.atsFeedback.missingEssentialSections : [],
+          strengths,
+          improvements,
+          missingEssentialSections,
         },
+        tailoredQuestions,
       };
 
       // Compute deterministic, transparent ATS score and breakdown

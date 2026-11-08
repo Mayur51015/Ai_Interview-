@@ -31,6 +31,7 @@ export default function ResumePage() {
   const [selectedVersionId, setSelectedVersionId] = useState('');
   const [loadingInitial, setLoadingInitial] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
 
@@ -62,19 +63,50 @@ export default function ResumePage() {
         ]);
 
         if (!ignore) {
-          if (latestRes.status === 'fulfilled' && latestRes.value.data?.success && latestRes.value.data.data?.analysis) {
-            const rec = latestRes.value.data.data.analysis;
-            setAnalysis(rec);
-            setSelectedVersionId(rec.versionId || rec._id);
-            if (rec.lastJdMatch) setJdMatchResult(rec.lastJdMatch);
-            if (rec.tailoredQuestions && rec.tailoredQuestions.length > 0) {
-              setQuestions(rec.tailoredQuestions);
-            }
-            if (rec.targetRole) setTargetRole(rec.targetRole);
-          }
+          let loadedAnalysis = null;
+          let loadedVersions = [];
 
           if (versionsRes.status === 'fulfilled' && versionsRes.value.data?.success) {
-            setVersions(versionsRes.value.data.data?.versions || []);
+            loadedVersions = versionsRes.value.data.data?.versions || [];
+            setVersions(loadedVersions);
+          }
+
+          if (latestRes.status === 'fulfilled' && latestRes.value.data?.success) {
+            const dataObj = latestRes.value.data.data;
+            // Prefer latest successful analysis so verified scores & sections are displayed
+            loadedAnalysis = dataObj?.latestSuccessful || dataObj?.analysis || null;
+          }
+
+          // Fallback: If latest analysis was not directly returned but versions exist, load latest successful version
+          if (!loadedAnalysis && loadedVersions.length > 0) {
+            const successfulVer = loadedVersions.find((v) => v.status === 'COMPLETED' || v.isLatestSuccessful);
+            const target = successfulVer || loadedVersions[0];
+            const targetId = target.versionId || target._id;
+            try {
+              const vRes = await resumeAPI.getVersion(targetId);
+              if (vRes.data?.success && vRes.data.data?.analysis) {
+                loadedAnalysis = vRes.data.data.analysis;
+              } else {
+                loadedAnalysis = target;
+              }
+            } catch {
+              loadedAnalysis = target;
+            }
+          }
+
+          if (loadedAnalysis) {
+            setAnalysis(loadedAnalysis);
+            const activeId =
+              loadedAnalysis.versionId ||
+              loadedAnalysis._id ||
+              (loadedVersions[0]?.versionId || loadedVersions[0]?._id) ||
+              '';
+            setSelectedVersionId(activeId);
+            if (loadedAnalysis.lastJdMatch) setJdMatchResult(loadedAnalysis.lastJdMatch);
+            if (loadedAnalysis.tailoredQuestions && loadedAnalysis.tailoredQuestions.length > 0) {
+              setQuestions(loadedAnalysis.tailoredQuestions);
+            }
+            if (loadedAnalysis.targetRole) setTargetRole(loadedAnalysis.targetRole);
           }
         }
       } catch (err) {
@@ -91,19 +123,67 @@ export default function ResumePage() {
 
   const handleSelectVersion = async (vId) => {
     setSelectedVersionId(vId);
+
+    // Immediate reactive update from cached versions list
+    const matched = versions.find(
+      (v) => (v.versionId && v.versionId === vId) || (v._id && v._id === vId)
+    );
+    if (matched) {
+      setAnalysis((prev) => ({
+        ...(prev || {}),
+        ...matched,
+        atsScore: matched.atsScore,
+        scoreBreakdown: matched.scoreBreakdown || prev?.scoreBreakdown,
+        versionNumber: matched.versionNumber || prev?.versionNumber,
+        fileName: matched.fileName || prev?.fileName,
+        wordCount: matched.wordCount || prev?.wordCount,
+      }));
+    }
+
     try {
       const res = await resumeAPI.getVersion(vId);
       if (res.data?.success && res.data.data?.analysis) {
         const rec = res.data.data.analysis;
         setAnalysis(rec);
-        if (rec.lastJdMatch) setJdMatchResult(rec.lastJdMatch);
-        if (rec.tailoredQuestions && rec.tailoredQuestions.length > 0) {
-          setQuestions(rec.tailoredQuestions);
-        }
+        // Clear previous version state and set this exact version's data to prevent cross-version contamination
+        setJdMatchResult(rec.lastJdMatch || null);
+        setQuestions(rec.tailoredQuestions && rec.tailoredQuestions.length > 0 ? rec.tailoredQuestions : []);
+        if (rec.targetRole) setTargetRole(rec.targetRole);
         toast.success(`Loaded Version ${rec.versionNumber || 1}`);
       }
     } catch (err) {
       toast.error('Failed to load selected resume version.');
+    }
+  };
+
+  const handleRetry = async (vId = null) => {
+    const targetId = vId || selectedVersionId;
+    if (!targetId) return;
+
+    setRetrying(true);
+    try {
+      const res = await resumeAPI.retryVersion(targetId);
+      if (res.data?.success && res.data.data?.analysis) {
+        const completedRecord = res.data.data.analysis;
+        setAnalysis(completedRecord);
+        setSelectedVersionId(completedRecord.versionId || completedRecord._id);
+        toast.success(`Resume Version ${completedRecord.versionNumber || 1} analysis completed!`);
+
+        // Refresh version list
+        try {
+          const vRes = await resumeAPI.getVersions();
+          if (vRes.data?.success) setVersions(vRes.data.data?.versions || []);
+        } catch (e) {}
+
+        if (completedRecord.lastJdMatch) setJdMatchResult(completedRecord.lastJdMatch);
+        if (completedRecord.tailoredQuestions && completedRecord.tailoredQuestions.length > 0) {
+          setQuestions(completedRecord.tailoredQuestions);
+        }
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Retry failed. AI service may still be unavailable.');
+    } finally {
+      setRetrying(false);
     }
   };
 
@@ -156,6 +236,8 @@ export default function ResumePage() {
         const newRecord = res.data.data.analysis;
         setAnalysis(newRecord);
         setSelectedVersionId(newRecord.versionId || newRecord._id);
+        setQuestions(newRecord.tailoredQuestions || []);
+        setJdMatchResult(newRecord.lastJdMatch || null);
         toast.success(`Resume Version ${newRecord.versionNumber || 1} analyzed & saved!`);
 
         // Refresh version list
@@ -164,13 +246,17 @@ export default function ResumePage() {
           if (vRes.data?.success) setVersions(vRes.data.data?.versions || []);
         } catch (e) {}
 
-        // Pre-fetch questions in background
-        if (newRecord.rawText) {
-          loadTailoredQuestions(newRecord.rawText);
+        // If tailored questions were not generated directly, fetch them now
+        if ((!newRecord.tailoredQuestions || newRecord.tailoredQuestions.length === 0) && newRecord.rawText) {
+          loadTailoredQuestions(newRecord.rawText, newRecord.versionId || newRecord._id);
         }
       }
     } catch (e) {
       toast.error(e.response?.data?.message || 'Resume upload and analysis failed.');
+      try {
+        const vRes = await resumeAPI.getVersions();
+        if (vRes.data?.success) setVersions(vRes.data.data?.versions || []);
+      } catch (err) {}
     } finally {
       setUploading(false);
     }
@@ -188,6 +274,7 @@ export default function ResumePage() {
         jobDescription: jdText,
         targetRole,
         resumeText: analysis?.rawText,
+        versionId: selectedVersionId,
       });
       if (res.data.success) {
         setJdMatchResult(res.data.data.match);
@@ -200,13 +287,14 @@ export default function ResumePage() {
     }
   };
 
-  const loadTailoredQuestions = async (rawText) => {
+  const loadTailoredQuestions = async (rawText, vId = null) => {
     setGeneratingQuestions(true);
     try {
       const res = await resumeAPI.getTailoredQuestions({
         targetRole,
         count: 5,
         resumeText: rawText || analysis?.rawText,
+        versionId: vId || selectedVersionId,
       });
       if (res.data.success) {
         setQuestions(res.data.data?.questions || []);
@@ -232,10 +320,41 @@ export default function ResumePage() {
     return <LoadingSpinner size="lg" text="Loading Resume Intelligence vault..." />;
   }
 
-  const atsScore = analysis?.atsScore;
+  // Derive selectedVersion from versions array by matching selectedVersionId, _id, or versionNumber
+  const selectedVersion = versions.find(
+    (v) =>
+      (v.versionId && v.versionId === selectedVersionId) ||
+      (v._id && v._id === selectedVersionId) ||
+      (v.versionNumber && v.versionNumber === analysis?.versionNumber)
+  );
+
+  // Multi-tier fallback to guarantee the true ATS score is displayed:
+  // 1. Direct from active analysis.atsScore
+  // 2. From matched selectedVersion.atsScore in the loaded versions list
+  // 3. From latest version in versions if this is latest
+  const rawScore =
+    analysis?.atsScore !== null && analysis?.atsScore !== undefined
+      ? analysis.atsScore
+      : selectedVersion?.atsScore !== null && selectedVersion?.atsScore !== undefined
+        ? selectedVersion.atsScore
+        : null;
+
+  const atsScore =
+    rawScore !== null && rawScore !== undefined && !isNaN(Number(rawScore))
+      ? Number(rawScore)
+      : null;
+
   const isFailed = analysis?.status === 'FAILED';
+  const isRetryableFailure = analysis?.status === 'RETRYABLE_FAILURE';
   const atsVariant = atsScore >= 80 ? 'success' : atsScore >= 65 ? 'info' : atsScore >= 45 ? 'warning' : 'error';
-  const breakdown = analysis?.scoreBreakdown || null;
+  const breakdown = analysis?.scoreBreakdown || selectedVersion?.scoreBreakdown || null;
+
+  const currentVersionNumber = analysis?.versionNumber || selectedVersion?.versionNumber || (versions[0]?.versionNumber ?? 1);
+  const currentFileName = analysis?.fileName || selectedVersion?.fileName || 'Candidate Resume';
+  const currentWordCount =
+    analysis?.wordCount !== undefined && analysis?.wordCount !== null && analysis?.wordCount > 0
+      ? analysis.wordCount
+      : selectedVersion?.wordCount || 0;
 
   return (
     <div className="page-container py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 animate-fade-in font-sans">
@@ -281,7 +400,7 @@ export default function ResumePage() {
       </div>
 
       {/* Version Selector Bar (When versions exist) */}
-      {versions.length > 0 && analysis && (
+      {versions.length > 0 && (analysis || versions[0]) && (
         <div className="flex items-center justify-between flex-wrap gap-3 p-3 bg-surface-50 dark:bg-surface-800/40 border border-surface-200 dark:border-surface-800 rounded-xl">
           <div className="flex items-center gap-2">
             <HiOutlineClock className="w-4 h-4 text-surface-400" />
@@ -292,7 +411,10 @@ export default function ResumePage() {
 
           <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
             {versions.map((v) => {
-              const isSelected = (v.versionId || v._id) === selectedVersionId;
+              const isSelected =
+                (v.versionId && v.versionId === selectedVersionId) ||
+                (v._id && v._id === selectedVersionId) ||
+                (!selectedVersionId && (v.isLatestSuccessful || v.isLatest));
               return (
                 <button
                   key={v.versionId || v._id}
@@ -304,7 +426,17 @@ export default function ResumePage() {
                   }`}
                 >
                   <span>v{v.versionNumber || 1}</span>
-                  {v.isLatest && <span className="text-[10px] opacity-80">(Latest)</span>}
+                  {v.isLatestSuccessful && <span className="text-[10px] opacity-80">(Latest)</span>}
+                  {v.status === 'RETRYABLE_FAILURE' && (
+                    <span className="text-[10px] px-1 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                      Retryable
+                    </span>
+                  )}
+                  {v.status === 'FAILED' && (
+                    <span className="text-[10px] px-1 py-0.5 rounded bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300">
+                      Failed
+                    </span>
+                  )}
                   <span className="font-mono text-[11px] opacity-90">
                     {v.atsScore !== null && v.atsScore !== undefined ? `${v.atsScore}/100` : '—'}
                   </span>
@@ -390,6 +522,59 @@ export default function ResumePage() {
         onChange={(e) => handleUpload(e.target.files[0])}
       />
 
+      {/* RETRYABLE FAILURE ALERT */}
+      {analysis && isRetryableFailure && !uploading && (
+        <Card className="border-amber-300 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/20">
+          <CardContent className="p-6">
+            <div className="flex items-start gap-4">
+              <HiOutlineExclamationCircle className="w-8 h-8 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="space-y-2 flex-1">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <h3 className="text-base font-bold text-amber-900 dark:text-amber-200">
+                    AI Analysis Incomplete (High Provider Demand)
+                  </h3>
+                  <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                    Retryable Attempt
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-amber-800/90 dark:text-amber-300 leading-relaxed">
+                  {analysis.failureReason || analysis.errorMessage || 'AI analysis temporarily delayed due to rate limiting or provider demand.'}
+                  {' '}Text was successfully extracted ({currentWordCount} words, Quality: {analysis.extractionQuality || 'HIGH'}).
+                  {analysis.isPartial && ' Partial ATS score and detected competencies are visible below.'}
+                </p>
+                <div className="flex items-center gap-3 pt-2 flex-wrap">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    icon={HiOutlineRefresh}
+                    loading={retrying}
+                    onClick={() => handleRetry(analysis.versionId || analysis._id)}
+                  >
+                    Retry AI Analysis
+                  </Button>
+                  {versions.some(
+                    (v) =>
+                      (v.status === 'COMPLETED' || v.isLatestSuccessful) &&
+                      (v.versionId !== selectedVersionId && v._id !== selectedVersionId)
+                  ) && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        const completed = versions.find((v) => v.status === 'COMPLETED' || v.isLatestSuccessful);
+                        if (completed) handleSelectVersion(completed.versionId || completed._id);
+                      }}
+                    >
+                      View Last Successful Version
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* FAILED STATE ALERT */}
       {analysis && isFailed && !uploading && (
         <Card className="border-red-300 dark:border-red-900/60 bg-red-50/40 dark:bg-red-950/20">
@@ -401,9 +586,9 @@ export default function ResumePage() {
                   Resume Analysis Encountered an Error
                 </h3>
                 <p className="text-xs sm:text-sm text-red-800/90 dark:text-red-300 leading-relaxed">
-                  {analysis.errorMessage || 'Text extraction or AI evaluation could not complete. This usually occurs with scanned image PDFs or unselectable text.'}
+                  {analysis.errorMessage || 'Text extraction or parsing could not complete. This usually occurs with scanned image PDFs or unselectable text.'}
                 </p>
-                <div className="pt-2">
+                <div className="pt-2 flex items-center gap-3 flex-wrap">
                   <Button
                     variant="primary"
                     size="sm"
@@ -411,6 +596,18 @@ export default function ResumePage() {
                   >
                     Re-upload Selectable Resume
                   </Button>
+                  {versions.some((v) => v.status === 'COMPLETED' || v.isLatestSuccessful) && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        const completed = versions.find((v) => v.status === 'COMPLETED' || v.isLatestSuccessful);
+                        if (completed) handleSelectVersion(completed.versionId || completed._id);
+                      }}
+                    >
+                      Return to Last Successful Version
+                    </Button>
+                  )}
                 </div>
               </div>
             </div>
@@ -419,7 +616,7 @@ export default function ResumePage() {
       )}
 
       {/* 3. Interactive Analysis Workspace */}
-      {analysis && !isFailed && !uploading && (
+      {(analysis || versions.length > 0) && !isFailed && !uploading && (
         <div className="space-y-6">
           {/* Document Summary Card */}
           <Card>
@@ -432,19 +629,19 @@ export default function ResumePage() {
                   <div>
                     <div className="flex items-center gap-2">
                       <h2 className="text-lg font-bold text-surface-900 dark:text-white">
-                        {analysis.candidateInfo?.name || analysis.fileName || 'Candidate Resume'}
+                        {analysis?.candidateInfo?.name || currentFileName}
                       </h2>
                       <Badge variant="primary" size="sm">
-                        Version {analysis.versionNumber || 1}
+                        Version {currentVersionNumber}
                       </Badge>
                       <Badge variant="neutral" size="sm">
-                        {analysis.targetRole || targetRole}
+                        {analysis?.targetRole || targetRole}
                       </Badge>
                     </div>
                     <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">
-                      {analysis.fileName} · {analysis.wordCount || 0} words · {analysis.updatedAt ? `Audited ${new Date(analysis.updatedAt).toLocaleDateString()}` : 'Audited recently'}
+                      {currentFileName} · {currentWordCount} words · {analysis?.updatedAt ? `Audited ${new Date(analysis.updatedAt).toLocaleDateString()}` : 'Audited recently'}
                     </p>
-                    {analysis.candidateInfo && (
+                    {analysis?.candidateInfo && (
                       <div className="flex flex-wrap items-center gap-3 text-xs text-surface-600 dark:text-surface-400 mt-1.5">
                         {analysis.candidateInfo.email && analysis.candidateInfo.email !== 'Not specified' && (
                           <span>✉ {analysis.candidateInfo.email}</span>
@@ -457,7 +654,7 @@ export default function ResumePage() {
                         )}
                       </div>
                     )}
-                    {analysis.fileUrl && (
+                    {analysis?.fileUrl && (
                       <div className="mt-2.5">
                         <a
                           href={analysis.fileUrl}
@@ -479,7 +676,13 @@ export default function ResumePage() {
                       ATS Readability Score
                     </p>
                     <p className="text-xs text-surface-400 mt-0.5">
-                      {atsScore >= 80 ? 'Optimized for screening' : atsScore >= 65 ? 'Competitive foundation' : 'Optimization advised'}
+                      {atsScore !== null && atsScore !== undefined
+                        ? atsScore >= 80
+                          ? 'Optimized for screening'
+                          : atsScore >= 65
+                          ? 'Competitive foundation'
+                          : 'Optimization advised'
+                        : 'Awaiting evaluation'}
                     </p>
                   </div>
                   <div className="text-center">
@@ -489,7 +692,13 @@ export default function ResumePage() {
                     <span className="text-sm font-semibold text-surface-500">/100</span>
                     <div className="mt-0.5">
                       <Badge variant={atsVariant} size="sm">
-                        {atsScore >= 80 ? 'Excellent' : atsScore >= 65 ? 'Strong' : 'Needs Polish'}
+                        {atsScore !== null && atsScore !== undefined
+                          ? atsScore >= 80
+                            ? 'Excellent'
+                            : atsScore >= 65
+                            ? 'Strong'
+                            : 'Needs Polish'
+                          : 'Unscored'}
                       </Badge>
                     </div>
                   </div>
@@ -608,11 +817,15 @@ export default function ResumePage() {
                       Technical Skills ({analysis.skills?.technical?.length || 0})
                     </span>
                     <div className="flex flex-wrap gap-2">
-                      {analysis.skills?.technical?.map((skill, idx) => (
-                        <Badge key={`tech-${skill || idx}`} variant="primary" size="md">
-                          {skill}
-                        </Badge>
-                      )) || <p className="text-xs text-surface-400">None detected</p>}
+                      {analysis.skills?.technical && analysis.skills.technical.length > 0 ? (
+                        analysis.skills.technical.map((skill, idx) => (
+                          <Badge key={`tech-${skill || idx}`} variant="primary" size="md">
+                            {skill}
+                          </Badge>
+                        ))
+                      ) : (
+                        <p className="text-xs text-surface-400">No technical competencies detected</p>
+                      )}
                     </div>
                   </div>
 
@@ -659,12 +872,16 @@ export default function ResumePage() {
                   </CardHeader>
                   <CardContent>
                     <ul className="space-y-2.5">
-                      {analysis.atsFeedback?.strengths?.map((str, i) => (
-                        <li key={i} className="text-xs sm:text-sm text-surface-700 dark:text-surface-300 flex items-start gap-2">
-                          <span className="text-emerald-600 dark:text-emerald-400 font-bold shrink-0">✓</span>
-                          <span>{str}</span>
-                        </li>
-                      )) || <p className="text-xs text-surface-400">No specific strengths recorded.</p>}
+                      {analysis.atsFeedback?.strengths && analysis.atsFeedback.strengths.length > 0 ? (
+                        analysis.atsFeedback.strengths.map((str, i) => (
+                          <li key={i} className="text-xs sm:text-sm text-surface-700 dark:text-surface-300 flex items-start gap-2">
+                            <span className="text-emerald-600 dark:text-emerald-400 font-bold shrink-0">✓</span>
+                            <span>{str}</span>
+                          </li>
+                        ))
+                      ) : (
+                        <p className="text-xs text-surface-400">No specific strengths recorded.</p>
+                      )}
                     </ul>
                   </CardContent>
                 </Card>
@@ -678,12 +895,16 @@ export default function ResumePage() {
                   </CardHeader>
                   <CardContent>
                     <ul className="space-y-2.5">
-                      {analysis.atsFeedback?.improvements?.map((imp, i) => (
-                        <li key={i} className="text-xs sm:text-sm text-surface-700 dark:text-surface-300 flex items-start gap-2">
-                          <span className="text-amber-600 dark:text-amber-400 font-bold shrink-0">→</span>
-                          <span>{imp}</span>
-                        </li>
-                      )) || <p className="text-xs text-surface-400">No improvement points noted.</p>}
+                      {analysis.atsFeedback?.improvements && analysis.atsFeedback.improvements.length > 0 ? (
+                        analysis.atsFeedback.improvements.map((imp, i) => (
+                          <li key={i} className="text-xs sm:text-sm text-surface-700 dark:text-surface-300 flex items-start gap-2">
+                            <span className="text-amber-600 dark:text-amber-400 font-bold shrink-0">→</span>
+                            <span>{imp}</span>
+                          </li>
+                        ))
+                      ) : (
+                        <p className="text-xs text-surface-400">No improvement points noted.</p>
+                      )}
                     </ul>
                   </CardContent>
                 </Card>
