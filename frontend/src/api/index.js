@@ -222,12 +222,12 @@ export const expertInterviewerAPI = {
 };
 
 export const skillAPI = {
-  analyze: (data) => api.post('/skills/analyze', data),
-  getProfile: () => api.get('/skills/profile'),
-  getGaps: (params) => api.get('/skills/gaps', { params }),
-  getRecommendations: (params) => api.get('/skills/recommendations', { params }),
-  getRoles: () => api.get('/skills/roles'),
-  getCandidateProfile: (candidateId, params) => api.get(`/skills/candidates/${candidateId}/profile`, { params }),
+  analyze: (data, config = {}) => api.post('/skills/analyze', data, config),
+  getProfile: (config = {}) => api.get('/skills/profile', config),
+  getGaps: (params, config = {}) => api.get('/skills/gaps', { params, ...config }),
+  getRecommendations: (params, config = {}) => api.get('/skills/recommendations', { params, ...config }),
+  getRoles: (config = {}) => api.get('/skills/roles', config),
+  getCandidateProfile: (candidateId, params, config = {}) => api.get(`/skills/candidates/${candidateId}/profile`, { params, ...config }),
 };
 
 export { liveAPI } from './liveApi';

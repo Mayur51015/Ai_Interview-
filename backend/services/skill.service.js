@@ -18,6 +18,10 @@ const DEFAULT_DISCLAIMER =
   'This competency analysis and skill-gap report is an evidence-based diagnostic tool designed to guide personal learning and interview preparation. It must never be presented or relied upon as a definitive hiring decision or guaranteed measure of professional ability.';
 
 class SkillService {
+  constructor() {
+    this._inFlightAnalyses = new Map();
+  }
+
   /**
    * Resolve user identifiers across MySQL (UUID) and MongoDB (ObjectId/String).
    */
@@ -81,14 +85,88 @@ class SkillService {
       const response = await fetch(url, options);
       if (!response.ok) {
         const errorText = await response.text();
+        if (response.status >= 500) {
+          throw ApiError.serviceUnavailable(`ML Service returned HTTP ${response.status}: ${errorText}`);
+        }
         throw new Error(`ML Service responded with HTTP ${response.status}: ${errorText}`);
       }
 
       return await response.json();
     } catch (err) {
       logger.error(`ML Service request to ${url} failed: ${err.message}`);
-      throw ApiError.internal(`ML Skill Intelligence Service unavailable: ${err.message}`);
+      if (err instanceof ApiError) {
+        throw err;
+      }
+      if (
+        err.cause?.code === 'ECONNREFUSED' ||
+        err.message?.includes('fetch failed') ||
+        err.message?.includes('ECONNREFUSED') ||
+        err.message?.includes('ETIMEDOUT')
+      ) {
+        throw ApiError.serviceUnavailable(`ML Skill Intelligence Service unavailable: ${err.message}`);
+      }
+      throw ApiError.internal(`ML Skill Intelligence Service error: ${err.message}`);
     }
+  }
+
+  /**
+   * Sanitize candidate skill profile records for client consumption.
+   */
+  _sanitizeProfile(profile) {
+    if (!profile) return null;
+    const competencies = profile.competencies || [];
+    return {
+      ...profile,
+      competencies,
+      categoryBreakdown: profile.categoryBreakdown || [],
+      overallConfidence: Number(profile.overallConfidence ?? 0.8),
+      totalSkillsEvaluated: Number(profile.totalSkillsEvaluated ?? competencies.length),
+      demonstratedCount: Number(
+        profile.demonstratedCount ?? competencies.filter((c) => c.classification === 'DEMONSTRATED').length
+      ),
+      developingCount: Number(
+        profile.developingCount ?? competencies.filter((c) => c.classification === 'DEVELOPING').length
+      ),
+      needsAssessmentCount: Number(
+        profile.needsAssessmentCount ?? competencies.filter((c) => c.classification === 'NEEDS_ASSESSMENT').length
+      ),
+      evidenceSummary: profile.evidenceSummary || {
+        codingSubmissionsCount: 0,
+        interviewsCount: 0,
+        projectsCount: 0,
+        hasResume: false,
+      },
+      disclaimer: profile.disclaimer || DEFAULT_DISCLAIMER,
+    };
+  }
+
+  /**
+   * Sanitize skill gap analysis records for client consumption.
+   */
+  _sanitizeGapAnalysis(gap) {
+    if (!gap) return null;
+    const evaluatedRequirements = gap.evaluatedRequirements || [];
+    const met = evaluatedRequirements.filter((r) => r.status === 'MET').length;
+    const partial = evaluatedRequirements.filter((r) => r.status === 'PARTIALLY_MET').length;
+    const critical = evaluatedRequirements.filter((r) => r.status === 'CRITICAL_GAP').length;
+    const unassessed = evaluatedRequirements.filter((r) => r.status === 'UNASSESSED').length;
+
+    return {
+      ...gap,
+      roleAlignmentScore: Number(gap.roleAlignmentScore ?? 0),
+      gapBreakdown: gap.gapBreakdown || {
+        totalRequiredSkills: evaluatedRequirements.length,
+        metRequirementsCount: met,
+        partialRequirementsCount: partial,
+        criticalGapsCount: critical,
+        unassessedRequirementsCount: unassessed,
+      },
+      evaluatedRequirements,
+      recommendations: gap.recommendations || [],
+      executiveSummary: gap.executiveSummary || '',
+      actionPlanBrief: gap.actionPlanBrief || [],
+      disclaimer: gap.disclaimer || DEFAULT_DISCLAIMER,
+    };
   }
 
   /**
@@ -240,6 +318,7 @@ class SkillService {
         );
         if (uProf?.bio) {
           projects.push({
+            title: uProf.headline || 'Portfolio Project',
             project_title: uProf.headline || 'Portfolio Project',
             description: uProf.bio,
             technologies: [],
@@ -254,6 +333,7 @@ class SkillService {
       candidate_id: candidateId,
       resume: resumeRecord,
       projects,
+      coding_assessments: codingSubmissions,
       coding_submissions: codingSubmissions,
       technical_interviews: technicalInterviews,
       target_role: targetRole,
@@ -283,32 +363,57 @@ class SkillService {
 
     const analysisId = mlResponse.analysis_id || crypto.randomUUID();
 
-    // Map competency items for Mongoose schema
-    const competenciesMapped = (mlResponse.competencies || []).map((c) => ({
-      skillId: c.skill_id,
-      canonicalName: c.canonical_name,
-      category: c.category,
-      classification: c.classification,
-      compositeScore: c.composite_score,
-      confidence: c.confidence,
-      sourcesCount: c.sources_count,
-      sources: (c.sources || []).map((s) => ({
-        sourceType: s.source_type,
-        sourceReference: s.source_reference || '',
-        evidenceSummary: s.evidence_summary || '',
-        proficiencyScore: s.proficiency_score,
-        confidence: s.confidence,
-        recencyDate: s.recency_date || '',
-      })),
-      recommendationHint: c.recommendation_hint || '',
-    }));
+    // Map competency items safely from either Array or Dict of categories/classifications
+    let rawCompetencies = [];
+    if (Array.isArray(mlResponse.competencies)) {
+      rawCompetencies = mlResponse.competencies;
+    } else if (mlResponse.competencies && typeof mlResponse.competencies === 'object') {
+      rawCompetencies = Object.values(mlResponse.competencies).flat().filter(Boolean);
+    }
 
-    const categoryBreakdownMapped = (mlResponse.category_breakdown || []).map((cb) => ({
-      category: cb.category,
-      categoryLabel: cb.category_label || cb.category,
-      skillsCount: cb.skills_count,
-      averageProficiency: cb.average_proficiency,
-      demonstratedCount: cb.demonstrated_count,
+    const competenciesMapped = rawCompetencies.map((c) => {
+      const compScore = Number(c.composite_proficiency ?? c.composite_score ?? c.compositeScore ?? 0);
+      const conf = Number(c.confidence ?? 0.5);
+      const rawSources = c.supporting_evidence || c.sources || [];
+      const sourcesMapped = rawSources.map((s) => {
+        let sType = s.source_type || s.sourceType || 'manual_assessment';
+        if (sType === 'project') sType = 'project_evidence';
+        return {
+          sourceType: sType,
+          sourceReference: s.source_reference || s.sourceReference || '',
+          evidenceSummary: s.evidence_summary || s.evidenceSummary || '',
+          proficiencyScore: Number(s.proficiency_score ?? s.proficiencyScore ?? 0),
+          confidence: Number(s.confidence ?? 0.5),
+          recencyDate: s.recency_date || s.recencyDate || '',
+        };
+      });
+
+      return {
+        skillId: c.skill_id || c.skillId,
+        canonicalName: c.canonical_name || c.canonicalName || c.skill_id,
+        category: c.category || 'general',
+        classification: c.classification,
+        compositeScore: compScore,
+        confidence: conf,
+        sourcesCount: c.sources_count ?? sourcesMapped.length,
+        sources: sourcesMapped,
+        recommendationHint: c.recommendation_hint || '',
+      };
+    });
+
+    let rawCategories = [];
+    if (Array.isArray(mlResponse.category_breakdown)) {
+      rawCategories = mlResponse.category_breakdown;
+    } else if (mlResponse.category_breakdown && typeof mlResponse.category_breakdown === 'object') {
+      rawCategories = Object.values(mlResponse.category_breakdown).filter(Boolean);
+    }
+
+    const categoryBreakdownMapped = rawCategories.map((cb) => ({
+      category: cb.category_id || cb.category || 'general',
+      categoryLabel: cb.category_label || cb.categoryLabel || cb.category_id || cb.category || 'General',
+      skillsCount: Number(cb.total_skills ?? cb.skills_count ?? cb.skillsCount ?? 0),
+      averageProficiency: Number(cb.average_proficiency ?? cb.averageProficiency ?? 0),
+      demonstratedCount: Number(cb.demonstrated_count ?? cb.demonstratedCount ?? 0),
     }));
 
     // Update previous CandidateSkillProfile records to isLatest: false
@@ -320,6 +425,10 @@ class SkillService {
       await CandidateSkillProfile.updateMany(matchFilter, { isLatest: false });
     }
 
+    const demonstratedCount = competenciesMapped.filter((c) => c.classification === 'DEMONSTRATED').length;
+    const developingCount = competenciesMapped.filter((c) => c.classification === 'DEVELOPING').length;
+    const needsAssessmentCount = competenciesMapped.filter((c) => c.classification === 'NEEDS_ASSESSMENT').length;
+
     // Save new CandidateSkillProfile
     const skillProfile = new CandidateSkillProfile({
       userId: mongoId || undefined,
@@ -327,11 +436,11 @@ class SkillService {
       analysisId,
       competencies: competenciesMapped,
       categoryBreakdown: categoryBreakdownMapped,
-      overallConfidence: mlResponse.overall_confidence || 0.8,
-      totalSkillsEvaluated: mlResponse.total_skills_evaluated || competenciesMapped.length,
-      demonstratedCount: mlResponse.demonstrated_count || 0,
-      developingCount: mlResponse.developing_count || 0,
-      needsAssessmentCount: mlResponse.needs_assessment_count || 0,
+      overallConfidence: Number(mlResponse.overall_confidence ?? 0.8),
+      totalSkillsEvaluated: competenciesMapped.length,
+      demonstratedCount,
+      developingCount,
+      needsAssessmentCount,
       evidenceSummary: {
         codingSubmissionsCount: evidence.coding_submissions?.length || 0,
         interviewsCount: evidence.technical_interviews?.length || 0,
@@ -345,32 +454,74 @@ class SkillService {
     await skillProfile.save();
 
     // Map evaluated requirements
-    const evaluatedRequirementsMapped = (mlResponse.gap_analysis?.evaluated_requirements || []).map((r) => ({
-      skillId: r.skill_id,
-      canonicalName: r.canonical_name,
-      importance: r.importance,
-      requiredProficiency: r.required_proficiency,
-      candidateProficiency: r.candidate_proficiency,
-      proficiencyGap: r.proficiency_gap,
-      status: r.status,
-      confidence: r.confidence,
-      evidenceCount: r.evidence_count,
-    }));
+    const rawBreakdown =
+      mlResponse.gap_analysis?.skill_breakdown || mlResponse.gap_analysis?.evaluated_requirements || [];
+    const evaluatedRequirementsMapped = rawBreakdown.map((r) => {
+      let mappedImportance = 'IMPORTANT';
+      const impUpper = (r.importance || '').toUpperCase();
+      if (['CRITICAL', 'CORE'].includes(impUpper)) mappedImportance = 'CORE';
+      else if (['HIGH', 'IMPORTANT', 'MEDIUM'].includes(impUpper)) mappedImportance = 'IMPORTANT';
+      else if (['LOW', 'NICE_TO_HAVE'].includes(impUpper)) mappedImportance = 'NICE_TO_HAVE';
+
+      let mappedStatus = 'UNASSESSED';
+      const statusUpper = (r.match_status || r.status || '').toUpperCase();
+      if (['MET'].includes(statusUpper)) mappedStatus = 'MET';
+      else if (['PARTIAL', 'PARTIALLY_MET'].includes(statusUpper)) mappedStatus = 'PARTIALLY_MET';
+      else if (['GAP', 'CRITICAL_GAP'].includes(statusUpper)) mappedStatus = 'CRITICAL_GAP';
+      else if (['UNASSESSED', 'MISSING'].includes(statusUpper)) mappedStatus = 'UNASSESSED';
+
+      const reqProf = Number(r.required_proficiency ?? r.requiredProficiency ?? 0);
+      const candProf = Number(r.candidate_proficiency ?? r.candidateProficiency ?? 0);
+      const gapDist = Number(r.gap_distance ?? r.proficiency_gap ?? Math.max(0, reqProf - candProf));
+
+      return {
+        skillId: r.skill_id || r.skillId,
+        canonicalName: r.canonical_name || r.canonicalName || r.skill_id,
+        importance: mappedImportance,
+        requiredProficiency: reqProf,
+        candidateProficiency: candProf,
+        proficiencyGap: gapDist,
+        status: mappedStatus,
+        confidence: Number(r.confidence ?? 0),
+        evidenceCount: r.evidence_count ?? (candProf > 0 ? 1 : 0),
+      };
+    });
 
     // Map recommendations
-    const recommendationsMapped = (mlResponse.recommendations || []).map((rec) => ({
-      recommendationId: rec.recommendation_id,
-      skillId: rec.skill_id,
-      skillName: rec.skill_name,
-      targetRole: rec.target_role,
-      priority: rec.priority,
-      estimatedEffort: rec.estimated_effort,
-      suggestedAction: rec.suggested_action,
-      targetPlatformModule: rec.target_platform_module,
-      actionUrl: rec.action_url,
-      rationale: rec.rationale,
-      prerequisites: rec.prerequisites || [],
-    }));
+    const recommendationsMapped = (mlResponse.recommendations || []).map((rec, idx) => {
+      const recId = rec.recommendation_id || rec.id || `rec_${idx}_${Date.now()}`;
+      const skillName = rec.skill_name || rec.target_skill || rec.title || 'General Skill';
+      const skillId = rec.skill_id || skillName.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+      const actionType = rec.action_type || 'CODING_CHALLENGE';
+      const actionUrl = rec.action_url || rec.suggested_resource?.route || '/playground';
+
+      let targetModule = rec.target_platform_module;
+      if (!targetModule) {
+        if (actionUrl === '/playground' || actionType === 'CODING_CHALLENGE') targetModule = 'coding_playground';
+        else if (actionUrl === '/interview' || actionType === 'AI_MOCK_INTERVIEW') targetModule = 'technical_interview';
+        else if (actionType === 'HR_SIMULATOR') targetModule = 'hr_simulator';
+        else if (actionType === 'RESUME_ENHANCEMENT') targetModule = 'resume_builder';
+        else targetModule = 'coding_playground';
+      }
+
+      const suggestedAction = rec.suggested_action || rec.title || `Strengthen ${skillName}`;
+      let priority = (rec.priority || 'MEDIUM').toUpperCase();
+      if (!['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].includes(priority)) priority = 'MEDIUM';
+
+      return {
+        recommendationId: recId,
+        skillId,
+        skillName,
+        targetRole: rec.target_role || targetRole,
+        priority,
+        estimatedEffort: rec.estimated_effort || '1-2 weeks',
+        suggestedAction,
+        targetPlatformModule: targetModule,
+        actionUrl,
+        rationale: rec.rationale || '',
+        prerequisites: rec.prerequisites || [],
+      };
+    });
 
     // Update previous SkillGapAnalysis records for this role to isLatest: false
     const gapFilter = { targetRole };
@@ -380,6 +531,18 @@ class SkillService {
     if (mongoId || userUuid) {
       await SkillGapAnalysis.updateMany(gapFilter, { isLatest: false });
     }
+
+    const metCount = evaluatedRequirementsMapped.filter((r) => r.status === 'MET').length;
+    const partialCount = evaluatedRequirementsMapped.filter((r) => r.status === 'PARTIALLY_MET').length;
+    const criticalGapCount = evaluatedRequirementsMapped.filter((r) => r.status === 'CRITICAL_GAP').length;
+    const unassessedCount = evaluatedRequirementsMapped.filter((r) => r.status === 'UNASSESSED').length;
+
+    const roleAlignmentScore = Number(mlResponse.gap_analysis?.role_alignment_score ?? 0);
+
+    const execSummary =
+      typeof mlResponse.explanation === 'string'
+        ? mlResponse.explanation
+        : mlResponse.explanation?.executive_summary || '';
 
     // Save new SkillGapAnalysis
     const gapAnalysis = new SkillGapAnalysis({
@@ -391,17 +554,17 @@ class SkillService {
         roleId: targetRole.toLowerCase().replace(/\s+/g, '_'),
         roleTitle: targetRole,
       },
-      roleAlignmentScore: mlResponse.gap_analysis?.role_alignment_score || 0,
+      roleAlignmentScore,
       gapBreakdown: {
-        totalRequiredSkills: mlResponse.gap_analysis?.total_required_skills || 0,
-        metRequirementsCount: mlResponse.gap_analysis?.met_requirements_count || 0,
-        partialRequirementsCount: mlResponse.gap_analysis?.partial_requirements_count || 0,
-        criticalGapsCount: mlResponse.gap_analysis?.critical_gaps_count || 0,
-        unassessedRequirementsCount: mlResponse.gap_analysis?.unassessed_requirements_count || 0,
+        totalRequiredSkills: evaluatedRequirementsMapped.length || (mlResponse.gap_analysis?.total_required_skills ?? 0),
+        metRequirementsCount: metCount,
+        partialRequirementsCount: partialCount,
+        criticalGapsCount: criticalGapCount,
+        unassessedRequirementsCount: unassessedCount,
       },
       evaluatedRequirements: evaluatedRequirementsMapped,
       recommendations: recommendationsMapped,
-      executiveSummary: mlResponse.explanation?.executive_summary || '',
+      executiveSummary: execSummary,
       actionPlanBrief: mlResponse.explanation?.action_plan_brief || [],
       disclaimer: mlResponse.disclaimer || DEFAULT_DISCLAIMER,
       isLatest: true,
@@ -424,7 +587,8 @@ class SkillService {
    */
   async getProfile(userContextOrId) {
     const { userUuid, mongoId } = await this._resolveUserIds(userContextOrId);
-    const filter = [{ isLatest: true }];
+    const candidateKey = `${userUuid || mongoId}:profile`;
+
     const idFilters = [];
     if (mongoId) idFilters.push({ userId: mongoId });
     if (userUuid) idFilters.push({ candidateUuid: userUuid });
@@ -438,12 +602,22 @@ class SkillService {
     }
 
     if (!profile) {
-      // Generate initial profile on-the-fly
-      const res = await this.analyzeCandidate(userContextOrId);
-      return res.skillProfile;
+      if (this._inFlightAnalyses.has(candidateKey)) {
+        const inFlightRes = await this._inFlightAnalyses.get(candidateKey);
+        return this._sanitizeProfile(inFlightRes.skillProfile);
+      }
+
+      const analysisPromise = this.analyzeCandidate(userContextOrId);
+      this._inFlightAnalyses.set(candidateKey, analysisPromise);
+      try {
+        const res = await analysisPromise;
+        return this._sanitizeProfile(res.skillProfile);
+      } finally {
+        this._inFlightAnalyses.delete(candidateKey);
+      }
     }
 
-    return profile;
+    return this._sanitizeProfile(profile);
   }
 
   /**
@@ -451,6 +625,8 @@ class SkillService {
    */
   async getGaps(userContextOrId, targetRole = 'Full Stack Developer') {
     const { userUuid, mongoId } = await this._resolveUserIds(userContextOrId);
+    const candidateKey = `${userUuid || mongoId}:${targetRole}`;
+
     const idFilters = [];
     if (mongoId) idFilters.push({ userId: mongoId });
     if (userUuid) idFilters.push({ candidateUuid: userUuid });
@@ -465,9 +641,22 @@ class SkillService {
     }
 
     if (!gapRecord) {
-      const res = await this.analyzeCandidate(userContextOrId, { targetRole });
-      return res.gapAnalysis;
+      if (this._inFlightAnalyses.has(candidateKey)) {
+        const inFlightRes = await this._inFlightAnalyses.get(candidateKey);
+        return this._sanitizeGapAnalysis(inFlightRes.gapAnalysis);
+      }
+
+      const analysisPromise = this.analyzeCandidate(userContextOrId, { targetRole });
+      this._inFlightAnalyses.set(candidateKey, analysisPromise);
+      try {
+        const res = await analysisPromise;
+        return this._sanitizeGapAnalysis(res.gapAnalysis);
+      } finally {
+        this._inFlightAnalyses.delete(candidateKey);
+      }
     }
+
+    return this._sanitizeGapAnalysis(gapRecord);
 
     return gapRecord;
   }

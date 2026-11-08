@@ -67,8 +67,15 @@ class GapAnalyzer:
         """
         role = self.get_role_profile(target_role)
         if not role:
-            # Fallback to software engineer
-            role = self.role_profiles.get("role_software_engineer")
+            # Fallback to software engineer or first available profile
+            role = self.role_profiles.get("role_software_engineer") or (
+                list(self.role_profiles.values())[0] if self.role_profiles else {
+                    "role_id": "role_software_engineer",
+                    "title": "Software Engineer",
+                    "required_skills": [],
+                    "recommended_skills": []
+                }
+            )
 
         required_specs = role.get("required_skills", [])
         recommended_specs = role.get("recommended_skills", [])

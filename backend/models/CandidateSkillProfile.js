@@ -4,7 +4,7 @@ const skillEvidenceSchema = new mongoose.Schema(
   {
     sourceType: {
       type: String,
-      enum: ['coding_assessment', 'technical_interview', 'project_evidence', 'resume', 'manual_assessment'],
+      enum: ['coding_assessment', 'technical_interview', 'project_evidence', 'project', 'resume', 'human_interview', 'manual_assessment'],
       required: true,
     },
     sourceReference: { type: String, default: '' },

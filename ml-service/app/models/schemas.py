@@ -1,5 +1,5 @@
 from typing import List, Dict, Any, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from enum import Enum
 from datetime import datetime
 
@@ -81,10 +81,20 @@ class ResumeEvidencePayload(BaseModel):
 
 
 class ProjectEvidencePayload(BaseModel):
-    title: str
-    technologies: List[str]
+    title: Optional[str] = None
+    project_title: Optional[str] = None
+    technologies: List[str] = Field(default_factory=list)
     description: Optional[str] = None
     metrics: Optional[str] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def populate_title(cls, values: Any) -> Any:
+        if isinstance(values, dict):
+            t = values.get("title") or values.get("project_title") or "Portfolio Project"
+            values["title"] = t
+            values["project_title"] = t
+        return values
 
 
 class CodingAssessmentPayload(BaseModel):
@@ -101,7 +111,7 @@ class CodingAssessmentPayload(BaseModel):
 class TechnicalInterviewPayload(BaseModel):
     interview_id: Optional[str] = None
     topic_or_category: str
-    overall_score: float = Field(..., ge=0.0, le=10.0)
+    overall_score: float = Field(..., ge=0.0, le=100.0)
     feedback_notes: Optional[str] = None
     evaluated_skills: Optional[List[str]] = None
     date: Optional[str] = None
@@ -110,8 +120,8 @@ class TechnicalInterviewPayload(BaseModel):
 class HumanInterviewerPayload(BaseModel):
     booking_id: Optional[str] = None
     interviewer_name: Optional[str] = None
-    technical_depth_score: Optional[float] = Field(None, ge=0.0, le=10.0)
-    problem_solving_score: Optional[float] = Field(None, ge=0.0, le=10.0)
+    technical_depth_score: Optional[float] = Field(None, ge=0.0, le=100.0)
+    problem_solving_score: Optional[float] = Field(None, ge=0.0, le=100.0)
     strengths: Optional[List[str]] = None
     growth_areas: Optional[List[str]] = None
     verified_skills: Optional[List[str]] = None
@@ -121,8 +131,19 @@ class CandidateEvidenceSources(BaseModel):
     resume: Optional[ResumeEvidencePayload] = None
     projects: Optional[List[ProjectEvidencePayload]] = None
     coding_assessments: Optional[List[CodingAssessmentPayload]] = None
+    coding_submissions: Optional[List[CodingAssessmentPayload]] = None
     technical_interviews: Optional[List[TechnicalInterviewPayload]] = None
     human_interviews: Optional[List[HumanInterviewerPayload]] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def sync_coding_fields(cls, values: Any) -> Any:
+        if isinstance(values, dict):
+            ca = values.get("coding_assessments") or values.get("coding_submissions")
+            if ca is not None:
+                values["coding_assessments"] = ca
+                values["coding_submissions"] = ca
+        return values
 
 
 class CompetencyItem(BaseModel):

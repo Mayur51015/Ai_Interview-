@@ -77,7 +77,8 @@ class SkillController {
         throw ApiError.unauthorized('Authentication required');
       }
 
-      const targetRole = req.query.targetRole || 'Full Stack Developer';
+      const rawRole = req.query.targetRole;
+      const targetRole = typeof rawRole === 'string' && rawRole.trim() ? rawRole.trim() : 'Full Stack Developer';
       const gapAnalysis = await skillService.getGaps(req.user, targetRole);
 
       return ApiResponse.success(res, 200, 'Skill gap analysis retrieved', gapAnalysis);
@@ -96,7 +97,8 @@ class SkillController {
         throw ApiError.unauthorized('Authentication required');
       }
 
-      const targetRole = req.query.targetRole || 'Full Stack Developer';
+      const rawRole = req.query.targetRole;
+      const targetRole = typeof rawRole === 'string' && rawRole.trim() ? rawRole.trim() : 'Full Stack Developer';
       const recommendations = await skillService.getRecommendations(req.user, targetRole);
 
       return ApiResponse.success(res, 200, 'Recommendations retrieved', recommendations);

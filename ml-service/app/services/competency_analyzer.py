@@ -177,8 +177,9 @@ class CompetencyAnalyzer:
                         if matched:
                             topic_skills.add(matched.skill_id)
 
-                # Base score scaled from 0-10 to 0.0-1.0
-                tech_prof = min(1.0, max(0.0, interview.overall_score / 10.0))
+                # Base score scaled from 0-10 or 0-100 to 0.0-1.0
+                raw_score = interview.overall_score
+                tech_prof = min(1.0, max(0.0, (raw_score / 100.0) if raw_score > 10.0 else (raw_score / 10.0)))
 
                 for s_id in topic_skills:
                     if s_id not in skill_evidence_map:
@@ -189,7 +190,7 @@ class CompetencyAnalyzer:
                         SkillEvidenceItem(
                             source_type=EvidenceSourceType.TECHNICAL_INTERVIEW,
                             source_reference=f"Mock Interview: {interview.topic_or_category}",
-                            evidence_summary=interview.feedback_notes or f"Evaluated technical problem solving with score {interview.overall_score}/10.",
+                            evidence_summary=interview.feedback_notes or f"Evaluated technical problem solving with score {raw_score}.",
                             proficiency_score=round(tech_prof, 2),
                             confidence=0.85,
                             recency_date=interview.date or datetime.utcnow().strftime("%Y-%m-%d"),
@@ -208,7 +209,11 @@ class CompetencyAnalyzer:
                         if matched:
                             human_skills.add(matched.skill_id)
 
-                depth_prof = (human.technical_depth_score / 10.0) if human.technical_depth_score is not None else 0.75
+                depth_raw = human.technical_depth_score
+                if depth_raw is not None:
+                    depth_prof = min(1.0, max(0.0, (depth_raw / 100.0) if depth_raw > 10.0 else (depth_raw / 10.0)))
+                else:
+                    depth_prof = 0.75
                 for s_id in human_skills:
                     if s_id not in skill_evidence_map:
                         skill_evidence_map[s_id] = {"sources": [], "source_types": set()}

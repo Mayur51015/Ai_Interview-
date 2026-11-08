@@ -15,6 +15,7 @@ from ..models.schemas import (
     RecommendationItem,
     HealthResponse,
     CompetencyClassification,
+    CompetencyItem,
 )
 from ..services.skill_normalizer import skill_normalizer
 from ..services.skill_extractor import skill_extractor

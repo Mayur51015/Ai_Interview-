@@ -108,13 +108,14 @@ export default function SkillIntelligenceHub() {
 
   // Fetch skill profile and gap analysis for selected role
   const loadSkillIntelligence = useCallback(
-    async (role = selectedRole, isTrigger = false) => {
+    async (role = selectedRole, isTrigger = false, signal = null) => {
       if (isTrigger) setAnalyzing(true);
       else setLoading(true);
 
       try {
         if (isTrigger) {
-          const runRes = await skillAPI.analyze({ targetRole: role });
+          const runRes = await skillAPI.analyze({ targetRole: role }, signal ? { signal } : {});
+          if (signal?.aborted) return;
           if (runRes.data?.success) {
             setProfileData(runRes.data.data.skillProfile);
             setGapData(runRes.data.data.gapAnalysis);
@@ -122,9 +123,11 @@ export default function SkillIntelligenceHub() {
           }
         } else {
           const [profRes, gapRes] = await Promise.allSettled([
-            skillAPI.getProfile(),
-            skillAPI.getGaps({ targetRole: role }),
+            skillAPI.getProfile(signal ? { signal } : {}),
+            skillAPI.getGaps({ targetRole: role }, signal ? { signal } : {}),
           ]);
+
+          if (signal?.aborted) return;
 
           if (profRes.status === 'fulfilled' && profRes.value.data?.success) {
             setProfileData(profRes.value.data.data);
@@ -134,18 +137,27 @@ export default function SkillIntelligenceHub() {
           }
         }
       } catch (err) {
+        if (err?.name === 'CanceledError' || err?.name === 'AbortError' || signal?.aborted) {
+          return;
+        }
         console.error('Failed to load skill intelligence:', err);
         toast.error('Unable to sync skill intelligence records.');
       } finally {
-        setLoading(false);
-        setAnalyzing(false);
+        if (!signal?.aborted) {
+          setLoading(false);
+          setAnalyzing(false);
+        }
       }
     },
     [selectedRole]
   );
 
   useEffect(() => {
-    loadSkillIntelligence(selectedRole, false);
+    const controller = new AbortController();
+    loadSkillIntelligence(selectedRole, false, controller.signal);
+    return () => {
+      controller.abort();
+    };
   }, [selectedRole, loadSkillIntelligence]);
 
   const handleRoleChange = (e) => {
