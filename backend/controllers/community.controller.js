@@ -1,5 +1,7 @@
 const communityService = require('../services/community.service');
 const ApiResponse = require('../utils/apiResponse');
+const ApiError = require('../utils/apiError');
+const User = require('../models/User');
 
 /**
  * Community Controller — handles community post & comment endpoints.
@@ -9,12 +11,27 @@ class CommunityController {
 
   async createPost(req, res, next) {
     try {
-      const { title, content, type, tags } = req.body;
-      const post = await communityService.createPost(req.user._id, {
+      const { title, type, tags, category } = req.body;
+      const rawContent = req.body.content || req.body.body || req.body.text;
+      const content = typeof rawContent === 'string' ? rawContent.trim() : '';
+
+      // Determine authenticated identity strictly server-side (prevent impersonation)
+      let authorId = req.user?._id || req.user?.mongoId;
+      if (!authorId && req.user?.id) {
+        const userDoc = await User.findOne({ supabaseId: req.user.id });
+        if (userDoc) authorId = userDoc._id;
+      }
+
+      if (!authorId) {
+        throw ApiError.unauthorized('Authenticated candidate account not found');
+      }
+
+      const post = await communityService.createPost(authorId, {
         title,
         content,
         type,
         tags,
+        category,
       });
 
       return ApiResponse.created(res, 'Post created successfully', { post });
@@ -25,7 +42,7 @@ class CommunityController {
 
   async getPost(req, res, next) {
     try {
-      const post = await communityService.getPostById(req.params.id);
+      const post = await communityService.getPost(req.params.id);
       return ApiResponse.success(res, 200, 'Post retrieved', { post });
     } catch (error) {
       next(error);
@@ -66,8 +83,9 @@ class CommunityController {
 
   async deletePost(req, res, next) {
     try {
-      const result = await communityService.deletePost(req.user, req.params.id);
-      return ApiResponse.success(res, 200, result.message);
+      const postId = req.params.postId || req.params.id;
+      const result = await communityService.deletePost(req.user, postId);
+      return ApiResponse.success(res, 200, result.message, result);
     } catch (error) {
       next(error);
     }

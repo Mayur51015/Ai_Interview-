@@ -184,6 +184,15 @@ export default function TopNavigation({ onToggleSidebar, onToggleMobile }) {
                   <span>My Profile</span>
                 </Link>
 
+                <Link
+                  to="/settings"
+                  onClick={() => setProfileOpen(false)}
+                  className="flex items-center gap-2.5 px-4 py-2 text-xs text-[#172033] dark:text-surface-200 hover:bg-surface-50 dark:hover:bg-surface-700/60 transition-colors"
+                >
+                  <Settings className="w-4 h-4 text-[#64748B]" />
+                  <span>Settings</span>
+                </Link>
+
                 {primaryRole === 'RECRUITER' && (
                   <Link
                     to="/recruiter/onboarding"

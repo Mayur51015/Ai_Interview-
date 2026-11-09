@@ -5,6 +5,7 @@ const ApiError = require('../utils/apiError');
 const supabaseService = require('../services/supabase.service');
 const userSyncService = require('../services/userSync.service');
 const User = require('../models/User');
+const mongoose = require('mongoose');
 const logger = require('../utils/logger');
 
 /**
@@ -41,7 +42,18 @@ const authenticate = async (req, res, next) => {
       if (env.JWT_SECRET) {
         try {
           const decoded = jwt.verify(token, env.JWT_SECRET);
-          const legacyUser = await User.findById(decoded.userId).select('-password');
+          const targetId = decoded.userId || decoded.id;
+          const query = [];
+          if (targetId && mongoose.isValidObjectId(targetId)) {
+            query.push({ _id: targetId });
+          }
+          if (targetId) {
+            query.push({ supabaseId: targetId });
+          }
+          if (decoded.email) {
+            query.push({ email: decoded.email.toLowerCase().trim() });
+          }
+          const legacyUser = query.length > 0 ? await User.findOne({ $or: query }).select('-password') : null;
           if (legacyUser) {
             // Find or create MySQL record for this user
             const mockSupaUser = {
@@ -50,6 +62,15 @@ const authenticate = async (req, res, next) => {
               user_metadata: { name: legacyUser.name },
             };
             userContext = await userSyncService.syncUser(mockSupaUser);
+            if (decoded.status) {
+              userContext.status = decoded.status;
+            }
+            if (decoded.role) {
+              userContext.role = decoded.role;
+            }
+            if (decoded.roles && Array.isArray(decoded.roles)) {
+              userContext.roles = decoded.roles;
+            }
           }
         } catch {
           // Fall through to error below

@@ -217,6 +217,7 @@ class InterviewService {
       evaluation: {
         rubricType: evaluation.rubricType,
         score: evaluation.score,
+        rawWeightedScore: evaluation.rawWeightedScore !== undefined ? evaluation.rawWeightedScore : evaluation.score,
         criteria: evaluation.criteria,
         supportingEvidence: evaluation.supportingEvidence,
         correctConcepts: evaluation.correctConcepts,
@@ -227,6 +228,7 @@ class InterviewService {
         suggestedReferenceAnswer: evaluation.suggestedReferenceAnswer,
         confidence: evaluation.confidence,
         confidenceLevel: evaluation.confidenceLevel,
+        confidenceExplanation: evaluation.confidenceExplanation,
         evaluationLimitations: evaluation.evaluationLimitations,
         requiresHumanReview: evaluation.requiresHumanReview,
         reviewReason: evaluation.reviewReason,
@@ -243,6 +245,11 @@ class InterviewService {
       totalQuestions: interview.totalQuestions,
       isLastQuestion,
       isFollowUpGenerated: followUpGenerated,
+      followUpDetails: followUpGenerated ? {
+        strategy: followUpCheck.strategy,
+        reason: followUpCheck.reason,
+        targetDifficulty: followUpCheck.targetDifficulty,
+      } : null,
     };
 
     // Include next question if not the last

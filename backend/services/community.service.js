@@ -1,5 +1,7 @@
 const Post = require('../models/Post');
 const Comment = require('../models/Comment');
+const User = require('../models/User');
+const mongoose = require('mongoose');
 const ApiError = require('../utils/apiError');
 const logger = require('../utils/logger');
 const { PAGINATION } = require('../utils/constants');
@@ -16,17 +18,43 @@ class CommunityService {
   /**
    * Create a new community post.
    */
-  async createPost(userId, { title, content, type = 'discussion', tags = [] }) {
+  async createPost(userId, { title, content, type = 'discussion', tags = [], category } = {}) {
+    if (!userId) {
+      throw ApiError.unauthorized('Valid user identity is required to create a post');
+    }
+
+    // Clean, sanitize, deduplicate tags
+    let cleanTags = Array.isArray(tags)
+      ? tags.map((t) => String(t).replace(/^#/, '').toLowerCase().trim()).filter(Boolean)
+      : [];
+
+    // If category is provided, optionally tag it if space permits
+    if (category && typeof category === 'string' && category.trim()) {
+      const catTag = category.trim().toLowerCase();
+      if (!cleanTags.includes(catTag) && cleanTags.length < 5) {
+        cleanTags.push(catTag);
+      }
+    }
+
+    cleanTags = Array.from(new Set(cleanTags)).slice(0, 5);
+
     const post = await Post.create({
       author: userId,
-      title,
-      content,
-      type,
-      tags: tags.map((t) => t.toLowerCase().trim()),
+      title: typeof title === 'string' ? title.trim() : '',
+      content: typeof content === 'string' ? content.trim() : '',
+      type: type || 'discussion',
+      tags: cleanTags,
     });
 
     logger.info(`Post created: ${post._id} by user ${userId}`);
     return post;
+  }
+
+  /**
+   * Alias for getPost to satisfy callers expecting getPostById.
+   */
+  async getPostById(postId) {
+    return this.getPost(postId);
   }
 
   /**
@@ -122,21 +150,63 @@ class CommunityService {
   }
 
   /**
-   * Delete a post (soft delete via isVisible, only by author).
+   * Delete a post (soft delete via isVisible, only by author or authorized staff).
    */
   async deletePost(userContext, postId) {
-    const post = await Post.findById(postId);
-    if (!post) throw ApiError.notFound('Post not found');
-    const uId = userContext._id || userContext.mongoId || userContext.id || userContext;
-    const isAuthor = post.author.toString() === uId.toString();
-    const isMod = userContext.permissions && userContext.permissions.includes('community.moderate');
-    if (!isAuthor && !isMod) throw ApiError.forbidden('You do not have permission to delete this post');
+    if (!postId || !mongoose.isValidObjectId(postId)) {
+      throw ApiError.badRequest('Invalid post ID');
+    }
 
+    const post = await Post.findById(postId);
+    if (!post || post.isVisible === false) {
+      throw ApiError.notFound('Post not found or has already been deleted');
+    }
+
+    // Resolve caller identity strictly from authenticated userContext
+    let callerMongoId = userContext?._id || userContext?.mongoId;
+    if (!callerMongoId && userContext?.id) {
+      const userDoc = await User.findOne({ supabaseId: userContext.id });
+      if (userDoc) callerMongoId = userDoc._id;
+    }
+    if (!callerMongoId && userContext?.email) {
+      const userDoc = await User.findOne({ email: userContext.email.toLowerCase().trim() });
+      if (userDoc) callerMongoId = userDoc._id;
+    }
+
+    if (!callerMongoId) {
+      throw ApiError.unauthorized('Authenticated user context could not be verified');
+    }
+
+    const isAuthor = post.author.toString() === callerMongoId.toString();
+
+    const role = String(userContext.role || '').toUpperCase();
+    const roles = Array.isArray(userContext.roles) ? userContext.roles.map((r) => String(r).toUpperCase()) : [];
+    const isStaff =
+      role === 'ADMIN' ||
+      role === 'SUPER ADMIN' ||
+      role === 'MODERATOR' ||
+      roles.includes('ADMIN') ||
+      roles.includes('SUPER ADMIN') ||
+      roles.includes('MODERATOR') ||
+      (userContext.permissions && userContext.permissions.includes('community.moderate'));
+
+    if (!isAuthor && !isStaff) {
+      throw ApiError.forbidden('You do not have permission to delete this post. Only the post author or a moderator can delete it.');
+    }
+
+    // Soft delete post
     post.isVisible = false;
     await post.save();
 
-    logger.info(`Post deleted (hidden): ${postId}`);
-    return { message: 'Post deleted successfully' };
+    // Soft delete associated comments to maintain referential integrity
+    await Comment.updateMany({ postId: post._id }, { $set: { isVisible: false } });
+
+    logger.info(`Post deleted (soft-delete): ${postId} by user ${callerMongoId}`);
+    return {
+      success: true,
+      message: 'Post deleted successfully',
+      postId: post._id.toString(),
+    };
   }
 
   // ─── Likes ─────────────────────────────────────────────

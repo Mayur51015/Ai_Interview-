@@ -12,6 +12,13 @@ import {
   HiOutlineTrash,
   HiOutlineExclamationCircle,
   HiOutlineSparkles,
+  HiOutlineShieldCheck,
+  HiOutlineInformationCircle,
+  HiOutlineChevronDown,
+  HiOutlineChevronUp,
+  HiOutlineDocumentText,
+  HiOutlineLightBulb,
+  HiOutlineX,
 } from 'react-icons/hi';
 
 const STATES = { SETUP: 'setup', LOADING: 'loading', ACTIVE: 'active', EVALUATING: 'evaluating', RESULT: 'result', COMPLETE: 'complete' };
@@ -68,6 +75,7 @@ export default function InterviewPage() {
   const [report, setReport] = useState(null);
   const [activeSession, setActiveSession] = useState(null);
   const [cancelling, setCancelling] = useState(false);
+  const [isRefExpanded, setIsRefExpanded] = useState(false);
 
   // Check for any existing active session on mount
   useEffect(() => {
@@ -189,10 +197,15 @@ export default function InterviewPage() {
 
   const handleSubmit = async () => {
     if (!answer.trim()) return toast.error('Please write your answer');
+    const submittedText = answer.trim();
     setState(STATES.EVALUATING);
     try {
-      const res = await interviewAPI.submitAnswer(interview._id, { answerText: answer.trim() });
-      setEvaluation(res.data.data);
+      const res = await interviewAPI.submitAnswer(interview._id, { answerText: submittedText });
+      setEvaluation({
+        ...res.data.data,
+        submittedAnswerText: submittedText,
+      });
+      setIsRefExpanded(false);
       setState(STATES.RESULT);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to submit answer');
@@ -205,6 +218,7 @@ export default function InterviewPage() {
     setQuestion(evaluation.nextQuestion);
     setAnswer('');
     setEvaluation(null);
+    setIsRefExpanded(false);
     setState(STATES.ACTIVE);
   };
 
@@ -582,183 +596,445 @@ export default function InterviewPage() {
   if (state === STATES.RESULT) {
     const evalData = evaluation?.evaluation || {};
     const hasCriteria = Array.isArray(evalData.criteria) && evalData.criteria.length > 0;
+    const qNum = evaluation?.questionNumber || 1;
+    const totalQ = evaluation?.totalQuestions || 5;
+    const progressPercent = Math.min(100, Math.round((qNum / totalQ) * 100));
+
+    // Dynamic confidence badge styling & accessibility
+    const confLevel = evalData.confidenceLevel || 'medium';
+    const confScore = Math.round((evalData.confidence || 0.85) * 100);
+
+    const confBadge = confLevel === 'high' ? {
+      icon: <HiOutlineShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />,
+      text: `High Confidence (${confScore}%)`,
+      classes: 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700/60',
+    } : confLevel === 'medium' ? {
+      icon: <HiOutlineInformationCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />,
+      text: `Medium Confidence (${confScore}%)`,
+      classes: 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700/60',
+    } : {
+      icon: <HiOutlineExclamationCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />,
+      text: `Low Confidence (${confScore}%)`,
+      classes: 'bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-700/60',
+    };
 
     return (
-      <div className="page-container animate-fade-in">
-        <div className="max-w-3xl mx-auto">
-          <div className="glass-card p-8 mb-6">
-            <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-              <div className="flex items-center gap-4">
-                <div className={`text-4xl font-display font-bold ${getScoreColor(evalData.score)}`}>
-                  {evalData.score ?? 0}/10
-                </div>
-                <div>
-                  <p className="font-semibold text-[#172033] dark:text-white">Question {evaluation?.questionNumber || 1}</p>
-                  <p className="text-sm text-[#64748B] dark:text-surface-400">of {evaluation?.totalQuestions || 5}</p>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2 items-center">
+      <div className="page-container animate-fade-in pb-16">
+        <div className="max-w-4xl mx-auto space-y-6">
+
+          {/* ── 1. Top Progress & Rubric Meta Header ── */}
+          <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-5 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-bold font-mono px-2.5 py-1 rounded-md bg-primary-100 text-[#1E3A5F] dark:bg-primary-950/70 dark:text-primary-300 border border-primary-200 dark:border-primary-800">
+                  Question {qNum} of {totalQ}
+                </span>
                 {evalData.rubricType && (
-                  <span className="badge-primary text-xs uppercase font-mono tracking-wider">
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-surface-100 text-[#334155] dark:bg-surface-800 dark:text-surface-300 border border-surface-200 dark:border-surface-700 uppercase tracking-wide">
                     {evalData.rubricType} Rubric
                   </span>
                 )}
-                {evalData.confidenceLevel && (
-                  <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${
-                    evalData.confidenceLevel === 'high' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
-                    evalData.confidenceLevel === 'medium' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' :
-                    'bg-red-500/20 text-red-300 border border-red-500/30'
-                  }`}>
-                    {evalData.confidenceLevel} confidence
-                  </span>
-                )}
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                {/* Confidence indicator badge with icon */}
+                <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${confBadge.classes}`}>
+                  {confBadge.icon}
+                  <span>{confBadge.text}</span>
+                </div>
+
                 {evalData.requiresHumanReview && (
-                  <span className="text-xs px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                    Review Flagged
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-700">
+                    <HiOutlineExclamationCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                    Human Review Flagged
                   </span>
                 )}
               </div>
             </div>
 
-            <p className="text-[#334155] dark:text-surface-200 text-sm mb-6 leading-relaxed">
-              {evalData.overallFeedback || evalData.feedback}
-            </p>
-
-            {hasCriteria ? (
-              <div className="space-y-3 mb-6">
-                <h4 className="text-xs font-semibold text-[#64748B] dark:text-surface-400 uppercase tracking-wider">
-                  Dimensioned Rubric Scores (Backend Weighted)
-                </h4>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  {evalData.criteria.map((c) => (
-                    <div key={c.name} className="bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700/50 rounded-xl p-3.5">
-                      <div className="flex justify-between items-center mb-1">
-                        <span className="text-xs font-semibold text-[#172033] dark:text-surface-200">{c.label}</span>
-                        <span className="text-xs text-[#64748B] dark:text-surface-400 font-mono">Weight {Math.round(c.weight * 100)}%</span>
-                      </div>
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className={`text-base font-bold font-display ${getScoreColor(c.score)}`}>{c.score}/10</span>
-                        <div className="flex-1 bg-surface-200 dark:bg-surface-700/40 rounded-full h-1.5 overflow-hidden">
-                          <div className="h-full bg-primary-500 rounded-full transition-all" style={{ width: `${Math.min(100, c.score * 10)}%` }} />
-                        </div>
-                      </div>
-                      <p className="text-xs text-[#475569] dark:text-surface-300 leading-relaxed">{c.feedback}</p>
-                    </div>
-                  ))}
-                </div>
+            {/* Question Progress bar */}
+            <div>
+              <div className="flex justify-between items-center text-[11px] font-medium text-[#64748B] dark:text-surface-400 mb-1">
+                <span>Interview Progress</span>
+                <span>{progressPercent}% Complete</span>
               </div>
-            ) : (
-              <div className="grid sm:grid-cols-3 gap-3 mb-6">
-                {['relevance', 'clarity', 'completeness'].map((k) => (
-                  <div key={k} className="bg-surface-800/50 rounded-xl p-3 text-center">
-                    <p className="text-xs text-surface-400 capitalize mb-1">{k}</p>
-                    <p className={`text-lg font-bold ${getScoreColor(evalData[k])}`}>{evalData[k] ?? 0}/10</p>
-                  </div>
-                ))}
+              <div className="w-full bg-surface-200 dark:bg-surface-700 h-2 rounded-full overflow-hidden">
+                <div
+                  className="bg-primary-600 dark:bg-primary-500 h-full rounded-full transition-all duration-500"
+                  style={{ width: `${progressPercent}%` }}
+                />
               </div>
-            )}
-
-            {/* Concepts Identified */}
-            {(evalData.correctConcepts?.length > 0 || evalData.missingConcepts?.length > 0) && (
-              <div className="grid sm:grid-cols-2 gap-4 mb-6">
-                {evalData.correctConcepts?.length > 0 && (
-                  <div className="bg-emerald-950/20 border border-emerald-500/30 rounded-xl p-4">
-                    <p className="text-xs font-semibold text-emerald-400 uppercase tracking-wider mb-2">
-                      Correct Concepts Identified
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {evalData.correctConcepts.map((cc, i) => (
-                        <span key={i} className="text-xs px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono">
-                          {cc}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {evalData.missingConcepts?.length > 0 && (
-                  <div className="bg-amber-950/20 border border-amber-500/30 rounded-xl p-4">
-                    <p className="text-xs font-semibold text-amber-400 uppercase tracking-wider mb-2">
-                      Missing / Incomplete Concepts
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {evalData.missingConcepts.map((mc, i) => (
-                        <span key={i} className="text-xs px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono">
-                          {mc}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Candidate Supporting Evidence */}
-            {evalData.supportingEvidence?.length > 0 && (
-              <div className="mb-6 bg-surface-800/40 border border-surface-700/50 rounded-xl p-4">
-                <p className="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">
-                  Candidate Supporting Evidence
-                </p>
-                <ul className="space-y-1.5">
-                  {evalData.supportingEvidence.map((ev, i) => (
-                    <li key={i} className="text-xs text-surface-300 italic border-l-2 border-primary-500/60 pl-2.5">
-                      "{ev}"
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {/* Suggested Reference Answer */}
-            {evalData.suggestedReferenceAnswer && (
-              <div className="mb-6 bg-primary-950/20 border border-primary-500/30 rounded-xl p-4">
-                <p className="text-xs font-semibold text-primary-400 uppercase tracking-wider mb-1.5">
-                  Suggested Reference Answer
-                </p>
-                <p className="text-xs text-surface-300 leading-relaxed">
-                  {evalData.suggestedReferenceAnswer}
-                </p>
-              </div>
-            )}
-
-            {/* Improvement Suggestions */}
-            {(evalData.improvements?.length > 0 || evalData.suggestions?.length > 0) && (
-              <div className="mb-6">
-                <p className="text-sm font-medium text-surface-300 mb-2">Actionable Improvements:</p>
-                <ul className="space-y-1">
-                  {(evalData.improvements || evalData.suggestions).map((s, i) => (
-                    <li key={i} className="text-sm text-surface-400 flex gap-2">
-                      <span className="text-primary-400">•</span>
-                      <span>{s}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {/* Evaluation Limitations */}
-            {evalData.evaluationLimitations?.length > 0 && (
-              <div className="p-3 rounded-lg bg-surface-800/40 border border-surface-700/30">
-                <p className="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1">
-                  Assessment Constraints & Limitations
-                </p>
-                <ul className="text-xs text-surface-400 list-disc list-inside space-y-0.5">
-                  {evalData.evaluationLimitations.map((lim, i) => (
-                    <li key={i}>{lim}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            </div>
           </div>
 
-          {evaluation?.isFollowUpGenerated && (
-            <div className="mb-4 p-3.5 rounded-xl bg-primary-950/40 border border-primary-500/40 text-center text-xs text-primary-200">
-              ⚡ <strong>Adaptive Deep-Dive Triggered:</strong> A contextual follow-up question has been dynamically added to explore your response.
+          {/* ── 2. Overall Score & Executive Feedback Card ── */}
+          <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 sm:p-8 shadow-xs">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 pb-6 border-b border-surface-200 dark:border-surface-800">
+              <div>
+                <span className="text-xs uppercase tracking-wider font-bold text-[#64748B] dark:text-surface-400 block mb-1">
+                  Overall Score (Backend Weighted)
+                </span>
+                <div className="flex items-baseline gap-2">
+                  <span className={`text-5xl sm:text-6xl font-display font-extrabold ${getScoreColor(evalData.score)}`}>
+                    {evalData.score ?? 0}
+                  </span>
+                  <span className="text-xl sm:text-2xl font-bold text-[#64748B] dark:text-surface-500">
+                    / 10
+                  </span>
+                  {evalData.rawWeightedScore !== undefined && evalData.rawWeightedScore !== evalData.score && (
+                    <span className="text-xs font-mono px-2 py-0.5 rounded bg-surface-100 dark:bg-surface-800 text-[#64748B] dark:text-surface-400 border border-surface-200 dark:border-surface-700">
+                      Raw: {evalData.rawWeightedScore}/10
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Confidence methodology explanation */}
+              {evalData.confidenceExplanation && (
+                <div className="sm:max-w-md bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700/60 rounded-xl p-3 text-left">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#172033] dark:text-surface-200 mb-1">
+                    <HiOutlineInformationCircle className="w-3.5 h-3.5 text-primary-500 shrink-0" />
+                    <span>Evidence-Based Confidence Audit</span>
+                  </div>
+                  <p className="text-[11px] text-[#475569] dark:text-surface-300 leading-relaxed">
+                    {evalData.confidenceExplanation}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Executive feedback callout */}
+            <div className="mt-5">
+              <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400 block mb-1.5">
+                Evaluator Assessment Summary
+              </span>
+              <p className="text-sm sm:text-base text-[#1E293B] dark:text-surface-100 leading-relaxed font-normal">
+                {evalData.overallFeedback || evalData.feedback || 'Answer evaluated.'}
+              </p>
+            </div>
+          </div>
+
+          {/* ── 3. Rubric Score Cards (Dimension-wise Weighted Scores) ── */}
+          {hasCriteria ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-[#172033] dark:text-white flex items-center gap-2">
+                  <span>Dimension-Wise Rubric Scores</span>
+                  <span className="text-xs font-normal text-[#64748B] dark:text-surface-400">
+                    ({evalData.criteria.length} criteria evaluated)
+                  </span>
+                </h3>
+                <span className="text-xs text-[#64748B] dark:text-surface-400 font-mono">
+                  Fixed Weighting: 100% Total
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {evalData.criteria.map((c) => {
+                  const pct = Math.round(c.weight * 100);
+                  const barColor =
+                    c.score >= 8.0 ? 'bg-emerald-500' :
+                    c.score >= 6.0 ? 'bg-amber-500' : 'bg-rose-500';
+
+                  return (
+                    <div
+                      key={c.name}
+                      className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-xl p-4 shadow-xs flex flex-col justify-between hover:border-surface-300 dark:hover:border-surface-700 transition-all"
+                    >
+                      <div>
+                        <div className="flex justify-between items-start gap-2 mb-2">
+                          <span className="text-xs font-bold text-[#172033] dark:text-white leading-snug">
+                            {c.label}
+                          </span>
+                          <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-surface-100 dark:bg-surface-800 text-[#475569] dark:text-surface-300 border border-surface-200 dark:border-surface-700 shrink-0">
+                            Weight {pct}%
+                          </span>
+                        </div>
+
+                        {/* Score display & dynamic progress bar */}
+                        <div className="space-y-1.5 mb-2.5">
+                          <div className="flex justify-between items-baseline">
+                            <span className={`text-lg font-bold font-display ${getScoreColor(c.score)}`}>
+                              {c.score}/10
+                            </span>
+                            <span className="text-[11px] font-mono text-[#64748B] dark:text-surface-400">
+                              Contribution: {c.weightedScore !== undefined ? c.weightedScore : Math.round(c.score * c.weight * 100) / 100} pts
+                            </span>
+                          </div>
+
+                          <div className="w-full bg-surface-100 dark:bg-surface-800 h-2 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${barColor} transition-all duration-500`}
+                              style={{ width: `${Math.min(100, Math.max(5, c.score * 10))}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Dimension feedback */}
+                        <p className="text-xs text-[#475569] dark:text-surface-300 leading-relaxed mb-3">
+                          {c.feedback}
+                        </p>
+                      </div>
+
+                      {/* Criterion specific verified quote */}
+                      {Array.isArray(c.evidence) && c.evidence.length > 0 && (
+                        <div className="pt-2 border-t border-surface-100 dark:border-surface-800">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] dark:text-surface-400 mb-0.5">
+                            Verified Citation
+                          </p>
+                          <p className="text-[11px] italic text-[#334155] dark:text-surface-300 line-clamp-2">
+                            "{c.evidence[0]}"
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-3">
+              {['relevance', 'clarity', 'completeness'].map((k) => (
+                <div key={k} className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-xl p-4 text-center">
+                  <p className="text-xs text-[#64748B] dark:text-surface-400 capitalize mb-1">{k}</p>
+                  <p className={`text-xl font-bold ${getScoreColor(evalData[k])}`}>{evalData[k] ?? 0}/10</p>
+                </div>
+              ))}
             </div>
           )}
 
-          <button onClick={handleNext} className="btn-primary w-full py-3 text-base flex items-center justify-center gap-2">
-            {evaluation?.isLastQuestion ? 'Complete Interview' : 'Next Question'} <HiOutlineArrowRight/>
-          </button>
+          {/* ── 4. Concept Analysis (Correct, Missing, Incorrect) ── */}
+          {(evalData.correctConcepts?.length > 0 || evalData.missingConcepts?.length > 0 || evalData.incorrectConcepts?.length > 0) && (
+            <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 shadow-xs space-y-4">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-[#172033] dark:text-white">
+                Concept Coverage & Gap Detection
+              </h3>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {/* Correct Concepts */}
+                {evalData.correctConcepts?.length > 0 && (
+                  <div className="bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-xl p-4">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider mb-2.5">
+                      <HiOutlineCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>Correct Concepts ({evalData.correctConcepts.length})</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {evalData.correctConcepts.map((cc, i) => (
+                        <span
+                          key={i}
+                          className="text-xs px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 dark:bg-emerald-900/60 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700/60 font-medium inline-flex items-center gap-1"
+                        >
+                          <span className="font-bold text-emerald-700 dark:text-emerald-300">✓</span>
+                          <span>{cc}</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Missing Concepts */}
+                {evalData.missingConcepts?.length > 0 && (
+                  <div className="bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-xl p-4">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider mb-2.5">
+                      <HiOutlineExclamationCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                      <span>Missing Concepts ({evalData.missingConcepts.length})</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {evalData.missingConcepts.map((mc, i) => (
+                        <span
+                          key={i}
+                          className="text-xs px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200 border border-amber-300 dark:border-amber-700/60 font-medium inline-flex items-center gap-1"
+                        >
+                          <span className="font-bold text-amber-700 dark:text-amber-300">⚠</span>
+                          <span>{mc}</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Incorrect Concepts / Misconceptions */}
+                {evalData.incorrectConcepts?.length > 0 && (
+                  <div className="bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 rounded-xl p-4">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-rose-800 dark:text-rose-300 uppercase tracking-wider mb-2.5">
+                      <HiOutlineX className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                      <span>Misconceptions ({evalData.incorrectConcepts.length})</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {evalData.incorrectConcepts.map((ic, i) => (
+                        <span
+                          key={i}
+                          className="text-xs px-2.5 py-1 rounded-lg bg-rose-100 text-rose-900 dark:bg-rose-900/60 dark:text-rose-200 border border-rose-300 dark:border-rose-700/60 font-medium inline-flex items-center gap-1"
+                        >
+                          <span className="font-bold text-rose-700 dark:text-rose-300">✕</span>
+                          <span>{ic}</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ── 5. Candidate Supporting Evidence Panel ── */}
+          {evalData.supportingEvidence?.length > 0 && (
+            <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-[#172033] dark:text-white flex items-center gap-2">
+                  <HiOutlineDocumentText className="w-4 h-4 text-primary-500" />
+                  <span>Candidate Supporting Evidence Excerpts</span>
+                </h3>
+                <span className="text-xs text-[#64748B] dark:text-surface-400">
+                  {evalData.supportingEvidence.length} verified {evalData.supportingEvidence.length === 1 ? 'citation' : 'citations'}
+                </span>
+              </div>
+              <p className="text-xs text-[#64748B] dark:text-surface-400">
+                Direct quotes extracted from your submitted response and verified by our automated scoring pipeline:
+              </p>
+
+              <div className="space-y-2.5">
+                {evalData.supportingEvidence.map((ev, i) => (
+                  <div
+                    key={i}
+                    className="bg-surface-50 dark:bg-surface-800/60 border-l-4 border-l-primary-500 dark:border-l-primary-400 border-y border-r border-surface-200 dark:border-surface-700/50 rounded-r-xl p-3.5 shadow-xs"
+                  >
+                    <p className="text-xs sm:text-sm text-[#334155] dark:text-surface-200 italic font-serif leading-relaxed">
+                      "{ev}"
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ── 6. Benchmark Reference Answer (Collapsible with toggle) ── */}
+          {evalData.suggestedReferenceAnswer && (
+            <div className="bg-white dark:bg-surface-900 border border-primary-200 dark:border-primary-800/80 rounded-2xl p-6 shadow-xs space-y-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  <HiOutlineSparkles className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+                  <h3 className="text-sm font-bold uppercase tracking-wider text-primary-900 dark:text-primary-300">
+                    Suggested Reference Benchmark Answer
+                  </h3>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsRefExpanded((prev) => !prev)}
+                  className="text-xs font-semibold text-primary-700 hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-50 hover:bg-primary-100 dark:bg-primary-950/60 dark:hover:bg-primary-900/60 border border-primary-200 dark:border-primary-800 transition-colors"
+                >
+                  <span>{isRefExpanded ? 'Hide Reference Answer' : 'Show Reference Benchmark Answer'}</span>
+                  {isRefExpanded ? <HiOutlineChevronUp className="w-4 h-4" /> : <HiOutlineChevronDown className="w-4 h-4" />}
+                </button>
+              </div>
+
+              {isRefExpanded ? (
+                <div className="mt-3 p-4 sm:p-5 rounded-xl bg-surface-50 dark:bg-surface-950/80 border border-surface-200 dark:border-surface-800 animate-fade-in">
+                  <div className="text-xs sm:text-sm text-[#334155] dark:text-surface-200 font-sans leading-relaxed whitespace-pre-wrap">
+                    {evalData.suggestedReferenceAnswer}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-[#64748B] dark:text-surface-400 line-clamp-2">
+                  {evalData.suggestedReferenceAnswer}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* ── 7. Actionable Improvements & Next Steps ── */}
+          {(evalData.improvements?.length > 0 || evalData.suggestions?.length > 0) && (
+            <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 shadow-xs space-y-3">
+              <div className="flex items-center gap-2">
+                <HiOutlineLightBulb className="w-5 h-5 text-amber-500" />
+                <h3 className="text-sm font-bold uppercase tracking-wider text-[#172033] dark:text-white">
+                  Actionable Recommendations & Targeted Improvements
+                </h3>
+              </div>
+
+              <div className="space-y-2.5">
+                {(evalData.improvements || evalData.suggestions).map((item, i) => (
+                  <div
+                    key={i}
+                    className="flex items-start gap-3 p-3 rounded-xl bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700/50 text-xs sm:text-sm text-[#334155] dark:text-surface-200"
+                  >
+                    <span className="w-5 h-5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950/80 dark:text-amber-300 font-bold text-xs flex items-center justify-center shrink-0 border border-amber-300 dark:border-amber-700/60">
+                      {i + 1}
+                    </span>
+                    <span className="leading-relaxed">{item}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ── 8. Assessment Constraints & Limitations ── */}
+          {evalData.evaluationLimitations?.length > 0 && (
+            <div className="bg-surface-50 dark:bg-surface-900/60 border border-surface-200 dark:border-surface-800 rounded-xl p-4 text-left">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#64748B] dark:text-surface-400 uppercase tracking-wider mb-1.5">
+                <HiOutlineInformationCircle className="w-4 h-4 text-surface-500" />
+                <span>Assessment Constraints & Limitations</span>
+              </div>
+              <ul className="text-xs text-[#64748B] dark:text-surface-400 space-y-1 list-disc list-inside">
+                {evalData.evaluationLimitations.map((lim, i) => (
+                  <li key={i}>{lim}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* ── 9. Contextual Follow-Up Indicator ── */}
+          {evaluation?.isFollowUpGenerated && (
+            <div className="p-4 sm:p-5 rounded-2xl bg-blue-50/90 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/80 text-left shadow-xs">
+              <div className="flex items-center gap-2 mb-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900 dark:text-blue-300">
+                  Adaptive Deep-Dive Follow-Up Calibrated
+                </h4>
+              </div>
+              <p className="text-xs sm:text-sm text-[#1E3A5F] dark:text-surface-200 mb-2 leading-relaxed">
+                The interview engine generated a contextual follow-up question to probe deeper into your technical response.
+              </p>
+              {evaluation.followUpDetails && (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  {evaluation.followUpDetails.strategy && (
+                    <span className="px-2.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-300 font-mono text-[11px] border border-blue-200 dark:border-blue-800 font-semibold">
+                      Strategy: {evaluation.followUpDetails.strategy}
+                    </span>
+                  )}
+                  {evaluation.followUpDetails.targetDifficulty && (
+                    <span className="px-2.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-300 font-mono text-[11px] border border-blue-200 dark:border-blue-800 capitalize">
+                      Target: {evaluation.followUpDetails.targetDifficulty}
+                    </span>
+                  )}
+                  {evaluation.followUpDetails.reason && (
+                    <span className="text-[#64748B] dark:text-surface-400 text-xs">
+                      Focus: {evaluation.followUpDetails.reason}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ── 10. Navigation Actions ── */}
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={handleNext}
+              className="btn-primary w-full py-4 text-base font-semibold flex items-center justify-center gap-2 shadow-sm hover:shadow transition-all"
+            >
+              <span>
+                {evaluation?.isLastQuestion
+                  ? 'Complete Interview & View Final Report'
+                  : evaluation?.isFollowUpGenerated
+                  ? 'Proceed to Adaptive Follow-Up Question'
+                  : 'Next Question'}
+              </span>
+              <HiOutlineArrowRight className="w-5 h-5" />
+            </button>
+          </div>
         </div>
       </div>
     );

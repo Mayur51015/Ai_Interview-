@@ -276,8 +276,8 @@ export default function DashboardHeader({
   const initial = displayName.charAt(0).toUpperCase();
   const avatarUrl = user?.avatar_url || user?.user_metadata?.avatar_url;
 
-  // Settings Route based on canonical role
-  const settingsRoute = normalizedRole === 'ADMIN' ? '/admin/settings' : '/profile';
+  // Settings Route for user account settings
+  const settingsRoute = '/settings';
 
   const filteredNotifications = notifFilter === 'unread'
     ? notifications.filter((n) => !n.isRead)
@@ -583,6 +583,18 @@ export default function DashboardHeader({
                     <Settings className="w-4 h-4 text-surface-400" />
                     <span>Settings</span>
                   </Link>
+
+                  {normalizedRole === 'ADMIN' && (
+                    <Link
+                      to="/admin/settings"
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-2.5 px-3.5 py-2 text-surface-700 dark:text-surface-300 hover:bg-surface-50 dark:hover:bg-surface-800 hover:text-surface-900 dark:hover:text-white transition-colors"
+                      role="menuitem"
+                    >
+                      <Shield className="w-4 h-4 text-surface-400" />
+                      <span>Platform Settings</span>
+                    </Link>
+                  )}
                 </div>
 
                 {/* Divider */}

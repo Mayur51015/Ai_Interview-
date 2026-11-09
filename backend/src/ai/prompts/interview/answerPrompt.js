@@ -60,6 +60,8 @@ ${criteriaInstructions}
 3. **Empty or Brief Answers:** If the candidate provided an empty, non-responsive, or trivial answer (e.g., "idk", "asdf"), award 0-1 scores on relevant criteria, list all expected topics under missingConcepts, provide empty supportingEvidence, and set evaluationLimitations explaining the lack of candidate input.
 4. **Independent Dimension Scoring:** Score each criterion independently from 0.0 to 10.0 based on its specific guidelines. Do not conflate technical correctness with communication clarity.
 5. **No Weight Tampering:** You are scoring the criteria from 0.0 to 10.0 only. The backend computes the final weighted score independently.
+6. **Actionable & Specific Improvements:** Provide concrete, specific suggestions that directly target missing concepts or identified misconceptions. When evaluating technical questions, provide concise actionable patterns or architectural corrections. Avoid generic boilerplate ("Good job", "Study more").
+7. **Suggested Reference Benchmark:** The suggestedReferenceAnswer must be a structured benchmark response that directly answers the specific interview question with technical depth, correct syntax/idioms, and practical considerations.
 
 ### OUTPUT JSON SCHEMA
 Return a single valid JSON object strictly matching this schema:

@@ -64,6 +64,15 @@ export const profileAPI = {
   updateProfile: (data) => api.put('/profiles/me', data),
 };
 
+export const settingsAPI = {
+  getSettings: () => api.get('/users/settings'),
+  updateSettings: (data) => api.patch('/users/settings', data),
+  updateAccount: (data) => api.put('/users/account', data),
+  changePassword: (data) => api.post('/users/change-password', data),
+  exportData: () => api.post('/users/export-data'),
+  deleteAccount: (data) => api.delete('/users/account', { data }),
+};
+
 export const resumeAPI = {
   upload: (formData) => api.post('/resume/upload', formData),
   getLatest: () => api.get('/resume/latest'),

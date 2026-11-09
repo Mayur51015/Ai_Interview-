@@ -159,6 +159,7 @@ class AnswerEvaluator {
     return {
       rubricType: rubric.id,
       score: 0.0,
+      rawWeightedScore: 0.0,
       criteria,
       supportingEvidence: [],
       correctConcepts: [],
@@ -170,8 +171,9 @@ class AnswerEvaluator {
           (expectedTopics.length > 0 ? expectedTopics.join(', ') : 'stated in the question'),
       ],
       suggestedReferenceAnswer: idealAnswer || 'A structured response explaining the core principles and practical examples.',
-      confidence: 1.0,
+      confidence: 0.95,
       confidenceLevel: 'high',
+      confidenceExplanation: 'Deterministic assessment: Candidate submitted an empty response, allowing unambiguous 0.0 scoring across all rubric criteria.',
       evaluationLimitations: ['No answer text submitted by candidate; automated evaluation scored zero.'],
       requiresHumanReview: false,
       reviewReason: '',
@@ -203,6 +205,7 @@ class AnswerEvaluator {
     return {
       rubricType: rubric.id,
       score: 0.0,
+      rawWeightedScore: 0.0,
       criteria,
       supportingEvidence: [],
       correctConcepts: [],
@@ -215,6 +218,7 @@ class AnswerEvaluator {
       suggestedReferenceAnswer: idealAnswer || 'A structured response covering the foundational concepts.',
       confidence: 0.95,
       confidenceLevel: 'high',
+      confidenceExplanation: 'Deterministic assessment: Candidate indicated lack of knowledge or submitted a non-responsive fragment, allowing unambiguous 0.0 scoring.',
       evaluationLimitations: ['Non-responsive fragment provided; unable to assess technical or behavioral depth.'],
       requiresHumanReview: false,
       reviewReason: '',
@@ -225,6 +229,103 @@ class AnswerEvaluator {
       suggestions: ['Attempt to structure a response even when uncertain of the full answer.'],
       keyTopicsCovered: [],
       keyTopicsMissed: expectedTopics,
+    };
+  }
+
+  /**
+   * Multi-factor evidence-based confidence methodology.
+   * Replaces naive model self-reports with empirical signals:
+   * 1. Word count & answer depth
+   * 2. Evidence verifiability (citations that actually match candidate text)
+   * 3. Rubric criteria completeness
+   * 4. Score vs misconception divergence
+   * 5. Adversarial input detection
+   */
+  _computeConfidenceMetrics({
+    wordCount,
+    verifiedEvidenceCount,
+    rawEvidenceCount,
+    criteriaCount,
+    finalScore,
+    incorrectConceptsCount,
+    isAdversarial,
+    rawLlmConfidence,
+  }) {
+    let empiricalScore = 0.85;
+    const explanations = [];
+
+    // Factor 1: Answer length & depth
+    if (wordCount < 10) {
+      empiricalScore -= 0.35;
+      explanations.push(`Extremely brief answer (${wordCount} words) severely limits assessment of depth.`);
+    } else if (wordCount < 20) {
+      empiricalScore -= 0.20;
+      explanations.push(`Brief answer (${wordCount} words) provides limited technical context.`);
+    } else if (wordCount < 40) {
+      empiricalScore -= 0.08;
+      explanations.push(`Moderate length answer (${wordCount} words).`);
+    } else {
+      empiricalScore += 0.05;
+      explanations.push(`Substantive answer (${wordCount} words) provides ample evaluative text.`);
+    }
+
+    // Factor 2: Evidence verifiability
+    if (rawEvidenceCount > 0 && verifiedEvidenceCount === 0) {
+      empiricalScore -= 0.25;
+      explanations.push('Model citations could not be verified against actual candidate answer.');
+    } else if (rawEvidenceCount > 0 && verifiedEvidenceCount < rawEvidenceCount) {
+      empiricalScore -= 0.10;
+      explanations.push(`${verifiedEvidenceCount}/${rawEvidenceCount} citations verified directly in answer text.`);
+    } else if (verifiedEvidenceCount >= 2) {
+      empiricalScore += 0.05;
+      explanations.push(`${verifiedEvidenceCount} direct textual citations verified in candidate answer.`);
+    }
+
+    // Factor 3: Rubric criteria completeness
+    if (criteriaCount < 3) {
+      empiricalScore -= 0.15;
+      explanations.push(`Only ${criteriaCount} criteria evaluated.`);
+    } else if (criteriaCount >= 4) {
+      empiricalScore += 0.05;
+      explanations.push(`Comprehensive ${criteriaCount}-criterion rubric evaluation.`);
+    }
+
+    // Factor 4: Score vs misconception divergence
+    if (finalScore >= 7.5 && incorrectConceptsCount >= 2) {
+      empiricalScore -= 0.25;
+      explanations.push(`Score divergence: High score (${finalScore}/10) awarded despite ${incorrectConceptsCount} identified misconceptions.`);
+    } else if (finalScore >= 8.5 && incorrectConceptsCount >= 1) {
+      empiricalScore -= 0.15;
+      explanations.push(`Score divergence: High score (${finalScore}/10) with an identified misconception.`);
+    }
+
+    // Factor 5: Adversarial input detection
+    if (isAdversarial) {
+      empiricalScore = 0.25;
+      explanations.push('Adversarial prompt injection pattern detected.');
+    }
+
+    // Factor 6: Blend empirical confidence (75%) with safe LLM confidence (25%)
+    const safeLlm = safeConfidence(rawLlmConfidence, 0.85);
+    let blended = (empiricalScore * 0.75) + (safeLlm * 0.25);
+
+    // Hard ceiling for brief answers: no brief answer should ever have high confidence
+    if (wordCount < 15 && blended > 0.68) {
+      blended = 0.65;
+    }
+    if (isAdversarial) {
+      blended = Math.min(blended, 0.30);
+    }
+
+    // Clamp between 0.15 and 0.98, rounded to 2 decimal places
+    const finalConfidence = Math.round(Math.max(0.15, Math.min(0.98, blended)) * 100) / 100;
+    const confidenceLevel = finalConfidence >= 0.80 ? 'high' : finalConfidence >= 0.60 ? 'medium' : 'low';
+    const confidenceExplanation = explanations.join(' ');
+
+    return {
+      confidence: finalConfidence,
+      confidenceLevel,
+      confidenceExplanation,
     };
   }
 
@@ -253,7 +354,7 @@ class AnswerEvaluator {
         const rawEvidence = Array.isArray(item?.evidence) ? item.evidence : [];
         const verifiedEvidence = verifyEvidenceAgainstAnswer(rawEvidence, answerText);
 
-        const weighted = Math.round(criterionScore * criterion.weight * 100) / 100;
+        const weighted = Math.round((criterionScore * criterion.weight + Number.EPSILON) * 100) / 100;
         calculatedTotal += criterionScore * criterion.weight;
 
         criteriaList.push({
@@ -268,6 +369,7 @@ class AnswerEvaluator {
       }
 
       // Backend calculated weighted score (rounded to 1 decimal place)
+      const rawWeightedScore = Math.round(calculatedTotal * 1000) / 1000;
       const finalScore = Math.max(0, Math.min(10, Math.round(calculatedTotal * 10) / 10));
 
       // ── Supporting evidence validation (prevent hallucinated citations) ──
@@ -297,9 +399,26 @@ class AnswerEvaluator {
           ? result.suggestions.map((s) => String(s).trim()).filter(Boolean)
           : [];
 
-      // ── Confidence & Uncertainty ─────────────────────────────────────────
-      let confidence = safeConfidence(result.confidence, 0.85);
-      let confidenceLevel = result.confidenceLevel || (confidence >= 0.8 ? 'high' : confidence >= 0.6 ? 'medium' : 'low');
+      // ── Confidence & Uncertainty (Multi-factor evidence-based) ───────────
+      const isAdversarial = detectAdversarialInput(answerText);
+      const totalCriteriaEvidence = criteriaList.reduce((acc, c) => acc + (Array.isArray(c.evidence) ? c.evidence.length : 0), 0);
+      const rawEvidenceCount = totalCriteriaEvidence + rawSupportingEvidence.length;
+      const verifiedEvidenceCount = totalCriteriaEvidence + verifiedSupportingEvidence.length;
+
+      const {
+        confidence,
+        confidenceLevel,
+        confidenceExplanation,
+      } = this._computeConfidenceMetrics({
+        wordCount,
+        verifiedEvidenceCount,
+        rawEvidenceCount,
+        criteriaCount: criteriaList.length,
+        finalScore,
+        incorrectConceptsCount: incorrectConcepts.length,
+        isAdversarial,
+        rawLlmConfidence: result.confidence,
+      });
 
       // ── Limitations Identification ───────────────────────────────────────
       const evaluationLimitations = Array.isArray(result.evaluationLimitations)
@@ -308,10 +427,6 @@ class AnswerEvaluator {
 
       if (wordCount < 15) {
         evaluationLimitations.push('Brief answer (< 15 words) limits assessment of practical depth and technical nuance.');
-        if (confidence > 0.7) {
-          confidence = 0.65;
-          confidenceLevel = 'medium';
-        }
       }
 
       // ── Human Review Flagging ────────────────────────────────────────────
@@ -319,7 +434,7 @@ class AnswerEvaluator {
       let reviewReason = typeof result.reviewReason === 'string' ? result.reviewReason.trim() : '';
 
       // Auto-trigger human review if adversarial pattern detected
-      if (detectAdversarialInput(answerText)) {
+      if (isAdversarial) {
         requiresHumanReview = true;
         reviewReason = 'Potential adversarial prompt injection pattern detected in candidate answer text.';
         evaluationLimitations.push('Answer contained suspicious prompt injection keywords.');
@@ -351,6 +466,7 @@ class AnswerEvaluator {
       return {
         rubricType: rubric.id,
         score: finalScore,
+        rawWeightedScore,
         criteria: criteriaList,
         supportingEvidence: verifiedSupportingEvidence,
         correctConcepts,
@@ -361,6 +477,7 @@ class AnswerEvaluator {
         suggestedReferenceAnswer,
         confidence,
         confidenceLevel,
+        confidenceExplanation,
         evaluationLimitations,
         requiresHumanReview,
         reviewReason,

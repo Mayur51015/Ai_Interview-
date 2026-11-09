@@ -302,11 +302,11 @@ export default function Sidebar({
             {/* Action Icons: Settings & Logout */}
             <div className="flex items-center gap-1 shrink-0">
               <Link
-                to="/profile"
+                to="/settings"
                 onClick={() => setMobileOpen && setMobileOpen(false)}
                 className="p-1.5 text-[#64748B] hover:text-[#2563EB] dark:hover:text-blue-400 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-700 transition-colors"
-                title="Profile & Settings"
-                aria-label="Profile & Settings"
+                title="Account Settings"
+                aria-label="Account Settings"
               >
                 <Settings className="w-4 h-4" />
               </Link>

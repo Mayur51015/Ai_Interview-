@@ -34,6 +34,7 @@ const LiveInterviewPage = lazy(() => import('./pages/LiveInterviewPage'));
 const HrSimulatorPage = lazy(() => import('./pages/HrSimulatorPage'));
 const CommunityPage = lazy(() => import('./pages/CommunityPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const ResumePage = lazy(() => import('./pages/ResumePage'));
 const RecruiterOnboardingPage = lazy(() => import('./pages/RecruiterOnboardingPage'));
 const EvaluationReportPage = lazy(() => import('./pages/EvaluationReportPage'));
@@ -289,6 +290,22 @@ export default function App() {
                 }
               />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route
+                path="/settings"
+                element={
+                  <ProtectedRoute>
+                    <SettingsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/settings/:section"
+                element={
+                  <ProtectedRoute>
+                    <SettingsPage />
+                  </ProtectedRoute>
+                }
+              />
               <Route path="/recruiter/onboarding" element={<RecruiterOnboardingPage />} />
               <Route path="/reports" element={<EvaluationReportPage />} />
               <Route path="/reports/:requestId" element={<EvaluationReportPage />} />
