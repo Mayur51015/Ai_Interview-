@@ -91,6 +91,19 @@ class InterviewController {
   }
 
   /**
+   * GET /api/v1/interviews/active
+   * Get candidate's currently active interview session if any
+   */
+  async getActiveInterview(req, res, next) {
+    try {
+      const active = await interviewService.getActiveInterview(req.user._id);
+      return ApiResponse.success(res, 200, 'Active interview status retrieved', { active });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
    * GET /api/v1/interviews/:id
    * Get a single interview by ID
    */

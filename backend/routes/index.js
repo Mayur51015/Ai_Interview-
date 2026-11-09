@@ -14,7 +14,6 @@ const communityRoutes = require('./community.routes');
 const profileRoutes = require('./profile.routes');
 const resumeRoutes = require('./resume.routes');
 const aiRoutes = require('./ai.routes');
-const codeRoutes = require('./code.routes');
 const hrRoutes = require('./hr.routes');
 const fileRoutes = require('./file.routes');
 const recruiterRoutes = require('./recruiter.routes');
@@ -59,7 +58,6 @@ router.get('/health', async (req, res) => {
 router.use('/auth', authRoutes);
 router.use('/interviews', interviewRoutes);
 router.use('/live', liveRoutes);
-router.use('/code', codeRoutes);
 router.use('/hr', hrRoutes);
 router.use('/progress', progressRoutes);
 router.use('/community', communityRoutes);

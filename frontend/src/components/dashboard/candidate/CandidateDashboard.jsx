@@ -171,8 +171,13 @@ export default function CandidateDashboard({
           <SkillIntelligenceHub />
         </div>
 
-        {/* Right Column (5 cols): Resume ATS Card & Upcoming Scheduled Sessions */}
+        {/* Right Column (5 cols): Skill Performance, Resume ATS Card & Upcoming Scheduled Sessions */}
         <div className="lg:col-span-5 space-y-6">
+          <SkillPerformance
+            categories={dashboardData?.categoryPerformance}
+            loading={loading && !dashboardData}
+          />
+
           <ResumeATSCard
             resumeAnalysis={resumeAnalysis}
             loading={loading && !resumeAnalysis}

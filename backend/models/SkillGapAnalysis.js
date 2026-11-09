@@ -31,10 +31,10 @@ const recommendationItemSchema = new mongoose.Schema(
     targetPlatformModule: {
       type: String,
       enum: ['coding_playground', 'technical_interview', 'hr_simulator', 'resume_builder', 'general'],
-      default: 'coding_playground',
+      default: 'technical_interview',
       required: true,
     },
-    actionUrl: { type: String, default: '/playground', required: true },
+    actionUrl: { type: String, default: '/interview', required: true },
     rationale: { type: String, default: '' },
     prerequisites: [{ type: String }],
   },

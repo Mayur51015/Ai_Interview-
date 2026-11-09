@@ -71,6 +71,13 @@ router.get(
   interviewController.listInterviews
 );
 
+// Get active in-progress interview session (if any)
+router.get(
+  '/active',
+  requirePermission('interview.read.own'),
+  interviewController.getActiveInterview
+);
+
 // Get a single interview by ID
 router.get(
   '/:id',

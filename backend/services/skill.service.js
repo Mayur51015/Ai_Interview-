@@ -114,29 +114,30 @@ class SkillService {
    */
   _sanitizeProfile(profile) {
     if (!profile) return null;
-    const competencies = profile.competencies || [];
+    const raw = typeof profile.toObject === 'function' ? profile.toObject() : profile;
+    const competencies = raw.competencies || [];
     return {
-      ...profile,
+      ...raw,
       competencies,
-      categoryBreakdown: profile.categoryBreakdown || [],
-      overallConfidence: Number(profile.overallConfidence ?? 0.8),
-      totalSkillsEvaluated: Number(profile.totalSkillsEvaluated ?? competencies.length),
+      categoryBreakdown: raw.categoryBreakdown || [],
+      overallConfidence: Number(raw.overallConfidence ?? 0.8),
+      totalSkillsEvaluated: Number(raw.totalSkillsEvaluated ?? competencies.length),
       demonstratedCount: Number(
-        profile.demonstratedCount ?? competencies.filter((c) => c.classification === 'DEMONSTRATED').length
+        raw.demonstratedCount ?? competencies.filter((c) => c.classification === 'DEMONSTRATED').length
       ),
       developingCount: Number(
-        profile.developingCount ?? competencies.filter((c) => c.classification === 'DEVELOPING').length
+        raw.developingCount ?? competencies.filter((c) => c.classification === 'DEVELOPING').length
       ),
       needsAssessmentCount: Number(
-        profile.needsAssessmentCount ?? competencies.filter((c) => c.classification === 'NEEDS_ASSESSMENT').length
+        raw.needsAssessmentCount ?? competencies.filter((c) => c.classification === 'NEEDS_ASSESSMENT').length
       ),
-      evidenceSummary: profile.evidenceSummary || {
+      evidenceSummary: raw.evidenceSummary || {
         codingSubmissionsCount: 0,
         interviewsCount: 0,
         projectsCount: 0,
         hasResume: false,
       },
-      disclaimer: profile.disclaimer || DEFAULT_DISCLAIMER,
+      disclaimer: raw.disclaimer || DEFAULT_DISCLAIMER,
     };
   }
 
@@ -145,16 +146,18 @@ class SkillService {
    */
   _sanitizeGapAnalysis(gap) {
     if (!gap) return null;
-    const evaluatedRequirements = gap.evaluatedRequirements || [];
+    const raw = typeof gap.toObject === 'function' ? gap.toObject() : gap;
+    const evaluatedRequirements = raw.evaluatedRequirements || [];
     const met = evaluatedRequirements.filter((r) => r.status === 'MET').length;
     const partial = evaluatedRequirements.filter((r) => r.status === 'PARTIALLY_MET').length;
     const critical = evaluatedRequirements.filter((r) => r.status === 'CRITICAL_GAP').length;
     const unassessed = evaluatedRequirements.filter((r) => r.status === 'UNASSESSED').length;
 
     return {
-      ...gap,
-      roleAlignmentScore: Number(gap.roleAlignmentScore ?? 0),
-      gapBreakdown: gap.gapBreakdown || {
+      ...raw,
+      targetRole: raw.targetRole,
+      roleAlignmentScore: Number(raw.roleAlignmentScore ?? 0),
+      gapBreakdown: raw.gapBreakdown || {
         totalRequiredSkills: evaluatedRequirements.length,
         metRequirementsCount: met,
         partialRequirementsCount: partial,
@@ -162,10 +165,10 @@ class SkillService {
         unassessedRequirementsCount: unassessed,
       },
       evaluatedRequirements,
-      recommendations: gap.recommendations || [],
-      executiveSummary: gap.executiveSummary || '',
-      actionPlanBrief: gap.actionPlanBrief || [],
-      disclaimer: gap.disclaimer || DEFAULT_DISCLAIMER,
+      recommendations: raw.recommendations || [],
+      executiveSummary: raw.executiveSummary || '',
+      actionPlanBrief: raw.actionPlanBrief || [],
+      disclaimer: raw.disclaimer || DEFAULT_DISCLAIMER,
     };
   }
 
@@ -285,7 +288,7 @@ class SkillService {
     if (userUuid) {
       try {
         const mySqlEvals = await mysqlService.query(
-          `SELECT ie.overall_score, ie.technical_score, ie.feedback, ir.target_role, ie.created_at
+          `SELECT ie.overall_score, ie.technical_score, ie.actionable_feedback AS feedback, ir.target_role, ie.created_at
            FROM interview_evaluations ie
            JOIN interview_requests ir ON ie.request_id = ir.id
            WHERE ie.fresher_id = ?
@@ -493,15 +496,22 @@ class SkillService {
       const skillName = rec.skill_name || rec.target_skill || rec.title || 'General Skill';
       const skillId = rec.skill_id || skillName.toLowerCase().replace(/[^a-z0-9]+/g, '_');
       const actionType = rec.action_type || 'CODING_CHALLENGE';
-      const actionUrl = rec.action_url || rec.suggested_resource?.route || '/playground';
+      let actionUrl = rec.action_url || rec.suggested_resource?.route || '/interview';
+      if (actionUrl === '/playground' || actionUrl === '/coding') {
+        actionUrl = '/interview';
+      }
 
       let targetModule = rec.target_platform_module;
-      if (!targetModule) {
-        if (actionUrl === '/playground' || actionType === 'CODING_CHALLENGE') targetModule = 'coding_playground';
-        else if (actionUrl === '/interview' || actionType === 'AI_MOCK_INTERVIEW') targetModule = 'technical_interview';
-        else if (actionType === 'HR_SIMULATOR') targetModule = 'hr_simulator';
-        else if (actionType === 'RESUME_ENHANCEMENT') targetModule = 'resume_builder';
-        else targetModule = 'coding_playground';
+      if (!targetModule || targetModule === 'coding_playground') {
+        if (actionUrl === '/interview' || actionType === 'CODING_CHALLENGE' || actionType === 'TECHNICAL_INTERVIEW' || actionType === 'AI_MOCK_INTERVIEW') {
+          targetModule = 'technical_interview';
+        } else if (actionType === 'HR_SIMULATOR') {
+          targetModule = 'hr_simulator';
+        } else if (actionType === 'RESUME_ENHANCEMENT') {
+          targetModule = 'resume_builder';
+        } else {
+          targetModule = 'technical_interview';
+        }
       }
 
       const suggestedAction = rec.suggested_action || rec.title || `Strengthen ${skillName}`;

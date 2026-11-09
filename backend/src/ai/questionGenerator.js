@@ -1,36 +1,35 @@
 const geminiClient = require('./geminiClient');
+const questionParser = require('./questionParser');
 const { buildInterviewQuestionPrompt } = require('./prompts/interview/questionPrompt');
 const ApiError = require('../../utils/apiError');
-
-const parseQuestions = (text) => {
-  try {
-    const jsonStart = text.indexOf('[');
-    const jsonEnd = text.lastIndexOf(']') + 1;
-    const payload = jsonStart !== -1 && jsonEnd !== -1 ? text.substring(jsonStart, jsonEnd) : text;
-    const questions = JSON.parse(payload);
-
-    if (!Array.isArray(questions)) {
-      throw new Error('Parsed questions are not an array');
-    }
-
-    return questions.map((item, index) => ({
-      questionText: item.questionText || item.prompt || 'No question generated',
-      expectedTopics: item.expectedTopics || [],
-      idealAnswer: item.idealAnswer || '',
-      difficulty: item.difficulty || 'beginner',
-      category: item.category || 'General',
-      questionNumber: index + 1,
-    }));
-  } catch (error) {
-    throw ApiError.internal('Failed to parse AI-generated interview questions');
-  }
-};
+const logger = require('../../utils/logger');
 
 class QuestionGenerator {
-  async generateInterviewQuestions({ category, role, difficulty = 'beginner', count = 5 }) {
+  /**
+   * Generates interview questions using Gemini with resilient parsing & normalization.
+   *
+   * @param {object} params - { category, role, difficulty, count }
+   * @returns {Promise<Array<object>>} - List of validated, schema-compliant question objects
+   */
+  async generateInterviewQuestions({ category = 'General', role = 'Software Engineer', difficulty = 'beginner', count = 5 }) {
     const prompt = buildInterviewQuestionPrompt({ category, role, difficulty, count });
-    const responseText = await geminiClient.generateProText({ prompt, temperature: 0.2, maxOutputTokens: 900 });
-    return parseQuestions(responseText);
+
+    let rawOutput;
+    try {
+      rawOutput = await geminiClient.generateJson({
+        prompt,
+        temperature: 0.2,
+        maxOutputTokens: 4096,
+      });
+    } catch (error) {
+      if (error instanceof ApiError) {
+        throw error;
+      }
+      logger.error('Gemini question generation call failed', { error: error.message });
+      throw ApiError.internal(`Failed to generate interview questions: ${error.message}`);
+    }
+
+    return questionParser.parseAndValidateQuestions(rawOutput, { category, role, difficulty, count });
   }
 }
 

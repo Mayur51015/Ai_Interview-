@@ -1,13 +1,13 @@
 # MaVi AI Interview Platform
 
-A full-stack, AI-powered interview preparation and technical assessment platform featuring live mock interviews, HR simulation, Monaco-based coding playground, resume analysis, and community discussions.
+A full-stack, AI-powered interview preparation and technical assessment platform featuring live mock interviews, HR simulation, resume intelligence & ATS analysis, skill intelligence gap detection, and community discussions.
 
 ---
 
 ## 🛠 Tech Stack
 
 - **Backend**: Node.js, Express, MongoDB (Mongoose), Socket.io, Google Gemini AI (`@google/generative-ai`), JWT authentication, Winston.
-- **Frontend**: React 19, Vite, Tailwind CSS, Monaco Editor, Recharts, React Router, Socket.io-client.
+- **Frontend**: React 19, Vite, Tailwind CSS, Recharts, React Router, Socket.io-client.
 
 ---
 

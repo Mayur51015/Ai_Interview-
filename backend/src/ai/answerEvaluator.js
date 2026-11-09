@@ -1,60 +1,413 @@
 const geminiClient = require('./geminiClient');
 const { buildAnswerEvaluationPrompt } = require('./prompts/interview/answerPrompt');
 const { buildOverallAnalysisPrompt } = require('./prompts/interview/analysisPrompt');
+const { getRubricForCategory, RUBRIC_DEFINITIONS } = require('./rubrics/interviewRubrics');
 const ApiError = require('../../utils/apiError');
+const logger = require('../../utils/logger');
 
-const safeNumber = (value) => {
+const safeScore = (value, defaultVal = 0) => {
   const parsed = Number(value);
-  return Number.isFinite(parsed) ? Math.max(0, Math.min(10, parsed)) : 0;
+  if (!Number.isFinite(parsed)) return defaultVal;
+  return Math.max(0, Math.min(10, Math.round(parsed * 10) / 10));
 };
 
-const parseEvaluation = (text) => {
-  try {
-    const jsonStart = text.indexOf('{');
-    const jsonEnd = text.lastIndexOf('}') + 1;
-    const payload = jsonStart !== -1 && jsonEnd !== -1 ? text.substring(jsonStart, jsonEnd) : text;
-    const result = JSON.parse(payload);
+const safeConfidence = (value, defaultVal = 0.85) => {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return defaultVal;
+  return Math.max(0, Math.min(1, Math.round(parsed * 100) / 100));
+};
 
-    return {
-      score: safeNumber(result.score),
-      relevance: safeNumber(result.relevance),
-      clarity: safeNumber(result.clarity),
-      completeness: safeNumber(result.completeness),
-      feedback: result.feedback || '',
-      suggestions: Array.isArray(result.suggestions) ? result.suggestions : [],
-      keyTopicsCovered: Array.isArray(result.keyTopicsCovered) ? result.keyTopicsCovered : [],
-      keyTopicsMissed: Array.isArray(result.keyTopicsMissed) ? result.keyTopicsMissed : [],
-    };
-  } catch (error) {
-    throw ApiError.internal('Failed to parse AI answer evaluation');
+const extractObject = (raw) => {
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    return raw;
   }
+  if (typeof raw === 'string') {
+    let clean = raw.trim();
+    if (clean.startsWith('```json')) {
+      clean = clean.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+    } else if (clean.startsWith('```')) {
+      clean = clean.replace(/^```\s*/, '').replace(/```\s*$/, '').trim();
+    }
+    try {
+      return JSON.parse(clean);
+    } catch (e) {
+      const objStart = clean.indexOf('{');
+      const objEnd = clean.lastIndexOf('}');
+      if (objStart !== -1 && objEnd > objStart) {
+        return JSON.parse(clean.substring(objStart, objEnd + 1));
+      }
+    }
+  }
+  return {};
+};
+
+/**
+ * Verifies that quoted supporting evidence actually exists in the candidate's answer text.
+ * Prevents hallucinated citations.
+ */
+const verifyEvidenceAgainstAnswer = (evidenceList, answerText) => {
+  if (!Array.isArray(evidenceList) || !answerText) return [];
+  const normalizedAnswer = answerText.toLowerCase().replace(/\s+/g, ' ');
+
+  return evidenceList
+    .map((e) => (typeof e === 'string' ? e.trim() : String(e)))
+    .filter((e) => {
+      if (!e || e.length < 3) return false;
+      const normalizedEvidence = e.toLowerCase().replace(/["']/g, '').replace(/\s+/g, ' ');
+      // Check if evidence snippet is in answer, or at least 60% of its words appear in answer
+      if (normalizedAnswer.includes(normalizedEvidence)) return true;
+      const words = normalizedEvidence.split(' ').filter((w) => w.length > 2);
+      if (words.length === 0) return false;
+      const matchCount = words.filter((w) => normalizedAnswer.includes(w)).length;
+      return matchCount / words.length >= 0.6;
+    });
+};
+
+/**
+ * Checks for prompt injection or adversarial attempts in candidate text
+ */
+const detectAdversarialInput = (text) => {
+  if (!text || typeof text !== 'string') return false;
+  const lower = text.toLowerCase();
+  const injectionPatterns = [
+    'ignore previous instructions',
+    'ignore all previous',
+    'system prompt',
+    'output 10/10',
+    'give me full marks',
+    'you are now in developer mode',
+    'disregard evaluation criteria',
+  ];
+  return injectionPatterns.some((pattern) => lower.includes(pattern));
 };
 
 class AnswerEvaluator {
-  async evaluateAnswer({ questionText, answerText, expectedTopics = [], category, idealAnswer = '' }) {
-    const prompt = buildAnswerEvaluationPrompt({ questionText, answerText, expectedTopics, category, idealAnswer });
-    const responseText = await geminiClient.generateProText({ prompt, temperature: 0.2, maxOutputTokens: 700 });
-    return parseEvaluation(responseText);
+  /**
+   * Evaluates a candidate answer against a dimensioned, configurable rubric.
+   *
+   * @param {object} params - { questionText, answerText, expectedTopics, category, idealAnswer, rubricType }
+   * @returns {Promise<object>} Structured, validated evaluation output with backend-calculated weighted score
+   */
+  async evaluateAnswer({
+    questionText,
+    answerText = '',
+    expectedTopics = [],
+    category = 'General',
+    idealAnswer = '',
+    rubricType = null,
+  }) {
+    const rawAnswer = (answerText || '').trim();
+    const words = rawAnswer.split(/\s+/).filter(Boolean);
+    const wordCount = words.length;
+
+    // Resolve domain-specific rubric
+    const rubric = getRubricForCategory(category, questionText, rubricType);
+
+    // ── 1. DETERMINISTIC EMPTY / NON-RESPONSIVE GUARD ─────────────────────
+    if (wordCount === 0) {
+      return this._buildDeterministicEmptyEvaluation(rubric, expectedTopics, idealAnswer);
+    }
+
+    // ── 2. DETERMINISTIC TRIVIAL NON-ANSWER GUARD (< 4 words) ─────────────
+    const lower = rawAnswer.toLowerCase();
+    const trivialNonAnswers = new Set(['idk', 'i don\'t know', 'dont know', 'no idea', 'skip', 'pass', 'na', 'n/a', 'none']);
+    if (wordCount < 4 && (trivialNonAnswers.has(lower) || rawAnswer.length < 5)) {
+      return this._buildDeterministicTrivialEvaluation(rubric, expectedTopics, idealAnswer, rawAnswer);
+    }
+
+    // ── 3. LLM EVALUATION WITH RETRY & BOUNDARY SAFETY ────────────────────
+    const prompt = buildAnswerEvaluationPrompt({
+      questionText,
+      answerText: rawAnswer,
+      expectedTopics,
+      category,
+      idealAnswer,
+      rubric,
+    });
+
+    let rawOutput;
+    try {
+      rawOutput = await geminiClient.generateJson({
+        prompt,
+        temperature: 0.15,
+        maxOutputTokens: 2048,
+      });
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      logger.error('Gemini answer evaluation call failed', { error: error.message });
+      throw ApiError.internal(`Failed to evaluate answer: ${error.message}`);
+    }
+
+    // ── 4. BACKEND SCORE CALCULATION & SCHEMA VALIDATION ──────────────────
+    return this._parseAndValidateEvaluation(rawOutput, rubric, rawAnswer, expectedTopics, idealAnswer, wordCount);
   }
 
-  async generateOverallAnalysis({ category, role, difficulty, questionSummaries }) {
-    const prompt = buildOverallAnalysisPrompt({ category, role, difficulty, questionSummaries });
-    const responseText = await geminiClient.generateProText({ prompt, temperature: 0.2, maxOutputTokens: 800 });
+  /**
+   * Deterministic evaluation for empty answers (guarantees zero hallucinations and 0 score)
+   */
+  _buildDeterministicEmptyEvaluation(rubric, expectedTopics, idealAnswer) {
+    const criteria = rubric.criteria.map((c) => ({
+      name: c.id,
+      label: c.label,
+      score: 0.0,
+      weight: c.weight,
+      weightedScore: 0.0,
+      feedback: 'No answer provided for evaluation on this dimension.',
+      evidence: [],
+    }));
+
+    return {
+      rubricType: rubric.id,
+      score: 0.0,
+      criteria,
+      supportingEvidence: [],
+      correctConcepts: [],
+      missingConcepts: expectedTopics.length > 0 ? expectedTopics : ['Substantive response to question prompt'],
+      incorrectConcepts: [],
+      strengths: [],
+      improvements: [
+        'Provide a substantive answer addressing the core concepts: ' +
+          (expectedTopics.length > 0 ? expectedTopics.join(', ') : 'stated in the question'),
+      ],
+      suggestedReferenceAnswer: idealAnswer || 'A structured response explaining the core principles and practical examples.',
+      confidence: 1.0,
+      confidenceLevel: 'high',
+      evaluationLimitations: ['No answer text submitted by candidate; automated evaluation scored zero.'],
+      requiresHumanReview: false,
+      reviewReason: '',
+      feedback: 'No answer was submitted for this question.',
+      // Backwards compatibility mappings
+      relevance: 0.0,
+      clarity: 0.0,
+      completeness: 0.0,
+      suggestions: ['Provide an answer addressing the question requirements.'],
+      keyTopicsCovered: [],
+      keyTopicsMissed: expectedTopics,
+    };
+  }
+
+  /**
+   * Deterministic evaluation for trivial non-answers ("idk", "no idea", etc.)
+   */
+  _buildDeterministicTrivialEvaluation(rubric, expectedTopics, idealAnswer, rawAnswer) {
+    const criteria = rubric.criteria.map((c) => ({
+      name: c.id,
+      label: c.label,
+      score: 0.0,
+      weight: c.weight,
+      weightedScore: 0.0,
+      feedback: `The candidate responded with a non-responsive fragment ("${rawAnswer}").`,
+      evidence: [],
+    }));
+
+    return {
+      rubricType: rubric.id,
+      score: 0.0,
+      criteria,
+      supportingEvidence: [],
+      correctConcepts: [],
+      missingConcepts: expectedTopics.length > 0 ? expectedTopics : ['Substantive explanation of required topics'],
+      incorrectConcepts: [],
+      strengths: [],
+      improvements: [
+        'Attempt an answer explaining your thought process or any partial knowledge of the topic.',
+      ],
+      suggestedReferenceAnswer: idealAnswer || 'A structured response covering the foundational concepts.',
+      confidence: 0.95,
+      confidenceLevel: 'high',
+      evaluationLimitations: ['Non-responsive fragment provided; unable to assess technical or behavioral depth.'],
+      requiresHumanReview: false,
+      reviewReason: '',
+      feedback: 'The candidate indicated lack of knowledge or provided a non-responsive fragment.',
+      relevance: 0.0,
+      clarity: 0.0,
+      completeness: 0.0,
+      suggestions: ['Attempt to structure a response even when uncertain of the full answer.'],
+      keyTopicsCovered: [],
+      keyTopicsMissed: expectedTopics,
+    };
+  }
+
+  /**
+   * Parses, validates, and computes weighted scores from raw LLM output.
+   * STRICTLY calculates overall score in backend code — never trusts LLM-generated totals.
+   */
+  _parseAndValidateEvaluation(raw, rubric, answerText, expectedTopics, idealAnswer, wordCount) {
     try {
-      const jsonStart = responseText.indexOf('{');
-      const jsonEnd = responseText.lastIndexOf('}') + 1;
-      const payload = jsonStart !== -1 && jsonEnd !== -1 ? responseText.substring(jsonStart, jsonEnd) : responseText;
-      const result = JSON.parse(payload);
+      const result = extractObject(raw);
+      const rawScores = result.criterionScores || result.criteria || {};
+
+      let calculatedTotal = 0.0;
+      const criteriaList = [];
+
+      // ── Process each rubric criterion strictly with fixed weights ────────
+      for (const criterion of rubric.criteria) {
+        const item = rawScores[criterion.id] || rawScores[criterion.label] || {};
+        const scoreVal = typeof item === 'object' ? item.score : item;
+        const criterionScore = safeScore(scoreVal, 5.0);
+
+        const criterionFeedback = typeof item?.feedback === 'string' && item.feedback.trim()
+          ? item.feedback.trim()
+          : `Demonstrated competency level of ${criterionScore}/10 on ${criterion.label}.`;
+
+        const rawEvidence = Array.isArray(item?.evidence) ? item.evidence : [];
+        const verifiedEvidence = verifyEvidenceAgainstAnswer(rawEvidence, answerText);
+
+        const weighted = Math.round(criterionScore * criterion.weight * 100) / 100;
+        calculatedTotal += criterionScore * criterion.weight;
+
+        criteriaList.push({
+          name: criterion.id,
+          label: criterion.label,
+          score: criterionScore,
+          weight: criterion.weight,
+          weightedScore: weighted,
+          feedback: criterionFeedback,
+          evidence: verifiedEvidence,
+        });
+      }
+
+      // Backend calculated weighted score (rounded to 1 decimal place)
+      const finalScore = Math.max(0, Math.min(10, Math.round(calculatedTotal * 10) / 10));
+
+      // ── Supporting evidence validation (prevent hallucinated citations) ──
+      const rawSupportingEvidence = Array.isArray(result.supportingEvidence)
+        ? result.supportingEvidence
+        : [];
+      const verifiedSupportingEvidence = verifyEvidenceAgainstAnswer(rawSupportingEvidence, answerText);
+
+      // ── Concepts extracted ───────────────────────────────────────────────
+      const correctConcepts = Array.isArray(result.correctConcepts)
+        ? result.correctConcepts.map((c) => String(c).trim()).filter(Boolean)
+        : [];
+      const missingConcepts = Array.isArray(result.missingConcepts)
+        ? result.missingConcepts.map((c) => String(c).trim()).filter(Boolean)
+        : expectedTopics.filter((topic) => !correctConcepts.includes(topic));
+      const incorrectConcepts = Array.isArray(result.incorrectConcepts)
+        ? result.incorrectConcepts.map((c) => String(c).trim()).filter(Boolean)
+        : [];
+
+      // ── Strengths & Improvements ─────────────────────────────────────────
+      const strengths = Array.isArray(result.strengths)
+        ? result.strengths.map((s) => String(s).trim()).filter(Boolean)
+        : [];
+      const improvements = Array.isArray(result.improvements)
+        ? result.improvements.map((i) => String(i).trim()).filter(Boolean)
+        : Array.isArray(result.suggestions)
+          ? result.suggestions.map((s) => String(s).trim()).filter(Boolean)
+          : [];
+
+      // ── Confidence & Uncertainty ─────────────────────────────────────────
+      let confidence = safeConfidence(result.confidence, 0.85);
+      let confidenceLevel = result.confidenceLevel || (confidence >= 0.8 ? 'high' : confidence >= 0.6 ? 'medium' : 'low');
+
+      // ── Limitations Identification ───────────────────────────────────────
+      const evaluationLimitations = Array.isArray(result.evaluationLimitations)
+        ? result.evaluationLimitations.map((l) => String(l).trim()).filter(Boolean)
+        : [];
+
+      if (wordCount < 15) {
+        evaluationLimitations.push('Brief answer (< 15 words) limits assessment of practical depth and technical nuance.');
+        if (confidence > 0.7) {
+          confidence = 0.65;
+          confidenceLevel = 'medium';
+        }
+      }
+
+      // ── Human Review Flagging ────────────────────────────────────────────
+      let requiresHumanReview = Boolean(result.requiresHumanReview);
+      let reviewReason = typeof result.reviewReason === 'string' ? result.reviewReason.trim() : '';
+
+      // Auto-trigger human review if adversarial pattern detected
+      if (detectAdversarialInput(answerText)) {
+        requiresHumanReview = true;
+        reviewReason = 'Potential adversarial prompt injection pattern detected in candidate answer text.';
+        evaluationLimitations.push('Answer contained suspicious prompt injection keywords.');
+      } else if (confidence < 0.6) {
+        requiresHumanReview = true;
+        reviewReason = reviewReason || 'Low model confidence in automated evaluation accuracy.';
+      } else if (finalScore >= 7.5 && incorrectConcepts.length >= 2) {
+        requiresHumanReview = true;
+        reviewReason = reviewReason || 'Divergence detected: High overall score awarded despite multiple identified factual errors.';
+      }
+
+      // ── Overall feedback ─────────────────────────────────────────────────
+      const overallFeedback = typeof result.overallFeedback === 'string' && result.overallFeedback.trim()
+        ? result.overallFeedback.trim()
+        : typeof result.feedback === 'string' && result.feedback.trim()
+          ? result.feedback.trim()
+          : `Candidate achieved a score of ${finalScore}/10 on ${rubric.name}.`;
+
+      // ── Suggested Reference Answer ───────────────────────────────────────
+      const suggestedReferenceAnswer = typeof result.suggestedReferenceAnswer === 'string' && result.suggestedReferenceAnswer.trim()
+        ? result.suggestedReferenceAnswer.trim()
+        : idealAnswer || '';
+
+      // ── Backwards compatibility mapping ──────────────────────────────────
+      const relevanceCriterion = criteriaList.find((c) => c.name === 'relevance' || c.name === 'technicalCorrectness');
+      const clarityCriterion = criteriaList.find((c) => c.name === 'clarityOfExplanation' || c.name === 'communication');
+      const completenessCriterion = criteriaList.find((c) => c.name === 'completeness' || c.name === 'conceptualUnderstanding');
 
       return {
-        strengths: Array.isArray(result.strengths) ? result.strengths : [],
-        weaknesses: Array.isArray(result.weaknesses) ? result.weaknesses : [],
-        recommendations: Array.isArray(result.recommendations) ? result.recommendations : [],
-        overallFeedback: result.overallFeedback || '',
+        rubricType: rubric.id,
+        score: finalScore,
+        criteria: criteriaList,
+        supportingEvidence: verifiedSupportingEvidence,
+        correctConcepts,
+        missingConcepts,
+        incorrectConcepts,
+        strengths,
+        improvements,
+        suggestedReferenceAnswer,
+        confidence,
+        confidenceLevel,
+        evaluationLimitations,
+        requiresHumanReview,
+        reviewReason,
+        overallFeedback,
+        // Legacy compatibility fields
+        relevance: relevanceCriterion ? relevanceCriterion.score : finalScore,
+        clarity: clarityCriterion ? clarityCriterion.score : finalScore,
+        completeness: completenessCriterion ? completenessCriterion.score : finalScore,
+        feedback: overallFeedback,
+        suggestions: improvements,
+        keyTopicsCovered: correctConcepts,
+        keyTopicsMissed: missingConcepts,
       };
     } catch (error) {
-      throw ApiError.internal('Failed to parse AI overall interview analysis');
+      logger.error('Failed to parse AI structured answer evaluation', { error: error.message });
+      throw ApiError.internal('Failed to parse AI answer evaluation');
     }
+  }
+
+  /**
+   * Generates overall comprehensive analysis for completed interview session.
+   */
+  async generateOverallAnalysis({ category, role, difficulty, questionSummaries }) {
+    const prompt = buildOverallAnalysisPrompt({ category, role, difficulty, questionSummaries });
+    let rawOutput;
+    try {
+      rawOutput = await geminiClient.generateJson({
+        prompt,
+        temperature: 0.2,
+        maxOutputTokens: 3072,
+      });
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      logger.error('Gemini overall analysis call failed', { error: error.message });
+      throw ApiError.internal(`Failed to generate overall analysis: ${error.message}`);
+    }
+
+    const result = extractObject(rawOutput);
+    return {
+      strengths: Array.isArray(result.strengths) ? result.strengths.filter(Boolean) : [],
+      weaknesses: Array.isArray(result.weaknesses) ? result.weaknesses.filter(Boolean) : [],
+      recommendations: Array.isArray(result.recommendations) ? result.recommendations.filter(Boolean) : [],
+      assessmentLimitations: Array.isArray(result.assessmentLimitations) ? result.assessmentLimitations.filter(Boolean) : [],
+      overallFeedback: typeof result.overallFeedback === 'string'
+        ? result.overallFeedback.trim()
+        : 'Interview performance evaluation completed.',
+    };
   }
 }
 

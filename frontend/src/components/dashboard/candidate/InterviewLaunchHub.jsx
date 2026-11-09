@@ -1,15 +1,14 @@
 import { Link } from 'react-router-dom';
-import { BrainCircuit, Compass, Code2, ArrowUpRight, CheckCircle2, Clock } from 'lucide-react';
+import { BrainCircuit, Compass, ArrowUpRight, CheckCircle2, Clock } from 'lucide-react';
 
 /**
  * InterviewLaunchHub Component
- * Primary workspace launcher for candidate's 3 core practice modalities.
+ * Primary workspace launcher for candidate's core practice modalities.
  * Enriched with real backend practice activity and latest scores.
  */
 export default function InterviewLaunchHub({ launchHub = {} }) {
   const technicalStats = launchHub?.technical || {};
   const behavioralStats = launchHub?.behavioral || {};
-  const codingStats = launchHub?.coding || {};
 
   const hubs = [
     {
@@ -40,21 +39,6 @@ export default function InterviewLaunchHub({ launchHub = {} }) {
       latestScore: behavioralStats.latestScore || null,
       lastDate: behavioralStats.lastPracticeDate || null,
     },
-    {
-      title: 'Coding Playground',
-      tag: 'Hands-on Engineering',
-      description:
-        'Write, execute, and debug code in a live in-browser code editor with automated test cases and time/space complexity analysis.',
-      route: '/coding',
-      actionText: 'Open Coding Lab',
-      icon: Code2,
-      badge: 'Live Execution',
-      badgeColor: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200/50',
-      completedCount: codingStats.submissionCount || 0,
-      latestScore: null,
-      lastDate: codingStats.lastPracticeDate || null,
-      customCountLabel: 'Submissions',
-    },
   ];
 
   return (
@@ -70,7 +54,7 @@ export default function InterviewLaunchHub({ launchHub = {} }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {hubs.map((hub) => {
           const Icon = hub.icon;
           return (

@@ -8,7 +8,6 @@ const ROUTE_LABELS = {
   dashboard: 'Dashboard',
   interview: 'AI Mock Interview',
   'live-interview': 'Live Interview',
-  coding: 'Coding Playground',
   'hr-coach': 'AI HR Coach',
   profile: 'My Profile',
   resume: 'Resume Intelligence',

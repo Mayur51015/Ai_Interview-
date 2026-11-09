@@ -176,7 +176,7 @@ class GapAnalyzer:
     def _suggest_next_step(self, skill_id: str, category: str, status: str, missing_sources: List[str]) -> str:
         """Determines the most impactful practical assessment on the MaVi platform."""
         if "coding" in missing_sources or category in ["data_structures_algorithms", "programming_languages"]:
-            return "Complete an algorithmic challenge in Coding Playground"
+            return "Practice technical problem solving in AI Technical Mock Interview"
         if "tech_interview" in missing_sources or category in ["system_design", "backend_development", "cloud_computing"]:
             return "Practice an AI Technical Mock Interview session"
         if "project" in missing_sources:

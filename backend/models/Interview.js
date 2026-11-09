@@ -22,6 +22,27 @@ const questionSchema = new mongoose.Schema(
       enum: Object.values(DIFFICULTY_LEVELS),
       default: DIFFICULTY_LEVELS.BEGINNER,
     },
+    isFollowUp: {
+      type: Boolean,
+      default: false,
+    },
+    parentQuestionNumber: {
+      type: Number,
+      default: null,
+    },
+    parentQuestionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+    followUpReason: {
+      type: String,
+      default: '',
+    },
+    followUpType: {
+      type: String,
+      enum: ['probe_missing', 'deep_dive', 'simplify_foundation', 'clarify_ambiguity', null],
+      default: null,
+    },
   },
   { _id: true }
 );
@@ -54,6 +75,20 @@ const interviewSchema = new mongoose.Schema(
       default: 5,
       min: 1,
       max: 20,
+    },
+    adaptiveMode: {
+      type: Boolean,
+      default: true,
+    },
+    maxFollowUpsTotal: {
+      type: Number,
+      default: 3,
+      min: 0,
+      max: 10,
+    },
+    followUpsGeneratedCount: {
+      type: Number,
+      default: 0,
     },
     questions: [questionSchema],
     currentQuestionIndex: {

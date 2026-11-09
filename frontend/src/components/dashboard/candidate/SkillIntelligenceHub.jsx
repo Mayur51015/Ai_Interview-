@@ -56,9 +56,9 @@ const STATUS_CONFIG = {
 
 const MODULE_ROUTING = {
   coding_playground: {
-    label: 'Practice in Coding Playground',
-    to: '/playground',
-    icon: Code,
+    label: 'Launch Technical Mock',
+    to: '/interview',
+    icon: Video,
     color: 'bg-blue-600 hover:bg-blue-700 text-white',
   },
   technical_interview: {
@@ -69,7 +69,7 @@ const MODULE_ROUTING = {
   },
   hr_simulator: {
     label: 'Behavioral HR Simulator',
-    to: '/hr-simulator',
+    to: '/hr-coach',
     icon: UserCheck,
     color: 'bg-emerald-600 hover:bg-emerald-700 text-white',
   },
@@ -316,7 +316,7 @@ export default function SkillIntelligenceHub() {
             {profileData?.developingCount ?? 0}
           </p>
           <p className="text-[11px] text-indigo-800/80 dark:text-indigo-300/70">
-            In progress across playground & mocks
+            In progress across platform assessments & mocks
           </p>
         </div>
 
@@ -563,14 +563,25 @@ export default function SkillIntelligenceHub() {
                         )}
                       </div>
 
-                      <Link
-                        to={rec.actionUrl || routing.to}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${routing.color}`}
-                      >
-                        <ActionIcon className="w-3.5 h-3.5" />
-                        <span>{routing.label}</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </Link>
+                      {(() => {
+                        const targetUrl =
+                          rec.actionUrl === '/playground' || rec.actionUrl === '/coding'
+                            ? '/interview'
+                            : rec.actionUrl === '/hr-simulator'
+                            ? '/hr-coach'
+                            : rec.actionUrl || routing.to;
+
+                        return (
+                          <Link
+                            to={targetUrl}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${routing.color}`}
+                          >
+                            <ActionIcon className="w-3.5 h-3.5" />
+                            <span>{routing.label}</span>
+                            <ArrowRight className="w-3 h-3" />
+                          </Link>
+                        );
+                      })()}
                     </div>
                   </div>
                 );
@@ -727,7 +738,7 @@ export default function SkillIntelligenceHub() {
             </div>
             <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
               {executiveSummary ||
-                `Candidate demonstrates grounded competencies across evaluated platform records for ${selectedRole}. Regular participation in Coding Playground challenges and Mock Technical Interviews will bridge identified requirement gaps.`}
+                `Candidate demonstrates grounded competencies across evaluated platform records for ${selectedRole}. Regular participation in Mock Technical Interviews and specialized assessments will bridge identified requirement gaps.`}
             </p>
           </div>
 

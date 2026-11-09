@@ -26,7 +26,7 @@ def test_recommendation_ranking():
     assert len(recs) > 0
     # First recommendation should be HIGH priority for missing critical full stack skill (e.g. Node.js or SQL)
     assert recs[0].priority in ["HIGH", "MEDIUM"]
-    assert recs[0].suggested_resource["route"] in ["/playground", "/interview", "/resume", "/hr-simulator"]
+    assert recs[0].suggested_resource["route"] in ["/interview", "/resume", "/hr-coach", "/hr-simulator"]
 
 
 if __name__ == "__main__":

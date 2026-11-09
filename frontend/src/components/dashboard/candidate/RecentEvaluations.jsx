@@ -162,7 +162,7 @@ export default function RecentEvaluations({ interviews = [], loading = false }) 
                   )}
 
                   <Link
-                    to={item.status === 'in_progress' ? '/interview' : `/reports`}
+                    to={item.status === 'in_progress' ? '/interview' : `/reports?type=ai&id=${item._id || item.id}`}
                     className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-surface-50 dark:bg-surface-800 text-[#172033] dark:text-white border border-surface-200 dark:border-surface-700 hover:bg-[#2563EB] hover:text-white hover:border-[#2563EB] transition-colors shadow-2xs"
                   >
                     {item.status === 'in_progress' ? 'Resume' : 'View Report'}

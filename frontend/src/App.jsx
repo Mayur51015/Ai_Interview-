@@ -1,9 +1,9 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
-import ProtectedRoute from './components/common/ProtectedRoute';
+import ProtectedRoute, { CANONICAL_ROLES, normalizeRole } from './components/common/ProtectedRoute';
 import ApplicationLayout from './components/layout/ApplicationLayout';
 import PublicLayout from './components/layout/PublicLayout';
 
@@ -31,7 +31,6 @@ const AdminSystemHealthPage = lazy(() => import('./pages/AdminSystemHealthPage')
 const AdminSettingsPage = lazy(() => import('./pages/AdminSettingsPage'));
 const InterviewPage = lazy(() => import('./pages/InterviewPage'));
 const LiveInterviewPage = lazy(() => import('./pages/LiveInterviewPage'));
-const CodingPlaygroundPage = lazy(() => import('./pages/CodingPlaygroundPage'));
 const HrSimulatorPage = lazy(() => import('./pages/HrSimulatorPage'));
 const CommunityPage = lazy(() => import('./pages/CommunityPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
@@ -57,6 +56,47 @@ function PageLoader() {
       </div>
     </div>
   );
+}
+
+function LegacyPlaygroundRedirect() {
+  const { user, isAuthenticated, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) {
+    return <PageLoader />;
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  if (user?.accountStatus === 'suspended' || user?.status === 'suspended') {
+    return <Navigate to="/suspended" replace />;
+  }
+
+  const userRoles = new Set();
+  if (user?.role) {
+    const nr = normalizeRole(user.role);
+    if (nr) userRoles.add(nr);
+  }
+  if (Array.isArray(user?.roles)) {
+    user.roles.forEach((r) => {
+      const nr = normalizeRole(r);
+      if (nr) userRoles.add(nr);
+    });
+  }
+
+  if (userRoles.has(CANONICAL_ROLES.ADMIN)) {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
+
+  if (userRoles.has(CANONICAL_ROLES.RECRUITER)) {
+    const isVerified =
+      (user?.verificationStatus || user?.recruiter?.verification_status || '').toLowerCase() === 'verified';
+    return <Navigate to={isVerified ? '/recruiter/dashboard' : '/recruiter/pending'} replace />;
+  }
+
+  return <Navigate to="/fresher/dashboard" replace />;
 }
 
 export default function App() {
@@ -213,7 +253,9 @@ export default function App() {
                 }
               />
               <Route path="/live-interview" element={<LiveInterviewPage />} />
-              <Route path="/coding" element={<CodingPlaygroundPage />} />
+              <Route path="/coding" element={<LegacyPlaygroundRedirect />} />
+              <Route path="/playground" element={<LegacyPlaygroundRedirect />} />
+              <Route path="/hr-simulator" element={<Navigate to="/hr-coach" replace />} />
               <Route
                 path="/resume"
                 element={

@@ -15,6 +15,10 @@ const { INTERVIEW_STATUS, PAGINATION } = require('../utils/constants');
  * Also handles listing, fetching, cancellation, and report retrieval.
  */
 class InterviewService {
+  constructor() {
+    this.inFlightStarts = new Set();
+  }
+
   /**
    * Start a new interview session.
    * Generates questions via Gemini AI and creates the Interview document.
@@ -24,66 +28,90 @@ class InterviewService {
    * @returns {object} - Interview document with generated questions
    */
   async startInterview(userId, { category, role, difficulty = 'beginner', totalQuestions = 5 }) {
-    // Check if user has an in-progress interview
-    const activeInterview = await Interview.findOne({
-      userId,
-      status: INTERVIEW_STATUS.IN_PROGRESS,
-    });
-
-    if (activeInterview) {
-      throw ApiError.conflict(
-        'You already have an active interview. Complete or cancel it before starting a new one.'
-      );
+    const userKey = userId.toString();
+    if (this.inFlightStarts.has(userKey)) {
+      throw ApiError.conflict('An interview generation is already in progress for your account. Please wait.');
     }
+    this.inFlightStarts.add(userKey);
 
-    // Generate questions via Gemini AI
-    const questions = await aiService.generateInterviewQuestions({
-      category,
-      role,
-      difficulty,
-      count: totalQuestions,
-    });
+    try {
+      // Check if user has an in-progress interview
+      const activeInterview = await Interview.findOne({
+        userId,
+        status: INTERVIEW_STATUS.IN_PROGRESS,
+      });
 
-    // Number the questions
-    const numberedQuestions = questions.map((q, index) => ({
-      questionNumber: index + 1,
-      questionText: q.questionText,
-      expectedTopics: q.expectedTopics || [],
-      difficulty: q.difficulty || difficulty,
-    }));
+      if (activeInterview) {
+        // If active interview has 0 questions (corrupted), auto-cancel it safely
+        if (!Array.isArray(activeInterview.questions) || activeInterview.questions.length === 0) {
+          activeInterview.status = INTERVIEW_STATUS.CANCELLED;
+          await activeInterview.save();
+          logger.warn(`Auto-cancelled corrupted active interview ${activeInterview._id} for user ${userId}`);
+        } else {
+          throw ApiError.conflict(
+            'You already have an active interview. Complete or cancel it before starting a new one.'
+          );
+        }
+      }
 
-    // Create interview document
-    const interview = await Interview.create({
-      userId,
-      category,
-      role,
-      difficulty,
-      totalQuestions,
-      questions: numberedQuestions,
-      status: INTERVIEW_STATUS.IN_PROGRESS,
-      startedAt: new Date(),
-      currentQuestionIndex: 0,
-    });
+      const normalizedDifficulty = (difficulty || 'beginner').toLowerCase().trim();
 
-    logger.info(`Interview started: ${interview._id} by user ${userId} [${category}/${role}/${difficulty}]`);
+      // Generate questions via Gemini AI
+      const questions = await aiService.generateInterviewQuestions({
+        category,
+        role,
+        difficulty: normalizedDifficulty,
+        count: totalQuestions,
+      });
 
-    return {
-      interview: {
-        _id: interview._id,
-        category: interview.category,
-        role: interview.role,
-        difficulty: interview.difficulty,
-        totalQuestions: interview.totalQuestions,
-        status: interview.status,
-        startedAt: interview.startedAt,
-        currentQuestionIndex: interview.currentQuestionIndex,
-      },
-      currentQuestion: {
-        questionNumber: numberedQuestions[0].questionNumber,
-        questionText: numberedQuestions[0].questionText,
-        totalQuestions: interview.totalQuestions,
-      },
-    };
+      if (!Array.isArray(questions) || questions.length === 0) {
+        throw ApiError.internal('Failed to generate interview questions. Please try again.');
+      }
+
+      // Number the questions & include idealAnswer and validated difficulty
+      const numberedQuestions = questions.map((q, index) => ({
+        questionNumber: index + 1,
+        questionText: q.questionText,
+        expectedTopics: q.expectedTopics || [],
+        idealAnswer: q.idealAnswer || '',
+        difficulty: (q.difficulty || normalizedDifficulty || 'beginner').toLowerCase(),
+      }));
+
+      // Create interview document
+      const interview = await Interview.create({
+        userId,
+        category,
+        role,
+        difficulty: normalizedDifficulty,
+        totalQuestions: numberedQuestions.length,
+        questions: numberedQuestions,
+        status: INTERVIEW_STATUS.IN_PROGRESS,
+        startedAt: new Date(),
+        currentQuestionIndex: 0,
+      });
+
+      logger.info(`Interview started: ${interview._id} by user ${userId} [${category}/${role}/${normalizedDifficulty}]`);
+
+      return {
+        interview: {
+          _id: interview._id,
+          category: interview.category,
+          role: interview.role,
+          difficulty: interview.difficulty,
+          totalQuestions: interview.totalQuestions,
+          status: interview.status,
+          startedAt: interview.startedAt,
+          currentQuestionIndex: interview.currentQuestionIndex,
+        },
+        currentQuestion: {
+          questionNumber: numberedQuestions[0].questionNumber,
+          questionText: numberedQuestions[0].questionText,
+          totalQuestions: interview.totalQuestions,
+        },
+      };
+    } finally {
+      this.inFlightStarts.delete(userKey);
+    }
   }
 
   /**
@@ -126,17 +154,57 @@ class InterviewService {
       idealAnswer: currentQuestion.idealAnswer,
     });
 
-    // Store the response
+    // Store the response with follow-up metadata if applicable
     const response = await Response.create({
       interviewId: interview._id,
       userId,
       questionId: currentQuestion._id,
       questionNumber: currentQuestion.questionNumber,
+      isFollowUp: Boolean(currentQuestion.isFollowUp),
+      parentQuestionNumber: currentQuestion.parentQuestionNumber || null,
       questionText: currentQuestion.questionText,
       answerText,
       inputMethod,
       evaluation,
     });
+
+    // ── ADAPTIVE FOLLOW-UP GENERATION ────────────────────────────────────
+    let followUpGenerated = false;
+    const followUpCheck = await aiService.shouldGenerateFollowUp({
+      interview,
+      currentQuestion,
+      evaluation,
+      candidateAnswer: answerText,
+    });
+
+    if (followUpCheck.shouldFollowUp) {
+      const followUpQ = await aiService.generateFollowUpQuestion({
+        interview,
+        currentQuestion,
+        candidateAnswer: answerText,
+        evaluation,
+        strategy: followUpCheck.strategy,
+        targetDifficulty: followUpCheck.targetDifficulty,
+        reason: followUpCheck.reason,
+      });
+
+      if (followUpQ) {
+        // Insert the follow-up question immediately after current question
+        interview.questions.splice(currentIndex + 1, 0, followUpQ);
+        interview.totalQuestions = interview.questions.length;
+        interview.followUpsGeneratedCount = (interview.followUpsGeneratedCount || 0) + 1;
+
+        // Re-index questions sequentially
+        interview.questions.forEach((q, idx) => {
+          q.questionNumber = idx + 1;
+        });
+
+        followUpGenerated = true;
+        logger.info(
+          `Adaptive follow-up inserted for interview ${interviewId}: Q${followUpQ.questionNumber} (Strategy: ${followUpCheck.strategy})`
+        );
+      }
+    }
 
     // Advance to next question
     interview.currentQuestionIndex = currentIndex + 1;
@@ -147,7 +215,22 @@ class InterviewService {
 
     const result = {
       evaluation: {
+        rubricType: evaluation.rubricType,
         score: evaluation.score,
+        criteria: evaluation.criteria,
+        supportingEvidence: evaluation.supportingEvidence,
+        correctConcepts: evaluation.correctConcepts,
+        missingConcepts: evaluation.missingConcepts,
+        incorrectConcepts: evaluation.incorrectConcepts,
+        strengths: evaluation.strengths,
+        improvements: evaluation.improvements,
+        suggestedReferenceAnswer: evaluation.suggestedReferenceAnswer,
+        confidence: evaluation.confidence,
+        confidenceLevel: evaluation.confidenceLevel,
+        evaluationLimitations: evaluation.evaluationLimitations,
+        requiresHumanReview: evaluation.requiresHumanReview,
+        reviewReason: evaluation.reviewReason,
+        overallFeedback: evaluation.overallFeedback,
         relevance: evaluation.relevance,
         clarity: evaluation.clarity,
         completeness: evaluation.completeness,
@@ -159,6 +242,7 @@ class InterviewService {
       questionNumber: currentQuestion.questionNumber,
       totalQuestions: interview.totalQuestions,
       isLastQuestion,
+      isFollowUpGenerated: followUpGenerated,
     };
 
     // Include next question if not the last
@@ -168,6 +252,11 @@ class InterviewService {
         questionNumber: nextQuestion.questionNumber,
         questionText: nextQuestion.questionText,
         totalQuestions: interview.totalQuestions,
+        isFollowUp: Boolean(nextQuestion.isFollowUp),
+        parentQuestionNumber: nextQuestion.parentQuestionNumber || null,
+        followUpReason: nextQuestion.followUpReason || null,
+        followUpType: nextQuestion.followUpType || null,
+        difficulty: nextQuestion.difficulty,
       };
     }
 
@@ -225,14 +314,49 @@ class InterviewService {
     };
 
     // Build per-question summaries
-    const questionSummaries = responses.map((r) => ({
-      questionNumber: r.questionNumber,
-      questionText: r.questionText,
-      score: r.evaluation.score,
-      feedback: r.evaluation.feedback,
-      strengths: r.evaluation.keyTopicsCovered,
-      improvements: r.evaluation.suggestions,
-    }));
+    const questionSummaries = responses.map((r) => {
+      const matchingQ = (interview.questions || []).find((q) => q.questionNumber === r.questionNumber);
+      return {
+        questionNumber: r.questionNumber,
+        questionText: r.questionText,
+        answerText: r.answerText || '',
+        score: r.evaluation.score,
+        feedback: r.evaluation.feedback || r.evaluation.overallFeedback || '',
+        strengths: r.evaluation.strengths && r.evaluation.strengths.length > 0
+          ? r.evaluation.strengths
+          : r.evaluation.keyTopicsCovered || [],
+        improvements: r.evaluation.improvements && r.evaluation.improvements.length > 0
+          ? r.evaluation.improvements
+          : r.evaluation.suggestions || [],
+        rubricType: r.evaluation.rubricType,
+        criteria: r.evaluation.criteria || [],
+        supportingEvidence: r.evaluation.supportingEvidence || [],
+        correctConcepts: r.evaluation.correctConcepts || r.evaluation.keyTopicsCovered || [],
+        missingConcepts: r.evaluation.missingConcepts || r.evaluation.keyTopicsMissed || [],
+        incorrectConcepts: r.evaluation.incorrectConcepts || [],
+        suggestedReferenceAnswer: r.evaluation.suggestedReferenceAnswer || matchingQ?.idealAnswer || '',
+        confidence: r.evaluation.confidence,
+        evaluationLimitations: r.evaluation.evaluationLimitations || [],
+        requiresHumanReview: Boolean(r.evaluation.requiresHumanReview),
+        isFollowUp: Boolean(r.isFollowUp),
+        parentQuestionNumber: r.parentQuestionNumber || null,
+        followUpType: matchingQ?.followUpType || null,
+        followUpReason: matchingQ?.followUpReason || null,
+      };
+    });
+
+    // Compile adaptive execution summary
+    const followUpQuestions = questionSummaries.filter((q) => q.isFollowUp);
+    const adaptiveSummary = {
+      followUpsTriggered: followUpQuestions.length,
+      strategiesUsed: Array.from(new Set(followUpQuestions.map((q) => q.followUpType).filter(Boolean))),
+      resolvedGaps: Array.from(new Set(followUpQuestions.flatMap((q) => q.correctConcepts || []))),
+    };
+
+    // Calculate completion rate
+    const completionRate = interview.totalQuestions > 0
+      ? Math.min(100, Math.round((responses.length / interview.totalQuestions) * 100))
+      : 100;
 
     // Generate overall analysis via Gemini AI
     const analysis = await aiService.generateOverallAnalysis({
@@ -258,6 +382,9 @@ class InterviewService {
       strengths: analysis.strengths || [],
       weaknesses: analysis.weaknesses || [],
       recommendations: analysis.recommendations || [],
+      assessmentLimitations: analysis.assessmentLimitations || [],
+      adaptiveSummary,
+      completionRate,
       overallFeedback: analysis.overallFeedback || '',
       duration,
     });
@@ -339,6 +466,55 @@ class InterviewService {
     }
 
     return result;
+  }
+
+  /**
+   * Get the active in-progress interview for a user, if any.
+   *
+   * @param {string} userId
+   * @returns {object|null} Active interview metadata and current question
+   */
+  async getActiveInterview(userId) {
+    const activeInterview = await Interview.findOne({
+      userId,
+      status: INTERVIEW_STATUS.IN_PROGRESS,
+    }).sort({ createdAt: -1 });
+
+    if (!activeInterview) {
+      return null;
+    }
+
+    if (!Array.isArray(activeInterview.questions) || activeInterview.questions.length === 0) {
+      activeInterview.status = INTERVIEW_STATUS.CANCELLED;
+      await activeInterview.save();
+      return null;
+    }
+
+    const currentIndex = activeInterview.currentQuestionIndex || 0;
+    const currentQ = activeInterview.questions[currentIndex] || activeInterview.questions[0];
+
+    return {
+      interview: {
+        _id: activeInterview._id,
+        category: activeInterview.category,
+        role: activeInterview.role,
+        difficulty: activeInterview.difficulty,
+        totalQuestions: activeInterview.totalQuestions,
+        status: activeInterview.status,
+        startedAt: activeInterview.startedAt,
+        currentQuestionIndex: currentIndex,
+      },
+      currentQuestion: {
+        questionNumber: currentQ.questionNumber,
+        questionText: currentQ.questionText,
+        totalQuestions: activeInterview.totalQuestions,
+        isFollowUp: Boolean(currentQ.isFollowUp),
+        parentQuestionNumber: currentQ.parentQuestionNumber || null,
+        followUpReason: currentQ.followUpReason || null,
+        followUpType: currentQ.followUpType || null,
+        difficulty: currentQ.difficulty,
+      },
+    };
   }
 
   /**

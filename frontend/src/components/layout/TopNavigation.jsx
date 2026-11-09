@@ -106,12 +106,6 @@ export default function TopNavigation({ onToggleSidebar, onToggleMobile }) {
               <span>Admin Control Center</span>
               {primaryRole === 'ADMIN' && <span className="w-1.5 h-1.5 rounded-full bg-[#2563EB]" />}
             </Link>
-            <Link
-              to="/coding"
-              className="flex items-center justify-between px-3 py-2 text-slate-700 hover:bg-blue-50 hover:text-[#2563EB] transition-colors border-t border-surface-100 mt-1 pt-1.5"
-            >
-              <span>Coding Playground (IDE)</span>
-            </Link>
           </div>
         </div>
 

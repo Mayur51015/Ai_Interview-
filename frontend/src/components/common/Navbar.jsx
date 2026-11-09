@@ -39,7 +39,6 @@ export default function Navbar() {
         { path: '/hr-coach', label: 'HR Simulator' },
         { path: '/resume', label: 'Resume AI' },
         { path: '/live-interview', label: 'Live Connect' },
-        { path: '/coding', label: 'Coding' },
         { path: '/community', label: 'Community' },
       ];
 

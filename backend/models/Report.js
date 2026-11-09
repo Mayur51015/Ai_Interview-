@@ -49,10 +49,35 @@ const reportSchema = new mongoose.Schema(
       {
         questionNumber: Number,
         questionText: String,
+        answerText: { type: String, default: '' },
         score: Number,
         feedback: String,
         strengths: [String],
         improvements: [String],
+        rubricType: String,
+        criteria: [
+          {
+            name: String,
+            label: String,
+            score: Number,
+            weight: Number,
+            weightedScore: Number,
+            feedback: String,
+            evidence: [String],
+          },
+        ],
+        supportingEvidence: [String],
+        correctConcepts: [String],
+        missingConcepts: [String],
+        incorrectConcepts: [String],
+        suggestedReferenceAnswer: { type: String, default: '' },
+        confidence: Number,
+        evaluationLimitations: [String],
+        requiresHumanReview: Boolean,
+        isFollowUp: { type: Boolean, default: false },
+        parentQuestionNumber: { type: Number, default: null },
+        followUpType: { type: String, default: null },
+        followUpReason: { type: String, default: null },
       },
     ],
     // Overall analysis
@@ -67,6 +92,19 @@ const reportSchema = new mongoose.Schema(
     recommendations: {
       type: [String],
       default: [],
+    },
+    assessmentLimitations: {
+      type: [String],
+      default: [],
+    },
+    adaptiveSummary: {
+      followUpsTriggered: { type: Number, default: 0 },
+      strategiesUsed: [String],
+      resolvedGaps: [String],
+    },
+    completionRate: {
+      type: Number,
+      default: 100,
     },
     overallFeedback: {
       type: String,

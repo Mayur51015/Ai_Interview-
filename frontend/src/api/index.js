@@ -10,6 +10,7 @@ export const authAPI = {
 
 export const interviewAPI = {
   start: (data) => api.post('/interviews/start', data),
+  getActive: () => api.get('/interviews/active'),
   submitAnswer: (id, data) => {
     if (!id || id === 'undefined' || id === 'null') return Promise.reject(new Error('Valid interview ID is required'));
     return api.post(`/interviews/${encodeURIComponent(id)}/answer`, data);
@@ -81,13 +82,6 @@ export const filesAPI = {
   getAccessUrl: (fileId) => api.get(`/files/${fileId}/access`),
   deleteFile: (fileId) => api.delete(`/files/${fileId}`),
   listMine: (bucket) => api.get('/files/mine', { params: { bucket } }),
-};
-
-export const codeAPI = {
-  run: (payload) => api.post('/code/run', payload),
-  execute: (payload) => api.post('/code/run', payload),
-  getSubmissions: (params) => api.get('/code/submissions', { params }),
-  getSubmissionById: (id) => api.get(`/code/submissions/${id}`),
 };
 
 export const hrAPI = {

@@ -3,10 +3,10 @@ const env = require('../../config/env');
 const ApiError = require('../../utils/apiError');
 const logger = require('../../utils/logger');
 
-// Updated to Google's current GenAI models with resilient fallback hierarchy
+// Updated to Google's current active GenAI models
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
-const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash'];
-const DEEP_MODEL = 'gemini-3.5-flash';
+const FALLBACK_MODELS = ['gemini-3.5-flash-lite'];
+const DEEP_MODEL = 'gemini-3.5-flash-lite';
 const MAX_RETRIES = 3;
 
 /**
@@ -41,13 +41,17 @@ class GeminiClient {
     }
   }
 
-  async generateText({ model = DEFAULT_MODEL, prompt, temperature = 0.3, maxOutputTokens = 512, retryCount = 0 }) {
+  async generateText({ model = DEFAULT_MODEL, prompt, temperature = 0.3, maxOutputTokens = 2048, retryCount = 0 }) {
     if (!prompt || typeof prompt !== 'string') {
       throw ApiError.badRequest('AI prompt must be a non-empty string');
     }
 
+    const effectiveModel = retryCount > 0 && FALLBACK_MODELS[retryCount % FALLBACK_MODELS.length]
+      ? FALLBACK_MODELS[retryCount % FALLBACK_MODELS.length]
+      : model;
+
     try {
-      const modelClient = this.client.getGenerativeModel({ model }, this.requestOptions);
+      const modelClient = this.client.getGenerativeModel({ model: effectiveModel }, this.requestOptions);
       const request = {
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
@@ -57,10 +61,15 @@ class GeminiClient {
       };
       const response = await modelClient.generateContent(request);
       const result = response?.response ?? response;
+      const candidate = result?.candidates?.[0];
+
+      if (candidate?.finishReason === 'SAFETY') {
+        throw ApiError.badRequest('The requested prompt triggered AI safety filters. Please refine the role or category.');
+      }
 
       const output = typeof result?.text === 'function'
         ? result.text()
-        : result?.candidates?.[0]?.content?.parts?.map((part) => part.text).join('') || '';
+        : candidate?.content?.parts?.map((part) => part.text).join('') || '';
 
       if (!output || typeof output !== 'string') {
         throw new Error('Malformed Gemini response');
@@ -68,11 +77,27 @@ class GeminiClient {
 
       return output;
     } catch (error) {
+      if (error instanceof ApiError) throw error;
+
       const statusCode = error.code || error.status || 500;
-      const isRetryable = retryCount < MAX_RETRIES && (statusCode === 429 || statusCode >= 500);
+      const errMsg = error.message || '';
+      const isRateLimit = statusCode === 429 || errMsg.includes('429') || errMsg.includes('quota') || errMsg.includes('RESOURCE_EXHAUSTED');
+      const isTimeout = error.name === 'AbortError' || errMsg.includes('timeout') || errMsg.includes('ETIMEDOUT') || errMsg.includes('ESOCKETTIMEDOUT');
+      const isRetryable = retryCount < MAX_RETRIES && (isRateLimit || statusCode >= 500 || errMsg.includes('fetch failed'));
+
       if (isRetryable) {
-        logger.warn(`Gemini retry ${retryCount + 1}: ${error.message}`);
+        const delayMs = (retryCount + 1) * 800 + Math.floor(Math.random() * 400);
+        logger.warn(`Gemini retry ${retryCount + 1} (model: ${effectiveModel}) after ${delayMs}ms: ${error.message}`);
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
         return this.generateText({ model, prompt, temperature, maxOutputTokens, retryCount: retryCount + 1 });
+      }
+
+      if (isRateLimit) {
+        throw ApiError.tooManyRequests('AI service rate limit reached. Please wait a moment and try again.');
+      }
+
+      if (isTimeout) {
+        throw ApiError.gatewayTimeout('AI service request timed out. Please try again.');
       }
 
       logger.error(`Gemini request failed: ${error.message}`);
@@ -80,14 +105,14 @@ class GeminiClient {
     }
   }
 
-  async generateProText({ prompt, temperature = 0.2, maxOutputTokens = 768 }) {
+  async generateProText({ prompt, temperature = 0.2, maxOutputTokens = 4096 }) {
     return this.generateText({ model: DEEP_MODEL, prompt, temperature, maxOutputTokens });
   }
 
   /**
    * Generates strictly validated JSON from Gemini using native responseMimeType
    */
-  async generateJson({ model = DEFAULT_MODEL, prompt, temperature = 0.2, maxOutputTokens = 2048, retryCount = 0 }) {
+  async generateJson({ model = DEFAULT_MODEL, prompt, temperature = 0.2, maxOutputTokens = 4096, retryCount = 0 }) {
     if (!prompt || typeof prompt !== 'string') {
       throw ApiError.badRequest('AI prompt must be a non-empty string');
     }
@@ -110,26 +135,53 @@ class GeminiClient {
 
       const response = await modelClient.generateContent(request);
       const result = response?.response ?? response;
+      const candidate = result?.candidates?.[0];
+
+      if (candidate?.finishReason === 'SAFETY') {
+        throw ApiError.badRequest('The requested prompt triggered AI safety filters. Please refine the role or category.');
+      }
+
+      if (candidate?.finishReason === 'MAX_TOKENS') {
+        logger.warn('Gemini output reached maxOutputTokens (possible truncation)');
+      }
+
       const rawOutput = typeof result?.text === 'function'
         ? result.text()
-        : result?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
+        : candidate?.content?.parts?.map((p) => p.text).join('') || '';
 
-      if (!rawOutput) {
+      if (!rawOutput || !rawOutput.trim()) {
         throw new Error('Empty response from Gemini');
       }
 
       // Safe JSON parsing with markdown block removal if present
       let cleanJson = rawOutput.trim();
       if (cleanJson.startsWith('```json')) {
-        cleanJson = cleanJson.replace(/^```json\s*/, '').replace(/```\s*$/, '').trim();
+        cleanJson = cleanJson.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
       } else if (cleanJson.startsWith('```')) {
         cleanJson = cleanJson.replace(/^```\s*/, '').replace(/```\s*$/, '').trim();
       }
 
-      return JSON.parse(cleanJson);
+      try {
+        return JSON.parse(cleanJson);
+      } catch (parseErr) {
+        // Attempt truncation repair on the string
+        const repaired = this._attemptJsonRepair(cleanJson);
+        if (repaired !== null) {
+          logger.warn('Successfully repaired truncated JSON from Gemini');
+          return repaired;
+        }
+        // If repair wasn't possible here, return cleanJson so downstream specialized parsers can inspect it
+        return cleanJson;
+      }
     } catch (error) {
+      if (error instanceof ApiError) throw error;
+
       const statusCode = error.code || error.status || 500;
-      const isRetryable = retryCount < MAX_RETRIES && (statusCode === 429 || statusCode >= 500 || error.message?.includes('fetch failed'));
+      const errMsg = error.message || '';
+      const isRateLimit = statusCode === 429 || errMsg.includes('429') || errMsg.includes('quota') || errMsg.includes('RESOURCE_EXHAUSTED');
+      const isTimeout = error.name === 'AbortError' || errMsg.includes('timeout') || errMsg.includes('ETIMEDOUT') || errMsg.includes('ESOCKETTIMEDOUT');
+      const isRetryable = retryCount < MAX_RETRIES && (isRateLimit || statusCode >= 500 || errMsg.includes('fetch failed'));
+
       if (isRetryable) {
         const delayMs = (retryCount + 1) * 800 + Math.floor(Math.random() * 400);
         logger.warn(`Gemini JSON retry ${retryCount + 1} (model: ${effectiveModel}) after ${delayMs}ms: ${error.message}`);
@@ -137,9 +189,57 @@ class GeminiClient {
         return this.generateJson({ model, prompt, temperature, maxOutputTokens, retryCount: retryCount + 1 });
       }
 
+      if (isRateLimit) {
+        throw ApiError.tooManyRequests('AI service rate limit reached. Please wait a moment and try again.');
+      }
+
+      if (isTimeout) {
+        throw ApiError.gatewayTimeout('AI service request timed out. Please try again.');
+      }
+
       logger.error(`Gemini JSON generation failed: ${error.message}`);
       throw ApiError.internal(`AI service could not process request: ${error.message}`);
     }
+  }
+
+  /**
+   * Internal helper to attempt repair of truncated JSON (arrays or objects)
+   */
+  _attemptJsonRepair(text) {
+    if (!text || typeof text !== 'string') return null;
+    const trimmed = text.trim();
+
+    // Array repair
+    const arrayStart = trimmed.indexOf('[');
+    if (arrayStart !== -1) {
+      let searchIndex = trimmed.lastIndexOf('}');
+      while (searchIndex > arrayStart) {
+        const candidate = trimmed.substring(arrayStart, searchIndex + 1).trim() + ']';
+        try {
+          const parsed = JSON.parse(candidate);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        } catch (e) {
+          searchIndex = trimmed.lastIndexOf('}', searchIndex - 1);
+        }
+      }
+    }
+
+    // Object repair
+    const objStart = trimmed.indexOf('{');
+    if (objStart !== -1) {
+      let searchIndex = trimmed.lastIndexOf('}');
+      while (searchIndex > objStart) {
+        const candidate = trimmed.substring(objStart, searchIndex + 1).trim();
+        try {
+          const parsed = JSON.parse(candidate);
+          if (parsed && typeof parsed === 'object') return parsed;
+        } catch (e) {
+          searchIndex = trimmed.lastIndexOf('}', searchIndex - 1);
+        }
+      }
+    }
+
+    return null;
   }
 }
 

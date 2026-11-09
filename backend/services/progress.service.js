@@ -358,7 +358,61 @@ class ProgressService {
       };
     }).sort((a, b) => b.averageScore - a.averageScore);
 
-    // G. Recent Activity Feed
+    // G. Question Difficulty Performance & Completion Rate
+    const totalStarted = technicalMocks.length;
+    const totalCompleted = completedTechnicalMocks.length;
+    const interviewCompletionRate = totalStarted > 0
+      ? Math.round((totalCompleted / totalStarted) * 100)
+      : 100;
+
+    const difficultyMap = new Map();
+    completedTechnicalMocks.forEach((m) => {
+      const diff = (m.difficulty || 'beginner').toLowerCase();
+      if (!difficultyMap.has(diff)) {
+        difficultyMap.set(diff, { attempts: 0, totalScore: 0, highest: 0 });
+      }
+      const entry = difficultyMap.get(diff);
+      entry.attempts += 1;
+      const score = typeof m.overallScore === 'number' ? m.overallScore * 10 : 0;
+      entry.totalScore += score;
+      if (score > entry.highest) entry.highest = score;
+    });
+
+    const difficultyPerformance = ['beginner', 'intermediate', 'advanced'].map((lvl) => {
+      const data = difficultyMap.get(lvl) || { attempts: 0, totalScore: 0, highest: 0 };
+      const avg = data.attempts > 0 ? Math.round((data.totalScore / data.attempts) * 10) / 10 : null;
+      return {
+        difficulty: lvl,
+        totalAttempts: data.attempts,
+        averageScore: avg,
+        highestScore: data.attempts > 0 ? Math.round(data.highest * 10) / 10 : null,
+      };
+    });
+
+    // H. Improvement Trends Across Completed Interviews
+    let improvementTrend = {
+      direction: 'stable',
+      delta: 0,
+      earliestAverage: null,
+      latestAverage: null,
+    };
+    if (validScores.length >= 2) {
+      const sorted = [...validScores].sort((a, b) => new Date(a.date) - new Date(b.date));
+      const sliceSize = Math.min(3, Math.floor(sorted.length / 2));
+      const earliestSlice = sorted.slice(0, sliceSize);
+      const latestSlice = sorted.slice(-sliceSize);
+      const earliestAvg = earliestSlice.reduce((sum, s) => sum + s.score, 0) / sliceSize;
+      const latestAvg = latestSlice.reduce((sum, s) => sum + s.score, 0) / sliceSize;
+      const delta = Math.round((latestAvg - earliestAvg) * 10) / 10;
+      improvementTrend = {
+        direction: delta > 2 ? 'improving' : delta < -2 ? 'declining' : 'stable',
+        delta,
+        earliestAverage: Math.round(earliestAvg * 10) / 10,
+        latestAverage: Math.round(latestAvg * 10) / 10,
+      };
+    }
+
+    // I. Recent Activity Feed
     const recentActivity = [];
     validScores.slice(0, 10).forEach((s) => {
       recentActivity.push({
@@ -381,7 +435,7 @@ class ProgressService {
     // Sort recent activity descending
     recentActivity.sort((a, b) => new Date(b.date) - new Date(a.date));
 
-    // H. Synchronize MongoDB PerformanceMetrics in background
+    // J. Synchronize MongoDB PerformanceMetrics in background
     if (mongoId) {
       this._syncPerformanceMetrics(mongoId, {
         totalInterviews: completedAiMocks,
@@ -410,6 +464,7 @@ class ProgressService {
       overview: {
         totalInterviews: completedAiMocks,
         completedAiMocks,
+        completionRate: interviewCompletionRate,
         averageScore, // authentic average or null
         highestScore: averageScore !== null ? highestScore : null,
         lowestScore: averageScore !== null ? lowestScore : null,
@@ -419,9 +474,12 @@ class ProgressService {
         totalDuration: totalPracticeSeconds,
         totalDurationMinutes: practiceTimeMinutes,
         totalDurationFormatted: durationFormatted,
+        difficultyPerformance,
+        improvementTrend,
       },
       stats: {
         completedAiMocks,
+        completionRate: interviewCompletionRate,
         averageScore,
         practiceTimeMinutes,
         practiceStreakDays,
@@ -435,6 +493,9 @@ class ProgressService {
       launchHub,
       recentScores: validScores.slice(-10),
       categoryPerformance,
+      difficultyPerformance,
+      improvementTrend,
+      completionRate: interviewCompletionRate,
       recentActivity: recentActivity.slice(0, 10),
       lastUpdated: new Date().toISOString(),
     };

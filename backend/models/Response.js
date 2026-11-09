@@ -31,6 +31,14 @@ const responseSchema = new mongoose.Schema(
       type: Number,
       required: true,
     },
+    isFollowUp: {
+      type: Boolean,
+      default: false,
+    },
+    parentQuestionNumber: {
+      type: Number,
+      default: null,
+    },
     questionText: {
       type: String,
       required: true,
@@ -46,11 +54,81 @@ const responseSchema = new mongoose.Schema(
     },
     // AI evaluation results
     evaluation: {
+      rubricType: {
+        type: String,
+        default: 'technical',
+      },
       score: {
         type: Number,
         required: true,
         min: 0,
         max: 10,
+      },
+      criteria: [
+        {
+          name: String,
+          label: String,
+          score: Number,
+          weight: Number,
+          weightedScore: Number,
+          feedback: String,
+          evidence: [String],
+        },
+      ],
+      supportingEvidence: {
+        type: [String],
+        default: [],
+      },
+      correctConcepts: {
+        type: [String],
+        default: [],
+      },
+      missingConcepts: {
+        type: [String],
+        default: [],
+      },
+      incorrectConcepts: {
+        type: [String],
+        default: [],
+      },
+      strengths: {
+        type: [String],
+        default: [],
+      },
+      improvements: {
+        type: [String],
+        default: [],
+      },
+      suggestedReferenceAnswer: {
+        type: String,
+        default: '',
+      },
+      confidence: {
+        type: Number,
+        min: 0,
+        max: 1,
+        default: 0.85,
+      },
+      confidenceLevel: {
+        type: String,
+        enum: ['high', 'medium', 'low'],
+        default: 'high',
+      },
+      evaluationLimitations: {
+        type: [String],
+        default: [],
+      },
+      requiresHumanReview: {
+        type: Boolean,
+        default: false,
+      },
+      reviewReason: {
+        type: String,
+        default: '',
+      },
+      overallFeedback: {
+        type: String,
+        default: '',
       },
       relevance: {
         type: Number,

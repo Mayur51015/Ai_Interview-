@@ -45,8 +45,8 @@ class RecommendationEngine:
                 seen_skills.add(gap.skill_id)
 
                 rec_id = f"rec_gap_{gap.skill_id}_{uuid.uuid4().hex[:6]}"
-                action_type = "CODING_CHALLENGE" if gap.category in ["data_structures_algorithms", "programming_languages"] else "AI_MOCK_INTERVIEW"
-                target_route = "/playground" if action_type == "CODING_CHALLENGE" else "/interview"
+                action_type = "TECHNICAL_INTERVIEW" if gap.category in ["data_structures_algorithms", "programming_languages"] else "AI_MOCK_INTERVIEW"
+                target_route = "/interview"
 
                 rationale = (
                     f"'{gap.canonical_name}' is {gap.importance.lower()} for the {gap_analysis.role_title} role. "
@@ -141,7 +141,7 @@ class RecommendationEngine:
                     rationale="Hiring teams evaluate how effectively you articulate technical trade-offs, conflict resolution, and project leadership using the STAR framework.",
                     suggested_resource={
                         "type": "HR_SIMULATOR",
-                        "route": "/hr-simulator",
+                        "route": "/hr-coach",
                         "action": "Start STAR Simulation",
                     },
                 )
