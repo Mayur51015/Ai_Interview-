@@ -86,8 +86,12 @@ class ExpertInterviewerController {
   async getAvailableSlots(req, res, next) {
     try {
       const { interviewerId } = req.params;
-      const { date } = req.query;
-      const result = await expertInterviewerService.getAvailableSlots(interviewerId, { date });
+      const { date, durationMinutes, clientTimezone } = req.query;
+      const result = await expertInterviewerService.getAvailableSlots(interviewerId, {
+        date,
+        durationMinutes,
+        clientTimezone,
+      });
       return ApiResponse.success(res, 200, 'Available interview slots computed', result);
     } catch (error) {
       next(error);
@@ -186,6 +190,27 @@ class ExpertInterviewerController {
     }
   }
 
+  async startInterviewSession(req, res, next) {
+    try {
+      const { id } = req.params;
+      const booking = await expertInterviewerService.startInterviewSession(req.user.id, id);
+      return ApiResponse.success(res, 200, 'Interview session started', { booking });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async markNoShow(req, res, next) {
+    try {
+      const { id } = req.params;
+      const { noShowParty, reason } = req.body;
+      const booking = await expertInterviewerService.markNoShow(req.user.id, id, { noShowParty, reason });
+      return ApiResponse.success(res, 200, 'Interview session marked as no-show', { booking });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   // ─── Evaluation Endpoints ───────────────────────────────────────────────
 
   async submitEvaluation(req, res, next) {
@@ -211,6 +236,47 @@ class ExpertInterviewerController {
     try {
       const evaluations = await expertInterviewerService.getCandidateEvaluations(req.user.id);
       return ApiResponse.success(res, 200, 'Candidate evaluations retrieved', { evaluations });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getDualScorecard(req, res, next) {
+    try {
+      const { bookingId } = req.params;
+      const result = await expertInterviewerService.getDualScorecard(bookingId, req.user);
+      return ApiResponse.success(res, 200, 'Dual perspective scorecard retrieved', result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getDualScorecardById(req, res, next) {
+    try {
+      const { id } = req.params;
+      const result = await expertInterviewerService.getDualScorecardById(id, req.user);
+      return ApiResponse.success(res, 200, 'Dual perspective scorecard retrieved', result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateEvaluation(req, res, next) {
+    try {
+      const { id } = req.params;
+      const evaluation = await expertInterviewerService.updateEvaluation(id, req.body, req.user);
+      return ApiResponse.success(res, 200, 'Evaluation updated successfully via administrative override', { evaluation });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async synthesizeEvaluation(req, res, next) {
+    try {
+      const { id } = req.params;
+      const { interviewId } = req.body;
+      const result = await expertInterviewerService.synthesizeEvaluation(id, interviewId, req.user);
+      return ApiResponse.success(res, 200, 'Dual scorecard synthesized successfully', result);
     } catch (error) {
       next(error);
     }

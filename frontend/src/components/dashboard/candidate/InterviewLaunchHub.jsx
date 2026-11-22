@@ -1,59 +1,197 @@
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { BrainCircuit, Compass, ArrowUpRight, CheckCircle2, Clock } from 'lucide-react';
+import { BrainCircuit, Compass, ArrowUpRight, CheckCircle2, Clock, Target, Sparkles } from 'lucide-react';
+import { taxonomyAPI } from '../../../api';
 
 /**
  * InterviewLaunchHub Component
  * Primary workspace launcher for candidate's core practice modalities.
- * Enriched with real backend practice activity and latest scores.
+ * Personalizes recommendation cards and actionable focus areas based on
+ * authoritative backend recommendations (careerTrack, targetRole, experienceLevel).
  */
-export default function InterviewLaunchHub({ launchHub = {} }) {
+export default function InterviewLaunchHub({ launchHub = {}, profile = {} }) {
+  const [recommendations, setRecommendations] = useState(profile?.domainRecommendations || null);
+
+  useEffect(() => {
+    if (profile?.domainRecommendations) {
+      setRecommendations(profile.domainRecommendations);
+      return;
+    }
+
+    let isMounted = true;
+    taxonomyAPI
+      .getRecommendations({
+        careerTrack: profile?.careerTrack,
+        experienceLevel: profile?.experienceLevel,
+        targetRoleId: profile?.targetRoleId,
+        targetRole: profile?.targetRole,
+        customRoleTitle: profile?.customRoleTitle,
+        functionalDomain: profile?.functionalDomain,
+      })
+      .then((res) => {
+        if (isMounted && res.data?.data?.recommendations) {
+          setRecommendations(res.data.data.recommendations);
+        }
+      })
+      .catch((err) => {
+        console.debug('Could not fetch recommendations:', err.message);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [
+    profile?.careerTrack,
+    profile?.experienceLevel,
+    profile?.targetRoleId,
+    profile?.targetRole,
+    profile?.customRoleTitle,
+    profile?.functionalDomain,
+    profile?.domainRecommendations,
+  ]);
+
+  const domainRec = recommendations || {
+    domainTitle:
+      profile?.careerTrack === 'NON_TECHNICAL'
+        ? 'Business & Operations Leadership'
+        : 'Technical Engineering Mastery',
+    primaryRecommendation:
+      'Practice role-tailored technical and behavioral scenarios to benchmark readiness.',
+    focusTopics: ['Interview Practice', 'Scenario Analysis', 'Domain Knowledge', 'Communication'],
+    badge: profile?.careerTrack === 'NON_TECHNICAL' ? 'Non-Technical Practice' : 'Technical Practice',
+  };
+
   const technicalStats = launchHub?.technical || {};
   const behavioralStats = launchHub?.behavioral || {};
+  const track = profile?.careerTrack || 'TECHNICAL';
+  const isNonTech = track === 'NON_TECHNICAL';
+  const isSeniorOrLead =
+    profile?.experienceLevel === 'SENIOR' || profile?.experienceLevel === 'LEADERSHIP';
 
-  const hubs = [
-    {
-      title: 'Technical AI Mock Interview',
-      tag: 'Core Preparation',
-      description:
-        'Practice role-tailored technical questions across algorithms, system design, and frameworks with real-time AI voice or text scoring.',
-      route: '/interview',
-      actionText: 'Launch Technical Mock',
-      icon: BrainCircuit,
-      badge: 'Interactive AI',
-      badgeColor: 'bg-blue-50 text-[#2563EB] dark:bg-blue-950/60 dark:text-blue-300 border-blue-200/50',
-      completedCount: technicalStats.completedCount || 0,
-      latestScore: technicalStats.latestScore || null,
-      lastDate: technicalStats.lastPracticeDate || null,
-    },
-    {
-      title: 'Behavioral HR Simulator (STAR)',
-      tag: 'Executive & Soft Skills',
-      description:
-        'Master the STAR framework (Situation, Task, Action, Result) with simulated HR leadership scenarios and structured feedback.',
-      route: '/hr-coach',
-      actionText: 'Start STAR Coach',
-      icon: Compass,
-      badge: 'STAR Method',
-      badgeColor: 'bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border-purple-200/50',
-      completedCount: behavioralStats.completedCount || 0,
-      latestScore: behavioralStats.latestScore || null,
-      lastDate: behavioralStats.lastPracticeDate || null,
-    },
-  ];
+  const hubs = isNonTech
+    ? [
+        {
+          title: 'Behavioral & Situational Simulator (STAR)',
+          tag: 'Primary Commercial Simulation',
+          description:
+            isSeniorOrLead
+              ? 'Master high-stakes stakeholder negotiations, team leadership dilemmas, budget governance, and situational judgment using the STAR framework.'
+              : 'Master the STAR framework (Situation, Task, Action, Result) across client discovery, cross-functional collaboration, and workplace conflict resolution.',
+          route: '/hr-coach',
+          actionText: 'Start Situational Coach',
+          icon: Compass,
+          badge: domainRec.badge || 'Recommended for Non-Tech',
+          badgeColor: 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-200/50',
+          completedCount: behavioralStats.completedCount || 0,
+          latestScore: behavioralStats.latestScore || null,
+          lastDate: behavioralStats.lastPracticeDate || null,
+        },
+        {
+          title: 'AI Domain & Case Interview',
+          tag: 'Functional Expertise',
+          description:
+            isSeniorOrLead
+              ? 'Practice executive domain strategy, business case defenses, unit economics, and operational leadership with real-time AI evaluation.'
+              : 'Practice scenario-based interviews tailored to Sales, Marketing, HR policies, Finance, or Operations with real-time AI scoring.',
+          route: '/interview',
+          actionText: 'Launch Case Interview',
+          icon: BrainCircuit,
+          badge: 'Domain Assessment',
+          badgeColor: 'bg-blue-50 text-[#2563EB] dark:bg-blue-950/60 dark:text-blue-300 border-blue-200/50',
+          completedCount: technicalStats.completedCount || 0,
+          latestScore: technicalStats.latestScore || null,
+          lastDate: technicalStats.lastPracticeDate || null,
+        },
+      ]
+    : [
+        {
+          title: 'Technical AI Mock Interview',
+          tag: 'Core Preparation',
+          description:
+            isSeniorOrLead
+              ? 'Practice complex distributed system design, architectural scalability, concurrency tradeoffs, and engineering leadership with real-time AI evaluation.'
+              : 'Practice role-tailored technical questions across algorithms, system design, and frameworks with real-time AI voice or text scoring.',
+          route: '/interview',
+          actionText: 'Launch Technical Mock',
+          icon: BrainCircuit,
+          badge: domainRec.badge || 'Recommended for Technical',
+          badgeColor: 'bg-blue-50 text-[#2563EB] dark:bg-blue-950/60 dark:text-blue-300 border-blue-200/50',
+          completedCount: technicalStats.completedCount || 0,
+          latestScore: technicalStats.latestScore || null,
+          lastDate: technicalStats.lastPracticeDate || null,
+        },
+        {
+          title: 'Behavioral HR Simulator (STAR)',
+          tag: 'Executive & Soft Skills',
+          description:
+            isSeniorOrLead
+              ? 'Master engineering leadership communication, cross-functional alignment, and stakeholder management under pressure.'
+              : 'Master the STAR framework (Situation, Task, Action, Result) with simulated engineering collaboration scenarios and structured feedback.',
+          route: '/hr-coach',
+          actionText: 'Start STAR Coach',
+          icon: Compass,
+          badge: 'STAR Method',
+          badgeColor: 'bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border-purple-200/50',
+          completedCount: behavioralStats.completedCount || 0,
+          latestScore: behavioralStats.latestScore || null,
+          lastDate: behavioralStats.lastPracticeDate || null,
+        },
+      ];
 
   return (
-    <div className="space-y-3 font-sans">
+    <div className="space-y-4 font-sans">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-base font-bold text-[#172033] dark:text-white tracking-tight">
             AI Interview Launch Hub
           </h2>
           <p className="text-xs text-[#64748B] dark:text-surface-400 mt-0.5">
-            Select a specialized simulation mode to practice and benchmark your performance
+            Role-personalized simulations benchmarked against industry evaluation rubrics
           </p>
         </div>
       </div>
 
+      {/* Role-Aware Practice Recommendation Card */}
+      <div className="bg-gradient-to-r from-blue-50/70 via-indigo-50/50 to-white dark:from-surface-900 dark:to-surface-850 border border-blue-200/60 dark:border-surface-800 rounded-2xl p-4 sm:p-5 shadow-2xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <Target className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-bold text-[#1E3A5F] dark:text-blue-300 uppercase tracking-wider">
+                  Target Role Recommendation: {domainRec.domainTitle}
+                </span>
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-white dark:bg-surface-800 border border-blue-200 dark:border-surface-700 text-[#2563EB] dark:text-blue-300">
+                  {domainRec.badge}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm font-semibold text-[#172033] dark:text-white mt-1 leading-snug">
+                {domainRec.primaryRecommendation}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Tailored Focus Topics */}
+        <div className="mt-3.5 pt-3 border-t border-blue-100 dark:border-surface-800 flex items-center gap-2 flex-wrap">
+          <span className="text-[11px] font-bold text-[#64748B] dark:text-surface-400 flex items-center gap-1 shrink-0">
+            <Sparkles className="w-3 h-3 text-amber-500" />
+            Curated Focus Areas:
+          </span>
+          {domainRec.focusTopics.map((topic) => (
+            <span
+              key={topic}
+              className="px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-surface-800 text-[#172033] dark:text-surface-200 border border-surface-200 dark:border-surface-700 shadow-2xs"
+            >
+              {topic}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* Primary Simulation Modalities */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {hubs.map((hub) => {
           const Icon = hub.icon;

@@ -1,4 +1,6 @@
 const questionGenerator = require('../src/ai/questionGenerator');
+const interviewQuestionGenerationService = require('./interviewQuestionGeneration.service');
+const interviewConfigurationService = require('./interviewConfiguration.service');
 const answerEvaluator = require('../src/ai/answerEvaluator');
 const resumeAnalyzer = require('../src/ai/resumeAnalyzer');
 const chatbotEngine = require('../src/ai/chatbotEngine');
@@ -22,13 +24,68 @@ class AIService {
     return resumeAnalyzer.analyzeResume({ resumeText, targetRole });
   }
 
-  async generateInterviewQuestions({ category, role, difficulty, totalQuestions, count = 5 }) {
+  async generateInterviewQuestions({ category, role, difficulty, totalQuestions, count = 5, userId = null }) {
     const finalCount = count || totalQuestions || 5;
-    return questionGenerator.generateInterviewQuestions({ category, role, difficulty, count: finalCount });
+    let candidateProfile = null;
+    if (userId) {
+      try {
+        candidateProfile = await interviewConfigurationService.getCandidateProfile(userId);
+      } catch {
+        candidateProfile = null;
+      }
+    }
+    return questionGenerator.generateInterviewQuestions({
+      category,
+      role,
+      difficulty,
+      count: finalCount,
+      totalQuestions: finalCount,
+      candidateProfile,
+    });
   }
 
-  async evaluateAnswer({ questionText, answerText, expectedTopics = [], category, idealAnswer = '', rubricType = null }) {
-    return answerEvaluator.evaluateAnswer({ questionText, answerText, expectedTopics, category, idealAnswer, rubricType });
+  async generateRoleAwareInterviewQuestions({ validatedConfig = null, candidateProfile = null, requestParams = {} } = {}) {
+    return interviewQuestionGenerationService.generateQuestionsForInterview({
+      validatedConfig,
+      candidateProfile,
+      requestParams,
+    });
+  }
+
+  async evaluateAnswer({
+    questionText,
+    answerText,
+    expectedTopics = [],
+    expectedAnswerSignals = [],
+    category = 'General',
+    careerTrack = 'UNSPECIFIED',
+    experienceLevel = 'UNSPECIFIED',
+    role = 'Professional',
+    interviewType = null,
+    competency = '',
+    questionType = 'AUDIO_VIDEO_TEXT',
+    idealAnswer = '',
+    rubricType = null,
+    questionId = null,
+    difficulty = 'beginner',
+  }) {
+    return answerEvaluator.evaluateAnswer({
+      questionText,
+      answerText,
+      expectedTopics,
+      expectedAnswerSignals,
+      category,
+      careerTrack,
+      experienceLevel,
+      role,
+      interviewType,
+      competency,
+      questionType,
+      idealAnswer,
+      rubricType,
+      questionId,
+      difficulty,
+    });
   }
 
   shouldGenerateFollowUp({ interview, currentQuestion, evaluation, candidateAnswer }) {

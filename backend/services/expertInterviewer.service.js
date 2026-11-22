@@ -3,6 +3,81 @@ const mysqlService = require('./mysql.service');
 const notificationService = require('./notification.service');
 const ApiError = require('../utils/apiError');
 const logger = require('../utils/logger');
+const { INTERVIEW_TYPES } = require('../utils/interviewConfigEngine');
+const { INTERVIEWER_CAPABILITIES, mapDbStatusToCapability } = require('../middleware/auth');
+const dualEvaluationSynthesisService = require('./dualEvaluationSynthesis.service');
+const Report = require('../models/Report');
+
+/**
+ * Valid capability state machine transitions for expert interviewers
+ */
+const VALID_STATE_TRANSITIONS = {
+  applicant: ['pending'],
+  pending: ['verified', 'rejected'],
+  verified: ['suspended'],
+  suspended: ['verified'],
+  rejected: ['pending'],
+};
+
+/**
+ * Validates whether a given string is a valid IANA timezone identifier
+ */
+function validateIanaTimezone(tz) {
+  if (!tz || typeof tz !== 'string') return false;
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Sanitizes user-generated string against XSS injection
+ */
+function sanitizeText(str, maxLength = 3000) {
+  if (!str || typeof str !== 'string') return '';
+  return str
+    .trim()
+    .slice(0, maxLength)
+    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+    .replace(/javascript:/gi, '')
+    .replace(/on\w+=/gi, '');
+}
+
+/**
+ * Calculates exact UTC timezone offset in milliseconds for a given date in an IANA timezone
+ */
+function getTimeZoneOffset(date, timeZone) {
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  });
+  const parts = formatter.formatToParts(date);
+  const p = {};
+  parts.forEach((part) => {
+    p[part.type] = part.value;
+  });
+  const asUtcStr = `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}Z`;
+  const asUtc = new Date(asUtcStr);
+  return asUtc.getTime() - date.getTime();
+}
+
+/**
+ * Converts a local date and time string in an IANA timezone to a concrete UTC Date object
+ */
+function localToUtc(dateStr, timeStr, timeZone) {
+  const normalizedTime = timeStr.length === 5 ? `${timeStr}:00` : timeStr;
+  const targetUtc = new Date(`${dateStr}T${normalizedTime}Z`);
+  const offset = getTimeZoneOffset(targetUtc, timeZone);
+  return new Date(targetUtc.getTime() - offset);
+}
 
 /**
  * Expert Interviewer Service — Free Human Interviewer Marketplace
@@ -59,7 +134,9 @@ class ExpertInterviewerService {
     }
 
     const isOwner = userContext?.id === profile.user_id;
-    const isAdmin = userContext?.role === 'ADMIN' || (userContext?.roles && userContext.roles.includes('ADMIN'));
+    const isAdmin =
+      userContext?.role?.toUpperCase() === 'ADMIN' ||
+      (userContext?.roles && userContext.roles.map((r) => String(r).toUpperCase()).includes('ADMIN'));
 
     // Non-verified profiles are only visible to the owner or admins
     if (profile.verification_status !== 'verified' && !isOwner && !isAdmin) {
@@ -92,59 +169,131 @@ class ExpertInterviewerService {
       companyName,
       designation,
       experienceYears = 1,
+      careerTrack = 'TECHNICAL',
+      jobFamilies = [],
+      modalities = [],
       bio,
       areasOfExpertise = [],
       interviewCategories = [],
       preferredLanguages = ['English'],
+      educationCertifications = [],
+      verificationDocuments = [],
       linkedinUrl = null,
       githubUrl = null,
       portfolioUrl = null,
+      minNoticeHours = 24,
+      maxHorizonDays = 14,
       skills = [],
       experience = [],
+      isDraft = false,
     } = profileData;
 
-    if (!headline || !designation || !bio) {
-      throw ApiError.badRequest('Headline, job designation, and professional bio are required.');
-    }
-
     const existing = await mysqlService.queryOne(
-      'SELECT id, verification_status FROM interviewer_profiles WHERE user_id = ?',
+      'SELECT id, verification_status, career_track, modalities FROM interviewer_profiles WHERE user_id = ?',
       [userId]
     );
+
+    // Prevent suspended interviewers from altering profile
+    if (existing && existing.verification_status === 'suspended') {
+      throw ApiError.forbidden('Your interviewer profile is currently suspended. Profile modifications are not permitted.');
+    }
+
+    // Determine target verification status based on draft flag and state machine
+    let targetStatus = isDraft ? 'applicant' : 'pending';
+    if (existing) {
+      if (existing.verification_status === 'verified') {
+        targetStatus = 'verified'; // Profile edits by verified interviewers retain verified status
+      } else if (existing.verification_status === 'rejected') {
+        targetStatus = isDraft ? 'rejected' : 'pending'; // Re-submission transitions to pending
+      } else if (existing.verification_status === 'pending') {
+        targetStatus = 'pending';
+      } else if (existing.verification_status === 'applicant') {
+        targetStatus = isDraft ? 'applicant' : 'pending';
+      }
+    }
+
+    // Input Validation (Strict for formal submission, lenient for draft)
+    if (!isDraft) {
+      if (!headline || !designation || !bio) {
+        throw ApiError.badRequest('Headline, job designation, and professional bio are required to submit an application.');
+      }
+
+      if (!['TECHNICAL', 'NON_TECHNICAL'].includes(careerTrack)) {
+        throw ApiError.badRequest("Career track must be either 'TECHNICAL' or 'NON_TECHNICAL'.");
+      }
+
+      const parsedExp = parseInt(experienceYears, 10);
+      if (isNaN(parsedExp) || parsedExp < 0 || parsedExp > 60) {
+        throw ApiError.badRequest('Years of experience must be an integer between 0 and 60.');
+      }
+
+      // Validate Modalities against 26 canonical modalities and career track
+      if (!Array.isArray(modalities) || modalities.length === 0) {
+        throw ApiError.badRequest('At least one supported canonical interview modality is required to submit an application.');
+      }
+
+      for (const mod of modalities) {
+        const def = INTERVIEW_TYPES[mod];
+        if (!def) {
+          throw ApiError.badRequest(`Unsupported interview modality "${mod}". Modality must be one of the 26 canonical modalities.`);
+        }
+        if (def.track !== careerTrack) {
+          throw ApiError.badRequest(
+            `Contradictory track combination: Modality "${mod}" (${def.label}) belongs to track ${def.track}, but profile career track is ${careerTrack}.`
+          );
+        }
+      }
+    }
+
+    // XSS Sanitization
+    const cleanHeadline = sanitizeText(headline, 150);
+    const cleanCompany = sanitizeText(companyName, 150);
+    const cleanDesignation = sanitizeText(designation, 150);
+    const cleanBio = sanitizeText(bio, 3000);
+    const cleanTrack = ['TECHNICAL', 'NON_TECHNICAL'].includes(careerTrack) ? careerTrack : 'TECHNICAL';
+    const cleanNoticeHours = Math.max(1, Math.min(168, parseInt(minNoticeHours, 10) || 24));
+    const cleanHorizonDays = Math.max(1, Math.min(90, parseInt(maxHorizonDays, 10) || 14));
 
     let profileId = existing?.id;
     const areasJson = JSON.stringify(Array.isArray(areasOfExpertise) ? areasOfExpertise : []);
     const categoriesJson = JSON.stringify(Array.isArray(interviewCategories) ? interviewCategories : []);
+    const modalitiesJson = JSON.stringify(Array.isArray(modalities) ? modalities : []);
+    const jobFamiliesJson = JSON.stringify(Array.isArray(jobFamilies) ? jobFamilies : []);
     const languagesJson = JSON.stringify(Array.isArray(preferredLanguages) ? preferredLanguages : ['English']);
+    const educationJson = JSON.stringify(Array.isArray(educationCertifications) ? educationCertifications : []);
+    const docsJson = JSON.stringify(Array.isArray(verificationDocuments) ? verificationDocuments : []);
 
     if (existing) {
-      // Retain verification status if already verified, or reset to pending if re-submitting rejected
-      let newStatus = existing.verification_status;
-      if (existing.verification_status === 'rejected') {
-        newStatus = 'pending';
-      }
-
       await mysqlService.query(
         `UPDATE interviewer_profiles
-         SET headline = ?, company_name = ?, designation = ?, experience_years = ?,
-             bio = ?, areas_of_expertise = ?, interview_categories = ?, preferred_languages = ?,
-             linkedin_url = ?, github_url = ?, portfolio_url = ?, verification_status = ?,
+         SET headline = ?, company_name = ?, designation = ?, experience_years = ?, career_track = ?,
+             job_families = ?, bio = ?, areas_of_expertise = ?, interview_categories = ?, modalities = ?,
+             preferred_languages = ?, education_certifications = ?, linkedin_url = ?, github_url = ?,
+             portfolio_url = ?, verification_documents = ?, min_notice_hours = ?, max_horizon_days = ?,
+             verification_status = ?,
              rejection_reason = IF(verification_status = 'pending', NULL, rejection_reason),
              updated_at = CURRENT_TIMESTAMP
          WHERE id = ?`,
         [
-          headline,
-          companyName || null,
-          designation,
+          cleanHeadline,
+          cleanCompany || null,
+          cleanDesignation,
           parseInt(experienceYears, 10) || 1,
-          bio,
+          cleanTrack,
+          jobFamiliesJson,
+          cleanBio,
           areasJson,
           categoriesJson,
+          modalitiesJson,
           languagesJson,
-          linkedinUrl,
-          githubUrl,
-          portfolioUrl,
-          newStatus,
+          educationJson,
+          linkedinUrl || null,
+          githubUrl || null,
+          portfolioUrl || null,
+          docsJson,
+          cleanNoticeHours,
+          cleanHorizonDays,
+          targetStatus,
           profileId,
         ]
       );
@@ -152,39 +301,52 @@ class ExpertInterviewerService {
       profileId = crypto.randomUUID();
       await mysqlService.query(
         `INSERT INTO interviewer_profiles
-         (id, user_id, headline, company_name, designation, experience_years, bio,
-          areas_of_expertise, interview_categories, preferred_languages,
-          linkedin_url, github_url, portfolio_url, verification_status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+         (id, user_id, headline, company_name, designation, experience_years, career_track,
+          job_families, bio, areas_of_expertise, interview_categories, modalities,
+          preferred_languages, education_certifications, linkedin_url, github_url, portfolio_url,
+          verification_documents, min_notice_hours, max_horizon_days, verification_status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           profileId,
           userId,
-          headline,
-          companyName || null,
-          designation,
+          cleanHeadline,
+          cleanCompany || null,
+          cleanDesignation,
           parseInt(experienceYears, 10) || 1,
-          bio,
+          cleanTrack,
+          jobFamiliesJson,
+          cleanBio,
           areasJson,
           categoriesJson,
+          modalitiesJson,
           languagesJson,
-          linkedinUrl,
-          githubUrl,
-          portfolioUrl,
+          educationJson,
+          linkedinUrl || null,
+          githubUrl || null,
+          portfolioUrl || null,
+          docsJson,
+          cleanNoticeHours,
+          cleanHorizonDays,
+          targetStatus,
         ]
       );
 
-      // Notify platform admins of new interviewer submission
-      const admins = await mysqlService.query(
-        "SELECT u.id FROM users u JOIN user_roles ur ON u.id = ur.user_id JOIN roles r ON ur.role_id = r.id WHERE r.name IN ('Admin', 'Super Admin') LIMIT 5"
-      );
-      for (const admin of admins) {
-        await notificationService.createNotification({
-          userId: admin.id,
-          type: 'interviewer_application',
-          title: 'New Expert Interviewer Application',
-          message: `A new interviewer application from ${designation} (${companyName || 'Independent'}) requires review.`,
-          link: '/admin/expert-interviewers',
-        }).catch((err) => logger.warn(`Failed to notify admin of interviewer app: ${err.message}`));
+      // Notify platform admins if submitted for review (not draft)
+      if (targetStatus === 'pending') {
+        const admins = await mysqlService.query(
+          "SELECT u.id FROM users u JOIN user_roles ur ON u.id = ur.user_id JOIN roles r ON ur.role_id = r.id WHERE r.name IN ('Admin', 'Super Admin') LIMIT 5"
+        );
+        for (const admin of admins) {
+          await notificationService
+            .createNotification({
+              userId: admin.id,
+              type: 'interviewer_application',
+              title: 'New Expert Interviewer Application',
+              message: `A new interviewer application from ${cleanDesignation} (${cleanCompany || 'Independent'}) requires review.`,
+              link: '/admin/expert-interviewers',
+            })
+            .catch((err) => logger.warn(`Failed to notify admin of interviewer app: ${err.message}`));
+        }
       }
     }
 
@@ -193,7 +355,7 @@ class ExpertInterviewerService {
       await mysqlService.query('DELETE FROM interviewer_skills WHERE interviewer_id = ?', [profileId]);
       for (const s of skills) {
         if (!s.name && !s.skill_name) continue;
-        const skillName = (s.name || s.skill_name).trim();
+        const skillName = sanitizeText(s.name || s.skill_name, 100);
         const category = s.category || 'technology';
         const proficiency = s.proficiency || 'expert';
         const yrs = parseInt(s.years_of_experience || s.experienceYears, 10) || 1;
@@ -220,19 +382,19 @@ class ExpertInterviewerService {
           [
             expId,
             profileId,
-            exp.title,
-            exp.company,
-            exp.location || null,
+            sanitizeText(exp.title, 150),
+            sanitizeText(exp.company, 150),
+            sanitizeText(exp.location || '', 150) || null,
             exp.startDate || exp.start_date || '2022-01-01',
-            exp.isCurrent || exp.is_current ? null : (exp.endDate || exp.end_date || null),
+            exp.isCurrent || exp.is_current ? null : exp.endDate || exp.end_date || null,
             Boolean(exp.isCurrent || exp.is_current),
-            exp.description || null,
+            sanitizeText(exp.description || '', 2000) || null,
           ]
         );
       }
     }
 
-    logger.info(`Interviewer profile ${profileId} saved for user ${userId}`);
+    logger.info(`Interviewer profile ${profileId} saved for user ${userId} (status: ${targetStatus})`);
     return this.getProfileById(profileId, { id: userId });
   }
 
@@ -253,6 +415,10 @@ class ExpertInterviewerService {
       throw ApiError.notFound('Interviewer profile not found for this user');
     }
 
+    if (profile.verification_status !== 'verified') {
+      throw ApiError.forbidden('Only verified interviewers can update availability status');
+    }
+
     await mysqlService.query(
       'UPDATE interviewer_profiles SET availability_status = ? WHERE id = ?',
       [status, profile.id]
@@ -266,6 +432,8 @@ class ExpertInterviewerService {
    */
   async listVerifiedInterviewers({
     search = '',
+    track = '',
+    modality = '',
     skill = '',
     expertise = '',
     interviewType = '',
@@ -283,6 +451,18 @@ class ExpertInterviewerService {
 
     const whereClauses = ["ip.verification_status = 'verified'"];
     const params = [];
+
+    // Career Track Filter (TECHNICAL vs NON_TECHNICAL)
+    if (track && ['TECHNICAL', 'NON_TECHNICAL'].includes(track.toUpperCase())) {
+      whereClauses.push('ip.career_track = ?');
+      params.push(track.toUpperCase());
+    }
+
+    // Modality Filter
+    if (modality && modality.trim()) {
+      whereClauses.push("JSON_SEARCH(ip.modalities, 'one', ?) IS NOT NULL");
+      params.push(modality.trim());
+    }
 
     // Keyword Search (Name, Headline, Company, Designation)
     if (search && search.trim()) {
@@ -403,7 +583,7 @@ class ExpertInterviewerService {
    */
   async getMyAvailability(userId) {
     const profile = await mysqlService.queryOne(
-      'SELECT id, availability_status FROM interviewer_profiles WHERE user_id = ?',
+      'SELECT id, availability_status, min_notice_hours, max_horizon_days FROM interviewer_profiles WHERE user_id = ?',
       [userId]
     );
     if (!profile) {
@@ -420,12 +600,16 @@ class ExpertInterviewerService {
     return {
       interviewerId: profile.id,
       availabilityStatus: profile.availability_status,
+      minNoticeHours: profile.min_notice_hours || 24,
+      maxHorizonDays: profile.max_horizon_days || 14,
       rules: rules.map((r) => ({
         id: r.id,
         dayOfWeek: r.day_of_week,
-        specificDate: r.specific_date ? r.specific_date.toISOString().split('T')[0] : null,
+        specificDate: r.specific_date ? (typeof r.specific_date === 'string' ? r.specific_date.split('T')[0] : r.specific_date.toISOString().split('T')[0]) : null,
         startTime: r.start_time,
         endTime: r.end_time,
+        breakStartTime: r.break_start_time,
+        breakEndTime: r.break_end_time,
         durationMinutes: r.slot_duration_minutes,
         timezone: r.timezone,
         isBlocked: Boolean(r.is_blocked),
@@ -436,37 +620,141 @@ class ExpertInterviewerService {
   /**
    * Configure Availability Rules (Bulk update weekly & date-specific rules)
    */
-  async setAvailability(userId, { rules = [] }) {
+  async setAvailability(userId, { rules = [], minNoticeHours, maxHorizonDays } = {}) {
     const profile = await mysqlService.queryOne(
-      'SELECT id FROM interviewer_profiles WHERE user_id = ?',
+      'SELECT id, verification_status FROM interviewer_profiles WHERE user_id = ?',
       [userId]
     );
     if (!profile) {
       throw ApiError.notFound('Interviewer profile not found');
     }
 
+    if (profile.verification_status !== 'verified') {
+      throw ApiError.forbidden('Only verified interviewers can configure availability');
+    }
+
     if (!Array.isArray(rules)) {
       throw ApiError.badRequest('Rules must be an array of availability configurations');
+    }
+
+    // Update notice period and horizon window if supplied
+    const updateFields = [];
+    const updateParams = [];
+    if (minNoticeHours !== undefined) {
+      const parsedNotice = parseInt(minNoticeHours, 10);
+      if (isNaN(parsedNotice) || parsedNotice < 1 || parsedNotice > 168) {
+        throw ApiError.badRequest('Minimum notice hours must be between 1 and 168 (7 days).');
+      }
+      updateFields.push('min_notice_hours = ?');
+      updateParams.push(parsedNotice);
+    }
+    if (maxHorizonDays !== undefined) {
+      const parsedHorizon = parseInt(maxHorizonDays, 10);
+      if (isNaN(parsedHorizon) || parsedHorizon < 1 || parsedHorizon > 90) {
+        throw ApiError.badRequest('Maximum horizon days must be between 1 and 90 days.');
+      }
+      updateFields.push('max_horizon_days = ?');
+      updateParams.push(parsedHorizon);
+    }
+    if (updateFields.length > 0) {
+      updateParams.push(profile.id);
+      await mysqlService.query(
+        `UPDATE interviewer_profiles SET ${updateFields.join(', ')} WHERE id = ?`,
+        updateParams
+      );
+    }
+
+    // Validate and prepare rules
+    const timeRegex = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
+    const validatedRules = [];
+
+    for (const r of rules) {
+      const id = r.id && r.id.length === 36 ? r.id : crypto.randomUUID();
+      const dow = r.dayOfWeek !== undefined && r.dayOfWeek !== null ? parseInt(r.dayOfWeek, 10) : null;
+      if (dow !== null && (dow < 0 || dow > 6)) {
+        throw ApiError.badRequest('dayOfWeek must be between 0 (Sunday) and 6 (Saturday).');
+      }
+      const specificDate = r.specificDate || r.specific_date || null;
+      if (specificDate && !/^\d{4}-\d{2}-\d{2}$/.test(specificDate)) {
+        throw ApiError.badRequest(`Invalid specificDate format "${specificDate}". Expected YYYY-MM-DD.`);
+      }
+
+      const tz = r.timezone || 'UTC';
+      if (!validateIanaTimezone(tz)) {
+        throw ApiError.badRequest(`Invalid IANA timezone "${tz}".`);
+      }
+
+      const duration = parseInt(r.durationMinutes || r.slot_duration_minutes, 10) || 45;
+      if (![30, 45, 60].includes(duration)) {
+        throw ApiError.badRequest('slot duration must be 30, 45, or 60 minutes.');
+      }
+
+      const isBlocked = Boolean(r.isBlocked || r.is_blocked);
+      const startTime = r.startTime || r.start_time || '09:00:00';
+      const endTime = r.endTime || r.end_time || '17:00:00';
+
+      if (!timeRegex.test(startTime) || !timeRegex.test(endTime)) {
+        throw ApiError.badRequest('Start time and end time must be valid HH:mm or HH:mm:ss format.');
+      }
+
+      if (startTime >= endTime) {
+        throw ApiError.badRequest('Start time must be before end time.');
+      }
+
+      const breakStartTime = r.breakStartTime || r.break_start_time || null;
+      const breakEndTime = r.breakEndTime || r.break_end_time || null;
+
+      if (breakStartTime || breakEndTime) {
+        if (!breakStartTime || !breakEndTime) {
+          throw ApiError.badRequest('Both breakStartTime and breakEndTime must be specified for a break period.');
+        }
+        if (!timeRegex.test(breakStartTime) || !timeRegex.test(breakEndTime)) {
+          throw ApiError.badRequest('Break start and end times must be valid HH:mm or HH:mm:ss format.');
+        }
+        if (breakStartTime >= breakEndTime) {
+          throw ApiError.badRequest('breakStartTime must be before breakEndTime.');
+        }
+        if (breakStartTime < startTime || breakEndTime > endTime) {
+          throw ApiError.badRequest('Break period must be strictly within available hours (startTime <= breakStartTime < breakEndTime <= endTime).');
+        }
+      }
+
+      validatedRules.push({
+        id,
+        interviewerId: profile.id,
+        dow,
+        specificDate,
+        startTime,
+        endTime,
+        breakStartTime,
+        breakEndTime,
+        duration,
+        tz,
+        isBlocked,
+      });
     }
 
     // Clear existing rules and insert new ones
     await mysqlService.query('DELETE FROM interviewer_availability WHERE interviewer_id = ?', [profile.id]);
 
-    for (const r of rules) {
-      const id = r.id && r.id.length === 36 ? r.id : crypto.randomUUID();
-      const dow = r.dayOfWeek !== undefined && r.dayOfWeek !== null ? parseInt(r.dayOfWeek, 10) : null;
-      const specificDate = r.specificDate || r.specific_date || null;
-      const startTime = r.startTime || r.start_time || '09:00:00';
-      const endTime = r.endTime || r.end_time || '17:00:00';
-      const duration = parseInt(r.durationMinutes || r.slot_duration_minutes, 10) || 45;
-      const tz = r.timezone || 'UTC';
-      const isBlocked = Boolean(r.isBlocked || r.is_blocked);
-
+    for (const vr of validatedRules) {
       await mysqlService.query(
         `INSERT INTO interviewer_availability
-         (id, interviewer_id, day_of_week, specific_date, start_time, end_time, slot_duration_minutes, timezone, is_blocked)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [id, profile.id, dow, specificDate, startTime, endTime, duration, tz, isBlocked]
+         (id, interviewer_id, day_of_week, specific_date, start_time, end_time, break_start_time, break_end_time, slot_duration_minutes, timezone, is_blocked)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          vr.id,
+          vr.interviewerId,
+          vr.dow,
+          vr.specificDate,
+          vr.startTime,
+          vr.endTime,
+          vr.breakStartTime,
+          vr.breakEndTime,
+          vr.duration,
+          vr.tz,
+          vr.isBlocked,
+        ]
       );
     }
 
@@ -478,10 +766,13 @@ class ExpertInterviewerService {
    */
   async deleteAvailabilityRule(userId, ruleId) {
     const profile = await mysqlService.queryOne(
-      'SELECT id FROM interviewer_profiles WHERE user_id = ?',
+      'SELECT id, verification_status FROM interviewer_profiles WHERE user_id = ?',
       [userId]
     );
     if (!profile) throw ApiError.notFound('Interviewer profile not found');
+    if (profile.verification_status !== 'verified') {
+      throw ApiError.forbidden('Only verified interviewers can manage availability');
+    }
 
     const result = await mysqlService.query(
       'DELETE FROM interviewer_availability WHERE id = ? AND interviewer_id = ?',
@@ -498,13 +789,13 @@ class ExpertInterviewerService {
   /**
    * Compute Bookable Time Slots for an Interviewer on a Specific Date / Range
    */
-  async getAvailableSlots(interviewerId, { date }) {
-    if (!date) {
-      throw ApiError.badRequest('Date (YYYY-MM-DD) is required to compute available slots');
+  async getAvailableSlots(interviewerId, { date, durationMinutes, clientTimezone } = {}) {
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      throw ApiError.badRequest('Date is required in YYYY-MM-DD format to compute available slots');
     }
 
     const profile = await mysqlService.queryOne(
-      "SELECT id, verification_status, availability_status FROM interviewer_profiles WHERE id = ? AND verification_status = 'verified'",
+      "SELECT id, user_id, verification_status, availability_status, min_notice_hours, max_horizon_days FROM interviewer_profiles WHERE id = ? AND verification_status = 'verified'",
       [interviewerId]
     );
     if (!profile) {
@@ -512,29 +803,49 @@ class ExpertInterviewerService {
     }
 
     if (profile.availability_status === 'offline') {
-      return { date, interviewerId, slots: [] };
+      return { date, interviewerId, totalAvailable: 0, slots: [] };
     }
 
-    const targetDate = new Date(date + 'T00:00:00Z');
-    const dow = targetDate.getUTCDay(); // 0 to 6
+    const minNoticeHours = profile.min_notice_hours !== undefined && profile.min_notice_hours !== null ? profile.min_notice_hours : 24;
+    const maxHorizonDays = profile.max_horizon_days !== undefined && profile.max_horizon_days !== null ? profile.max_horizon_days : 14;
+    const nowUtc = new Date();
 
-    // Fetch availability rules matching this specific date or recurring day of week
-    const rules = await mysqlService.query(
+    // Max horizon check (relative to now)
+    const targetDateStartUtc = new Date(`${date}T00:00:00Z`);
+    const maxHorizonLimit = new Date(nowUtc.getTime() + maxHorizonDays * 24 * 60 * 60 * 1000);
+    if (targetDateStartUtc > maxHorizonLimit) {
+      return { date, interviewerId, totalAvailable: 0, slots: [] };
+    }
+
+    // Determine target day of week based on targetDateStartUtc
+    const dow = targetDateStartUtc.getUTCDay(); // 0 (Sun) - 6 (Sat)
+
+    // Check specific date rules first
+    let rules = await mysqlService.query(
       `SELECT * FROM interviewer_availability
-       WHERE interviewer_id = ?
-         AND (specific_date = ? OR (specific_date IS NULL AND day_of_week = ?))
+       WHERE interviewer_id = ? AND specific_date = ?
        ORDER BY start_time ASC`,
-      [interviewerId, date, dow]
+      [interviewerId, date]
     );
 
+    // If no specific date rules exist, fallback to recurring day-of-week rules
     if (rules.length === 0) {
-      return { date, interviewerId, slots: [] };
+      rules = await mysqlService.query(
+        `SELECT * FROM interviewer_availability
+         WHERE interviewer_id = ? AND specific_date IS NULL AND day_of_week = ?
+         ORDER BY start_time ASC`,
+        [interviewerId, dow]
+      );
+    }
+
+    if (rules.length === 0) {
+      return { date, interviewerId, totalAvailable: 0, slots: [] };
     }
 
     // Check if the whole day is blocked
-    const isDayBlocked = rules.some((r) => r.is_blocked && !r.start_time);
+    const isDayBlocked = rules.some((r) => r.is_blocked && (!r.start_time || (r.start_time === '00:00:00' && r.end_time === '23:59:59')));
     if (isDayBlocked) {
-      return { date, interviewerId, slots: [] };
+      return { date, interviewerId, totalAvailable: 0, slots: [] };
     }
 
     // Fetch existing active bookings for this interviewer on this date to prevent collisions
@@ -551,39 +862,85 @@ class ExpertInterviewerService {
       end: b.end_time.substring(0, 5),
     }));
 
-    // Generate discrete time slots from active availability rules
+    const minNoticeThreshold = new Date(nowUtc.getTime() + minNoticeHours * 60 * 60 * 1000);
+
     const slots = [];
     for (const rule of rules) {
       if (rule.is_blocked) continue;
 
-      const duration = rule.slot_duration_minutes || 45;
+      const duration = parseInt(durationMinutes, 10) || rule.slot_duration_minutes || 45;
+      const tz = rule.timezone || 'UTC';
+
       const startParts = rule.start_time.split(':').map(Number);
       const endParts = rule.end_time.split(':').map(Number);
 
       let currentMinute = startParts[0] * 60 + startParts[1];
       const endMinute = endParts[0] * 60 + endParts[1];
 
+      let breakStartMin = -1;
+      let breakEndMin = -1;
+      if (rule.break_start_time && rule.break_end_time) {
+        const bs = rule.break_start_time.split(':').map(Number);
+        const be = rule.break_end_time.split(':').map(Number);
+        breakStartMin = bs[0] * 60 + bs[1];
+        breakEndMin = be[0] * 60 + be[1];
+      }
+
       while (currentMinute + duration <= endMinute) {
-        const slotStartH = String(Math.floor(currentMinute / 60)).padStart(2, '0');
-        const slotStartM = String(currentMinute % 60).padStart(2, '0');
+        const slotStartMinute = currentMinute;
+        const slotEndMinute = currentMinute + duration;
+
+        // Check break interval collision
+        let overlapsBreak = false;
+        if (breakStartMin >= 0 && breakEndMin >= 0) {
+          if (!(slotEndMinute <= breakStartMin || slotStartMinute >= breakEndMin)) {
+            overlapsBreak = true;
+          }
+        }
+
+        const slotStartH = String(Math.floor(slotStartMinute / 60)).padStart(2, '0');
+        const slotStartM = String(slotStartMinute % 60).padStart(2, '0');
         const slotStartStr = `${slotStartH}:${slotStartM}`;
 
-        const slotEndH = String(Math.floor((currentMinute + duration) / 60)).padStart(2, '0');
-        const slotEndM = String((currentMinute + duration) % 60).padStart(2, '0');
+        const slotEndH = String(Math.floor(slotEndMinute / 60)).padStart(2, '0');
+        const slotEndM = String(slotEndMinute % 60).padStart(2, '0');
         const slotEndStr = `${slotEndH}:${slotEndM}`;
 
-        // Check if slot overlaps with any active booking
+        // Check active booking collision
         const isBooked = bookedIntervals.some(
           (b) => !(slotEndStr <= b.start || slotStartStr >= b.end)
         );
 
-        if (!isBooked) {
-          slots.push({
-            startTime: `${slotStartStr}:00`,
-            endTime: `${slotEndStr}:00`,
-            durationMinutes: duration,
-            timezone: rule.timezone || 'UTC',
-          });
+        if (!overlapsBreak && !isBooked) {
+          const slotStartUtc = localToUtc(date, slotStartStr, tz);
+          const slotEndUtc = localToUtc(date, slotEndStr, tz);
+
+          // Check notice threshold
+          if (slotStartUtc >= minNoticeThreshold) {
+            const displayTz = (clientTimezone && validateIanaTimezone(clientTimezone)) ? clientTimezone : tz;
+            let displayLocal;
+            try {
+              const dFmt = new Intl.DateTimeFormat('en-US', {
+                timeZone: displayTz,
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: true,
+              });
+              displayLocal = `${dFmt.format(slotStartUtc)} - ${dFmt.format(slotEndUtc)} (${displayTz})`;
+            } catch {
+              displayLocal = `${slotStartStr} - ${slotEndStr} (${tz})`;
+            }
+
+            slots.push({
+              startUtc: slotStartUtc.toISOString(),
+              endUtc: slotEndUtc.toISOString(),
+              startTime: `${slotStartStr}:00`,
+              endTime: `${slotEndStr}:00`,
+              durationMinutes: duration,
+              timezone: tz,
+              displayLocal,
+            });
+          }
         }
 
         currentMinute += duration;
@@ -621,93 +978,141 @@ class ExpertInterviewerService {
       throw ApiError.badRequest('Interviewer, scheduled date, start time, and end time are required.');
     }
 
-    // 1. Validate Interviewer Status
-    const interviewer = await mysqlService.queryOne(
-      `SELECT ip.*, u.email, up.first_name, up.last_name
-       FROM interviewer_profiles ip
-       JOIN users u ON ip.user_id = u.id
-       LEFT JOIN user_profiles up ON u.id = up.user_id
-       WHERE ip.id = ?`,
-      [interviewerId]
-    );
+    const formattedStartTime = startTime.length === 5 ? `${startTime}:00` : startTime;
+    const formattedEndTime = endTime.length === 5 ? `${endTime}:00` : endTime;
 
-    if (!interviewer) {
-      throw ApiError.notFound('Expert interviewer profile not found');
+    if (formattedStartTime >= formattedEndTime) {
+      throw ApiError.badRequest('End time must be after start time.');
     }
 
-    if (interviewer.verification_status !== 'verified') {
-      throw ApiError.forbidden('This interviewer is not yet verified or active for public bookings');
+    const duration = parseInt(durationMinutes, 10) || 45;
+    if (![30, 45, 60].includes(duration)) {
+      throw ApiError.badRequest('Duration must be 30, 45, or 60 minutes.');
     }
 
-    if (interviewer.user_id === candidateId) {
-      throw ApiError.badRequest('You cannot book an interview with yourself.');
+    // Validate scheduled date is not in past
+    const now = new Date();
+    const todayStr = now.toISOString().split('T')[0];
+    if (scheduledDate < todayStr) {
+      throw ApiError.badRequest('Cannot book an interview in the past.');
     }
 
-    // 2. Validate Candidate
-    const candidate = await mysqlService.queryOne(
-      `SELECT u.email, up.first_name, up.last_name
-       FROM users u
-       LEFT JOIN user_profiles up ON u.id = up.user_id
-       WHERE u.id = ?`,
-      [candidateId]
-    );
+    // Execute within transaction with row-level lock
+    const { bookingId, roomId, candidate, interviewer } = await mysqlService.transaction(async (conn) => {
+      // 1. Lock interviewer profile row
+      const [interviewerRows] = await conn.execute(
+        `SELECT ip.*, u.email as interviewer_email, up.first_name as interviewer_first_name, up.last_name as interviewer_last_name
+         FROM interviewer_profiles ip
+         JOIN users u ON ip.user_id = u.id
+         LEFT JOIN user_profiles up ON u.id = up.user_id
+         WHERE ip.id = ?
+         FOR UPDATE`,
+        [interviewerId]
+      );
+      const interviewer = interviewerRows?.[0];
 
-    // 3. Prevent Double-Booking Collision (Transactional Lock)
-    const existingInterviewerBooking = await mysqlService.queryOne(
-      `SELECT id FROM interviewer_bookings
-       WHERE interviewer_id = ?
-         AND scheduled_date = ?
-         AND status IN ('pending', 'accepted', 'in_progress')
-         AND NOT (end_time <= ? OR start_time >= ?)
-       LIMIT 1`,
-      [interviewerId, scheduledDate, startTime, endTime]
-    );
+      if (!interviewer) {
+        throw ApiError.notFound('Expert interviewer profile not found');
+      }
 
-    if (existingInterviewerBooking) {
-      throw ApiError.conflict('This interviewer already has an active booking at the requested time slot. Please choose another slot.');
-    }
+      if (interviewer.verification_status !== 'verified') {
+        throw ApiError.forbidden('This interviewer is not yet verified or active for public bookings');
+      }
 
-    // 4. Prevent Candidate Overlapping Bookings
-    const existingCandidateBooking = await mysqlService.queryOne(
-      `SELECT id FROM interviewer_bookings
-       WHERE candidate_id = ?
-         AND scheduled_date = ?
-         AND status IN ('pending', 'accepted', 'in_progress')
-         AND NOT (end_time <= ? OR start_time >= ?)
-       LIMIT 1`,
-      [candidateId, scheduledDate, startTime, endTime]
-    );
+      if (interviewer.availability_status === 'offline') {
+        throw ApiError.badRequest('This interviewer is currently offline and not accepting bookings');
+      }
 
-    if (existingCandidateBooking) {
-      throw ApiError.conflict('You already have another interview scheduled during this time window.');
-    }
+      if (interviewer.user_id === candidateId) {
+        throw ApiError.badRequest('You cannot book an interview with yourself.');
+      }
 
-    const bookingId = crypto.randomUUID();
-    const roomId = crypto.randomUUID(); // Canonical WebRTC room UUID
-    const scheduledAtUtc = `${scheduledDate} ${startTime}`;
-    const skillsJson = JSON.stringify(Array.isArray(skillsTopic) ? skillsTopic : [skillsTopic].filter(Boolean));
+      // Check minNoticeHours and maxHorizonDays
+      const scheduledDateTimeUtc = new Date(`${scheduledDate}T${formattedStartTime}Z`);
+      const minNoticeHours = interviewer.min_notice_hours !== undefined && interviewer.min_notice_hours !== null ? interviewer.min_notice_hours : 24;
+      const maxHorizonDays = interviewer.max_horizon_days || 14;
 
-    await mysqlService.query(
-      `INSERT INTO interviewer_bookings
-       (id, candidate_id, interviewer_id, room_id, interview_type, skills_topic,
-        scheduled_date, start_time, end_time, duration_minutes, scheduled_at,
-        preparation_notes, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
-      [
-        bookingId,
-        candidateId,
-        interviewerId,
-        roomId,
-        interviewType,
-        skillsJson,
-        scheduledDate,
-        startTime,
-        endTime,
-        parseInt(durationMinutes, 10) || 45,
-        scheduledAtUtc,
-        preparationNotes || null,
-      ]
-    );
+      const minNoticeThreshold = new Date(Date.now() + minNoticeHours * 3600 * 1000);
+      if (scheduledDateTimeUtc < minNoticeThreshold) {
+        throw ApiError.badRequest(`Booking must be scheduled at least ${minNoticeHours} hour(s) in advance.`);
+      }
+
+      const maxHorizonLimit = new Date(Date.now() + maxHorizonDays * 24 * 3600 * 1000);
+      if (scheduledDateTimeUtc > maxHorizonLimit) {
+        throw ApiError.badRequest(`Booking date cannot exceed interviewer maximum booking horizon of ${maxHorizonDays} days.`);
+      }
+
+      // 2. Prevent Double-Booking Collision for Interviewer (Row Lock)
+      const [existingInterviewerRows] = await conn.execute(
+        `SELECT id FROM interviewer_bookings
+         WHERE interviewer_id = ?
+           AND scheduled_date = ?
+           AND status IN ('pending', 'accepted', 'in_progress', 'reschedule_requested')
+           AND NOT (end_time <= ? OR start_time >= ?)
+         LIMIT 1
+         FOR UPDATE`,
+        [interviewerId, scheduledDate, formattedStartTime, formattedEndTime]
+      );
+
+      if (existingInterviewerRows && existingInterviewerRows.length > 0) {
+        throw ApiError.conflict('This interviewer already has an active booking at the requested time slot. Please choose another slot.');
+      }
+
+      // 3. Prevent Candidate Overlapping Bookings (Row Lock)
+      const [existingCandidateRows] = await conn.execute(
+        `SELECT id FROM interviewer_bookings
+         WHERE candidate_id = ?
+           AND scheduled_date = ?
+           AND status IN ('pending', 'accepted', 'in_progress', 'reschedule_requested')
+           AND NOT (end_time <= ? OR start_time >= ?)
+         LIMIT 1
+         FOR UPDATE`,
+        [candidateId, scheduledDate, formattedStartTime, formattedEndTime]
+      );
+
+      if (existingCandidateRows && existingCandidateRows.length > 0) {
+        throw ApiError.conflict('You already have another interview scheduled during this time window.');
+      }
+
+      // 4. Candidate details
+      const [candidateRows] = await conn.execute(
+        `SELECT u.email, up.first_name, up.last_name
+         FROM users u
+         LEFT JOIN user_profiles up ON u.id = up.user_id
+         WHERE u.id = ?`,
+        [candidateId]
+      );
+      const candidate = candidateRows?.[0];
+
+      const bookingId = crypto.randomUUID();
+      const roomId = crypto.randomUUID();
+      const scheduledAtUtc = `${scheduledDate} ${formattedStartTime}`;
+      const skillsJson = JSON.stringify(Array.isArray(skillsTopic) ? skillsTopic : [skillsTopic].filter(Boolean));
+
+      await conn.execute(
+        `INSERT INTO interviewer_bookings
+         (id, candidate_id, interviewer_id, room_id, interview_type, skills_topic,
+          scheduled_date, start_time, end_time, duration_minutes, scheduled_at,
+          preparation_notes, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+        [
+          bookingId,
+          candidateId,
+          interviewerId,
+          roomId,
+          interviewType,
+          skillsJson,
+          scheduledDate,
+          formattedStartTime,
+          formattedEndTime,
+          duration,
+          scheduledAtUtc,
+          preparationNotes || null,
+        ]
+      );
+
+      return { bookingId, roomId, scheduledAtUtc, candidate, interviewer };
+    });
 
     // 5. Notify the Interviewer of New Free Booking Request
     const candidateName = `${candidate?.first_name || ''} ${candidate?.last_name || ''}`.trim() || candidate?.email?.split('@')[0] || 'Candidate';
@@ -715,7 +1120,7 @@ class ExpertInterviewerService {
       userId: interviewer.user_id,
       type: 'interviewer_booking_request',
       title: 'New Free Interview Booking Request',
-      message: `${candidateName} has requested a free ${interviewType} session with you on ${scheduledDate} at ${startTime.substring(0, 5)}.`,
+      message: `${candidateName} has requested a free ${interviewType} session with you on ${scheduledDate} at ${formattedStartTime.substring(0, 5)}.`,
       link: '/interviewer/dashboard',
       metadata: { bookingId, roomId, candidateId },
     }).catch((err) => logger.warn(`Failed to notify interviewer of booking: ${err.message}`));
@@ -868,7 +1273,9 @@ class ExpertInterviewerService {
     const currentUserId = userContext?.id;
     const isCandidate = booking.candidate_id === currentUserId;
     const isInterviewer = booking.interviewer_user_id === currentUserId;
-    const isAdmin = userContext?.role === 'ADMIN' || (userContext?.roles && userContext.roles.includes('ADMIN'));
+    const isAdmin =
+      userContext?.role?.toUpperCase() === 'ADMIN' ||
+      (userContext?.roles && userContext.roles.map((r) => String(r).toUpperCase()).includes('ADMIN'));
 
     if (!isCandidate && !isInterviewer && !isAdmin) {
       throw ApiError.forbidden('You do not have permission to access this booking record');
@@ -916,6 +1323,22 @@ class ExpertInterviewerService {
       throw ApiError.badRequest(`Cannot accept booking in current status: ${booking.status}`);
     }
 
+    // Check collision before accepting: ensure interviewer has no conflicting accepted/in_progress booking
+    const collision = await mysqlService.queryOne(
+      `SELECT id FROM interviewer_bookings
+       WHERE interviewer_id = ?
+         AND scheduled_date = ?
+         AND id != ?
+         AND status IN ('accepted', 'in_progress')
+         AND NOT (end_time <= ? OR start_time >= ?)
+       LIMIT 1`,
+      [booking.interviewer_id, booking.scheduled_date, bookingId, booking.start_time, booking.end_time]
+    );
+
+    if (collision) {
+      throw ApiError.conflict('Cannot accept booking: you already have another confirmed interview at this time slot.');
+    }
+
     await mysqlService.query(
       "UPDATE interviewer_bookings SET status = 'accepted', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
       [bookingId]
@@ -940,6 +1363,10 @@ class ExpertInterviewerService {
    * Interviewer: Reject Booking Request
    */
   async rejectBooking(userId, bookingId, rejectionReason = '') {
+    if (!rejectionReason || !rejectionReason.trim()) {
+      throw ApiError.badRequest('A reason must be provided when declining an interview request.');
+    }
+
     const booking = await this._getBookingForInterviewerAction(userId, bookingId);
 
     if (booking.status !== 'pending' && booking.status !== 'reschedule_requested') {
@@ -948,7 +1375,7 @@ class ExpertInterviewerService {
 
     await mysqlService.query(
       "UPDATE interviewer_bookings SET status = 'rejected', rejection_reason = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-      [rejectionReason || 'Interviewer is unable to accommodate this schedule.', bookingId]
+      [rejectionReason.trim(), bookingId]
     );
 
     // Notify Candidate
@@ -957,7 +1384,7 @@ class ExpertInterviewerService {
       userId: booking.candidate_id,
       type: 'booking_rejected',
       title: 'Interview Booking Declined',
-      message: `${interviewerName} was unable to accept your request${rejectionReason ? `: "${rejectionReason}"` : '.'} You can explore other slots or interviewers.`,
+      message: `${interviewerName} was unable to accept your request: "${rejectionReason.trim()}". You can explore other slots or interviewers.`,
       link: '/candidate/interviewers',
       metadata: { bookingId },
     }).catch((err) => logger.warn(`Failed to notify candidate: ${err.message}`));
@@ -971,6 +1398,19 @@ class ExpertInterviewerService {
   async requestReschedule(userId, bookingId, { proposedDate, proposedStartTime, proposedEndTime, notes }) {
     if (!proposedDate || !proposedStartTime || !proposedEndTime) {
       throw ApiError.badRequest('Proposed date, start time, and end time are required.');
+    }
+
+    const formattedStartTime = proposedStartTime.length === 5 ? `${proposedStartTime}:00` : proposedStartTime;
+    const formattedEndTime = proposedEndTime.length === 5 ? `${proposedEndTime}:00` : proposedEndTime;
+
+    if (formattedStartTime >= formattedEndTime) {
+      throw ApiError.badRequest('Proposed end time must be after start time.');
+    }
+
+    const now = new Date();
+    const todayStr = now.toISOString().split('T')[0];
+    if (proposedDate < todayStr) {
+      throw ApiError.badRequest('Cannot reschedule to a date in the past.');
     }
 
     const booking = await mysqlService.queryOne(
@@ -1000,6 +1440,22 @@ class ExpertInterviewerService {
       throw ApiError.badRequest(`Cannot reschedule booking with status '${booking.status}'`);
     }
 
+    // Check collision for the proposed slot
+    const existingCollision = await mysqlService.queryOne(
+      `SELECT id FROM interviewer_bookings
+       WHERE interviewer_id = ?
+         AND scheduled_date = ?
+         AND id != ?
+         AND status IN ('pending', 'accepted', 'in_progress', 'reschedule_requested')
+         AND NOT (end_time <= ? OR start_time >= ?)
+       LIMIT 1`,
+      [booking.interviewer_id, proposedDate, bookingId, formattedStartTime, formattedEndTime]
+    );
+
+    if (existingCollision) {
+      throw ApiError.conflict('The interviewer already has another active booking at that proposed time.');
+    }
+
     await mysqlService.query(
       `UPDATE interviewer_bookings
        SET status = 'reschedule_requested',
@@ -1007,9 +1463,10 @@ class ExpertInterviewerService {
            reschedule_proposed_start_time = ?,
            reschedule_proposed_end_time = ?,
            reschedule_notes = ?,
+           reschedule_requested_by = ?,
            updated_at = CURRENT_TIMESTAMP
        WHERE id = ?`,
-      [proposedDate, proposedStartTime, proposedEndTime, notes || null, bookingId]
+      [proposedDate, formattedStartTime, formattedEndTime, notes || null, userId, bookingId]
     );
 
     // Notify the other party
@@ -1022,9 +1479,9 @@ class ExpertInterviewerService {
       userId: targetUserId,
       type: 'booking_reschedule_requested',
       title: 'Interview Reschedule Proposed',
-      message: `${senderName} proposed rescheduling your interview to ${proposedDate} at ${proposedStartTime.substring(0, 5)}.`,
-      link: isCandidate ? '/interviewer/dashboard' : '/fresher/dashboard',
-      metadata: { bookingId, proposedDate, proposedStartTime },
+      message: `${senderName} proposed rescheduling your interview to ${proposedDate} at ${formattedStartTime.substring(0, 5)}.`,
+      link: isCandidate ? '/interviewer/dashboard' : '/candidate/interviewers',
+      metadata: { bookingId, proposedDate, proposedStartTime: formattedStartTime },
     }).catch((err) => logger.warn(`Failed to notify of reschedule: ${err.message}`));
 
     return this.getBookingById(bookingId, { id: userId });
@@ -1039,9 +1496,15 @@ class ExpertInterviewerService {
     }
 
     const booking = await mysqlService.queryOne(
-      `SELECT b.*, ip.user_id AS interviewer_user_id
+      `SELECT b.*, ip.user_id AS interviewer_user_id,
+              iu.email AS interviewer_email, iup.first_name AS interviewer_first_name, iup.last_name AS interviewer_last_name,
+              cu.email AS candidate_email, cup.first_name AS candidate_first_name, cup.last_name AS candidate_last_name
        FROM interviewer_bookings b
        JOIN interviewer_profiles ip ON b.interviewer_id = ip.id
+       JOIN users iu ON ip.user_id = iu.id
+       LEFT JOIN user_profiles iup ON iu.id = iup.user_id
+       JOIN users cu ON b.candidate_id = cu.id
+       LEFT JOIN user_profiles cup ON cu.id = cup.user_id
        WHERE b.id = ?`,
       [bookingId]
     );
@@ -1057,6 +1520,16 @@ class ExpertInterviewerService {
     if (!isCandidate && !isInterviewer) {
       throw ApiError.forbidden('Unauthorized to respond to this reschedule request');
     }
+
+    // Guard: Responder cannot be the one who requested it
+    if (booking.reschedule_requested_by && booking.reschedule_requested_by === userId) {
+      throw ApiError.forbidden('You cannot accept or decline your own reschedule proposal. Awaiting counter-party response.');
+    }
+
+    const targetUserId = isCandidate ? booking.interviewer_user_id : booking.candidate_id;
+    const responderName = isCandidate
+      ? `${booking.candidate_first_name || ''} ${booking.candidate_last_name || ''}`.trim() || 'Candidate'
+      : `${booking.interviewer_first_name || ''} ${booking.interviewer_last_name || ''}`.trim() || 'Interviewer';
 
     if (decision === 'accept') {
       if (!booking.reschedule_proposed_date || !booking.reschedule_proposed_start_time) {
@@ -1076,6 +1549,23 @@ class ExpertInterviewerService {
 
       const timeStr = String(booking.reschedule_proposed_start_time).substring(0, 8);
       const newScheduledAt = `${dateStr} ${timeStr}`;
+
+      // Check collision before accepting
+      const collision = await mysqlService.queryOne(
+        `SELECT id FROM interviewer_bookings
+         WHERE interviewer_id = ?
+           AND scheduled_date = ?
+           AND id != ?
+           AND status IN ('pending', 'accepted', 'in_progress', 'reschedule_requested')
+           AND NOT (end_time <= ? OR start_time >= ?)
+         LIMIT 1`,
+        [booking.interviewer_id, dateStr, bookingId, timeStr, booking.reschedule_proposed_end_time]
+      );
+
+      if (collision) {
+        throw ApiError.conflict('The proposed reschedule slot is no longer available due to a scheduling conflict.');
+      }
+
       await mysqlService.query(
         `UPDATE interviewer_bookings
          SET status = 'accepted',
@@ -1087,10 +1577,20 @@ class ExpertInterviewerService {
              reschedule_proposed_start_time = NULL,
              reschedule_proposed_end_time = NULL,
              reschedule_notes = NULL,
+             reschedule_requested_by = NULL,
              updated_at = CURRENT_TIMESTAMP
          WHERE id = ?`,
         [newScheduledAt, bookingId]
       );
+
+      await notificationService.createNotification({
+        userId: targetUserId,
+        type: 'booking_reschedule_accepted',
+        title: 'Interview Reschedule Accepted',
+        message: `${responderName} accepted the proposed reschedule to ${dateStr} at ${timeStr.substring(0, 5)}.`,
+        link: isCandidate ? '/interviewer/dashboard' : '/candidate/interviewers',
+        metadata: { bookingId, date: dateStr, time: timeStr },
+      }).catch((err) => logger.warn(`Failed to notify of reschedule accept: ${err.message}`));
     } else {
       // Revert to accepted status with original schedule
       await mysqlService.query(
@@ -1100,10 +1600,20 @@ class ExpertInterviewerService {
              reschedule_proposed_start_time = NULL,
              reschedule_proposed_end_time = NULL,
              reschedule_notes = NULL,
+             reschedule_requested_by = NULL,
              updated_at = CURRENT_TIMESTAMP
          WHERE id = ?`,
         [bookingId]
       );
+
+      await notificationService.createNotification({
+        userId: targetUserId,
+        type: 'booking_reschedule_declined',
+        title: 'Interview Reschedule Declined',
+        message: `${responderName} declined the proposed reschedule. The interview remains at its original scheduled time.`,
+        link: isCandidate ? '/interviewer/dashboard' : '/candidate/interviewers',
+        metadata: { bookingId },
+      }).catch((err) => logger.warn(`Failed to notify of reschedule decline: ${err.message}`));
     }
 
     return this.getBookingById(bookingId, { id: userId });
@@ -1113,6 +1623,10 @@ class ExpertInterviewerService {
    * Cancel Booking
    */
   async cancelBooking(userId, bookingId, cancellationReason = '') {
+    if (!cancellationReason || !cancellationReason.trim()) {
+      throw ApiError.badRequest('Cancellation reason is required.');
+    }
+
     const booking = await mysqlService.queryOne(
       `SELECT b.*, ip.user_id AS interviewer_user_id,
               iu.email AS interviewer_email, iup.first_name AS interviewer_first_name, iup.last_name AS interviewer_last_name,
@@ -1137,7 +1651,7 @@ class ExpertInterviewerService {
       throw ApiError.forbidden('You are not authorized to cancel this booking');
     }
 
-    if (['completed', 'cancelled'].includes(booking.status)) {
+    if (['completed', 'cancelled', 'no_show'].includes(booking.status)) {
       throw ApiError.badRequest(`Cannot cancel an interview that is already ${booking.status}`);
     }
 
@@ -1148,7 +1662,7 @@ class ExpertInterviewerService {
            cancellation_reason = ?,
            updated_at = CURRENT_TIMESTAMP
        WHERE id = ?`,
-      [userId, cancellationReason || 'Cancelled by participant', bookingId]
+      [userId, cancellationReason.trim(), bookingId]
     );
 
     // Notify the other party
@@ -1161,7 +1675,7 @@ class ExpertInterviewerService {
       userId: targetUserId,
       type: 'booking_cancelled',
       title: 'Interview Session Cancelled',
-      message: `${actorName} cancelled the interview scheduled for ${booking.scheduled_date} at ${booking.start_time.substring(0, 5)}${cancellationReason ? `: "${cancellationReason}"` : '.'}`,
+      message: `${actorName} cancelled the interview scheduled for ${booking.scheduled_date} at ${booking.start_time.substring(0, 5)}: "${cancellationReason.trim()}".`,
       link: isCandidate ? '/interviewer/dashboard' : '/candidate/interviewers',
       metadata: { bookingId },
     }).catch((err) => logger.warn(`Failed to notify of cancellation: ${err.message}`));
@@ -1170,7 +1684,111 @@ class ExpertInterviewerService {
   }
 
   /**
-   * Post-Interview Evaluation: Interviewer Submits Comprehensive Feedback
+   * Start Interview Session: Transitions accepted booking to in_progress
+   */
+  async startInterviewSession(userId, bookingId) {
+    const booking = await mysqlService.queryOne(
+      `SELECT b.*, ip.user_id AS interviewer_user_id
+       FROM interviewer_bookings b
+       JOIN interviewer_profiles ip ON b.interviewer_id = ip.id
+       WHERE b.id = ?`,
+      [bookingId]
+    );
+
+    if (!booking) throw ApiError.notFound('Booking not found');
+
+    const isCandidate = booking.candidate_id === userId;
+    const isInterviewer = booking.interviewer_user_id === userId;
+
+    if (!isCandidate && !isInterviewer) {
+      throw ApiError.forbidden('You are not authorized to access this interview session');
+    }
+
+    if (booking.status === 'in_progress') {
+      return this.getBookingById(bookingId, { id: userId });
+    }
+
+    if (booking.status !== 'accepted') {
+      throw ApiError.badRequest(`Cannot start interview in status '${booking.status}'`);
+    }
+
+    await mysqlService.query(
+      `UPDATE interviewer_bookings
+       SET status = 'in_progress',
+           started_at = COALESCE(started_at, CURRENT_TIMESTAMP),
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [bookingId]
+    );
+
+    return this.getBookingById(bookingId, { id: userId });
+  }
+
+  /**
+   * Mark No-Show: Interviewer marks session as no-show
+   */
+  async markNoShow(userId, bookingId, { noShowParty = 'candidate', reason = '' } = {}) {
+    if (!reason || !reason.trim()) {
+      throw ApiError.badRequest('A reason must be provided when marking a session as no-show');
+    }
+
+    if (!['candidate', 'interviewer', 'both'].includes(noShowParty)) {
+      throw ApiError.badRequest("noShowParty must be 'candidate', 'interviewer', or 'both'");
+    }
+
+    const booking = await mysqlService.queryOne(
+      `SELECT b.*, ip.user_id AS interviewer_user_id,
+              iu.email AS interviewer_email, iup.first_name AS interviewer_first_name, iup.last_name AS interviewer_last_name,
+              cu.email AS candidate_email, cup.first_name AS candidate_first_name, cup.last_name AS candidate_last_name
+       FROM interviewer_bookings b
+       JOIN interviewer_profiles ip ON b.interviewer_id = ip.id
+       JOIN users iu ON ip.user_id = iu.id
+       LEFT JOIN user_profiles iup ON iu.id = iup.user_id
+       JOIN users cu ON b.candidate_id = cu.id
+       LEFT JOIN user_profiles cup ON cu.id = cup.user_id
+       WHERE b.id = ?`,
+      [bookingId]
+    );
+
+    if (!booking) throw ApiError.notFound('Booking not found');
+
+    const isInterviewer = booking.interviewer_user_id === userId;
+    if (!isInterviewer) {
+      throw ApiError.forbidden('Only the assigned interviewer can mark a session as no-show');
+    }
+
+    if (!['accepted', 'in_progress'].includes(booking.status)) {
+      throw ApiError.badRequest(`Cannot mark no-show for a booking with status '${booking.status}'`);
+    }
+
+    await mysqlService.query(
+      `UPDATE interviewer_bookings
+       SET status = 'no_show',
+           no_show_party = ?,
+           no_show_reason = ?,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [noShowParty, reason.trim(), bookingId]
+    );
+
+    // Notify the candidate if candidate was no-show
+    if (noShowParty === 'candidate' || noShowParty === 'both') {
+      await notificationService.createNotification({
+        userId: booking.candidate_id,
+        type: 'booking_no_show',
+        title: 'Interview Session Marked as No-Show',
+        message: `Your interview session scheduled for ${booking.scheduled_date} at ${booking.start_time.substring(0, 5)} was marked as no-show: "${reason.trim()}".`,
+        link: '/candidate/interviewers',
+        metadata: { bookingId, noShowParty },
+      }).catch((err) => logger.warn(`Failed to notify of no-show: ${err.message}`));
+    }
+
+    return this.getBookingById(bookingId, { id: userId });
+  }
+
+  /**
+   * Submit Post-Interview Human Evaluation & Scorecard
+   * Phase 6.4: Human Scorecard Submission & Dual-Evaluation Report Synthesis
    */
   async submitEvaluation(userId, evaluationData) {
     const {
@@ -1180,15 +1798,26 @@ class ExpertInterviewerService {
       problemSolvingScore,
       communicationScore,
       confidenceScore,
+      criteriaScores = {},
+      rubricType = null,
       strengths = [],
       growthAreas = [],
       detailedFeedback,
       recommendedTopics = [],
       recommendation = 'hire',
+      interviewId = null,
+      linkedInterviewId = null,
     } = evaluationData;
 
-    if (!bookingId || overallScore === undefined || !detailedFeedback) {
-      throw ApiError.badRequest('Booking ID, overall score, and detailed feedback are required.');
+    if (!bookingId || !detailedFeedback) {
+      throw ApiError.badRequest('Booking ID and detailed feedback are required.');
+    }
+
+    if (overallScore !== undefined && overallScore !== null) {
+      const overallNum = parseFloat(overallScore);
+      if (isNaN(overallNum) || overallNum < 0 || overallNum > 10) {
+        throw ApiError.badRequest('Overall score must be a number between 0.0 and 10.0');
+      }
     }
 
     const booking = await mysqlService.queryOne(
@@ -1205,16 +1834,52 @@ class ExpertInterviewerService {
       throw ApiError.forbidden('Only the assigned interviewer can submit an evaluation for this booking');
     }
 
-    // Check if evaluation already exists
+    // Verify booking status is eligible for evaluation (accepted, in_progress, or completed)
+    const allowedStatuses = ['accepted', 'in_progress', 'completed'];
+    if (!allowedStatuses.includes(booking.status)) {
+      throw ApiError.badRequest(`Cannot submit evaluation for a booking that is currently ${booking.status}.`);
+    }
+
+    // Check if evaluation already exists (enforcing is_locked immutability)
     const existing = await mysqlService.queryOne(
-      'SELECT id FROM interviewer_evaluations WHERE booking_id = ?',
+      'SELECT id, is_locked FROM interviewer_evaluations WHERE booking_id = ?',
       [bookingId]
     );
     if (existing) {
-      throw ApiError.conflict('An evaluation has already been submitted for this interview.');
+      throw ApiError.conflict('An evaluation has already been submitted for this interview and is locked.');
     }
 
+    // Validate and normalize 5-criteria rubric scores matching Phase 5
+    const categoryOrModality = rubricType || booking.interview_type || booking.skills_topic || 'technical';
+    const {
+      rubricType: resolvedRubricType,
+      normalizedCriteria,
+      computedOverallScore,
+      legacyScores,
+    } = dualEvaluationSynthesisService.validateAndNormalizeHumanCriteria(
+      criteriaScores,
+      rubricType,
+      categoryOrModality
+    );
+
+    const finalOverallScore = overallScore !== undefined && overallScore !== null
+      ? parseFloat(overallScore)
+      : computedOverallScore;
+    const finalTechScore = technicalScore !== undefined && technicalScore !== null
+      ? parseFloat(technicalScore)
+      : legacyScores.technicalScore;
+    const finalProbScore = problemSolvingScore !== undefined && problemSolvingScore !== null
+      ? parseFloat(problemSolvingScore)
+      : legacyScores.problemSolvingScore;
+    const finalCommScore = communicationScore !== undefined && communicationScore !== null
+      ? parseFloat(communicationScore)
+      : legacyScores.communicationScore;
+    const finalConfScore = confidenceScore !== undefined && confidenceScore !== null
+      ? parseFloat(confidenceScore)
+      : legacyScores.confidenceScore;
+
     const evalId = crypto.randomUUID();
+    const criteriaJson = JSON.stringify(normalizedCriteria);
     const strengthsJson = JSON.stringify(Array.isArray(strengths) ? strengths : []);
     const growthJson = JSON.stringify(Array.isArray(growthAreas) ? growthAreas : []);
     const topicsJson = JSON.stringify(Array.isArray(recommendedTopics) ? recommendedTopics : []);
@@ -1222,19 +1887,22 @@ class ExpertInterviewerService {
     await mysqlService.query(
       `INSERT INTO interviewer_evaluations
        (id, booking_id, interviewer_id, candidate_id, overall_score, technical_score,
-        problem_solving_score, communication_score, confidence_score, strengths,
-        growth_areas, detailed_feedback, recommended_topics, recommendation, is_locked)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)`,
+        problem_solving_score, communication_score, confidence_score, criteria_scores,
+        rubric_type, strengths, growth_areas, detailed_feedback, recommended_topics,
+        recommendation, is_locked)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)`,
       [
         evalId,
         bookingId,
         booking.interviewer_profile_id,
         booking.candidate_id,
-        parseFloat(overallScore) || 8.0,
-        parseFloat(technicalScore) || 8.0,
-        parseFloat(problemSolvingScore) || 8.0,
-        parseFloat(communicationScore) || 8.0,
-        parseFloat(confidenceScore) || 8.0,
+        finalOverallScore,
+        finalTechScore,
+        finalProbScore,
+        finalCommScore,
+        finalConfScore,
+        criteriaJson,
+        resolvedRubricType,
         strengthsJson,
         growthJson,
         detailedFeedback,
@@ -1255,12 +1923,43 @@ class ExpertInterviewerService {
       [booking.interviewer_profile_id]
     );
 
+    // Prepare human evaluation object for dual synthesis
+    const humanEvaluationRow = {
+      id: evalId,
+      booking_id: bookingId,
+      interviewer_id: booking.interviewer_profile_id,
+      candidate_id: booking.candidate_id,
+      overall_score: finalOverallScore,
+      technical_score: finalTechScore,
+      problem_solving_score: finalProbScore,
+      communication_score: finalCommScore,
+      confidence_score: finalConfScore,
+      criteria_scores: criteriaJson,
+      rubric_type: resolvedRubricType,
+      strengths: strengthsJson,
+      growth_areas: growthJson,
+      detailed_feedback: detailedFeedback,
+      recommended_topics: topicsJson,
+      recommendation,
+      is_locked: 1,
+      created_at: new Date(),
+    };
+
+    // Synthesize dual-evaluation if candidate has an AI Report
+    const targetInterviewId = interviewId || linkedInterviewId;
+    await dualEvaluationSynthesisService.linkAndSynthesize(
+      bookingId,
+      humanEvaluationRow,
+      targetInterviewId,
+      booking.candidate_id
+    ).catch((err) => logger.warn(`[DualSynthesis] Background synthesis skipped or failed: ${err.message}`));
+
     // Notify Candidate of Ready Evaluation
     await notificationService.createNotification({
       userId: booking.candidate_id,
       type: 'evaluation_ready',
       title: 'Interview Scorecard & Evaluation Ready!',
-      message: `Your expert interviewer has published your detailed scorecard (Score: ${overallScore}/10) and feedback.`,
+      message: `Your expert interviewer has published your detailed scorecard (Score: ${finalOverallScore}/10) and feedback.`,
       link: `/reports/${bookingId}?type=expert`,
       metadata: { bookingId, evalId },
     }).catch((err) => logger.warn(`Failed to notify candidate of evaluation: ${err.message}`));
@@ -1297,13 +1996,174 @@ class ExpertInterviewerService {
     const currentUserId = userContext?.id;
     const isCandidate = evaluation.candidate_id === currentUserId;
     const isInterviewer = evaluation.interviewer_user_id === currentUserId;
-    const isAdmin = userContext?.role === 'ADMIN' || (userContext?.roles && userContext.roles.includes('ADMIN'));
+    const isAdmin =
+      userContext?.role?.toUpperCase() === 'ADMIN' ||
+      (userContext?.roles && userContext.roles.map((r) => String(r).toUpperCase()).includes('ADMIN'));
 
     if (!isCandidate && !isInterviewer && !isAdmin) {
       throw ApiError.forbidden('You do not have permission to view this evaluation');
     }
 
     return this._formatEvaluation(evaluation);
+  }
+
+  /**
+   * Get Dual Scorecard for a Booking
+   */
+  async getDualScorecard(bookingId, userContext = {}) {
+    const evaluation = await this.getEvaluationByBookingId(bookingId, userContext);
+    let dualScorecard = null;
+    let aiPerspective = null;
+
+    if (evaluation.dualReportId) {
+      const report = await Report.findById(evaluation.dualReportId).lean();
+      if (report) {
+        dualScorecard = report.dualScorecard;
+        aiPerspective = {
+          reportId: report._id,
+          interviewId: report.interviewId,
+          category: report.category,
+          role: report.role,
+          overallScore: report.scores?.overall,
+          questionCount: report.questionSummaries?.length,
+          strengths: report.strengths,
+          weaknesses: report.weaknesses,
+        };
+      }
+    }
+
+    return {
+      evaluation,
+      dualScorecard,
+      aiPerspective,
+      hasDualScorecard: Boolean(dualScorecard?.hasDualEvaluation),
+    };
+  }
+
+  /**
+   * Get Dual Scorecard by Evaluation ID
+   */
+  async getDualScorecardById(evaluationId, userContext = {}) {
+    const evalRow = await mysqlService.queryOne(
+      'SELECT booking_id FROM interviewer_evaluations WHERE id = ?',
+      [evaluationId]
+    );
+    if (!evalRow) throw ApiError.notFound('Evaluation not found');
+    return this.getDualScorecard(evalRow.booking_id, userContext);
+  }
+
+  /**
+   * Update Evaluation with Admin Audit Override (Immutability Protection)
+   */
+  async updateEvaluation(evaluationId, updateData, userContext = {}) {
+    const isAdmin =
+      userContext?.role?.toUpperCase() === 'ADMIN' ||
+      (userContext?.roles && userContext.roles.map((r) => String(r).toUpperCase()).includes('ADMIN'));
+    if (!isAdmin) {
+      throw ApiError.forbidden('Evaluation is locked and immutable. Only administrators can perform an audit override.');
+    }
+
+    const {
+      overallScore,
+      technicalScore,
+      problemSolvingScore,
+      communicationScore,
+      confidenceScore,
+      criteriaScores,
+      detailedFeedback,
+      recommendation,
+      auditOverrideNotes,
+    } = updateData;
+
+    if (!auditOverrideNotes) {
+      throw ApiError.badRequest('Audit override notes are mandatory for administrative evaluation updates.');
+    }
+
+    const evaluation = await mysqlService.queryOne(
+      'SELECT * FROM interviewer_evaluations WHERE id = ?',
+      [evaluationId]
+    );
+    if (!evaluation) throw ApiError.notFound('Evaluation not found');
+
+    const newOverall = overallScore !== undefined ? parseFloat(overallScore) : parseFloat(evaluation.overall_score);
+    const newTech = technicalScore !== undefined ? parseFloat(technicalScore) : parseFloat(evaluation.technical_score);
+    const newProb = problemSolvingScore !== undefined ? parseFloat(problemSolvingScore) : parseFloat(evaluation.problem_solving_score);
+    const newComm = communicationScore !== undefined ? parseFloat(communicationScore) : parseFloat(evaluation.communication_score);
+    const newConf = confidenceScore !== undefined ? parseFloat(confidenceScore) : parseFloat(evaluation.confidence_score);
+    const newFeedback = detailedFeedback || evaluation.detailed_feedback;
+    const newRec = recommendation || evaluation.recommendation;
+
+    let newCriteriaJson = evaluation.criteria_scores;
+    if (criteriaScores) {
+      const normalized = dualEvaluationSynthesisService.validateAndNormalizeHumanCriteria(
+        criteriaScores,
+        evaluation.rubric_type,
+        'technical'
+      );
+      newCriteriaJson = JSON.stringify(normalized.normalizedCriteria);
+    }
+
+    await mysqlService.query(
+      `UPDATE interviewer_evaluations
+       SET overall_score = ?, technical_score = ?, problem_solving_score = ?,
+           communication_score = ?, confidence_score = ?, criteria_scores = ?,
+           detailed_feedback = ?, recommendation = ?,
+           audit_override_notes = ?, audit_override_by = ?, audit_override_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [
+        newOverall,
+        newTech,
+        newProb,
+        newComm,
+        newConf,
+        newCriteriaJson,
+        newFeedback,
+        newRec,
+        auditOverrideNotes,
+        userContext.id || 'admin',
+        evaluationId,
+      ]
+    );
+
+    // If linked to an AI report, re-synthesize
+    if (evaluation.dual_report_id) {
+      const updatedEval = await mysqlService.queryOne(
+        'SELECT * FROM interviewer_evaluations WHERE id = ?',
+        [evaluationId]
+      );
+      await dualEvaluationSynthesisService.linkAndSynthesize(
+        evaluation.booking_id,
+        updatedEval,
+        null,
+        evaluation.candidate_id
+      ).catch((err) => logger.warn(`[DualSynthesis] Re-synthesis failed: ${err.message}`));
+    }
+
+    return this.getEvaluationByBookingId(evaluation.booking_id, userContext);
+  }
+
+  /**
+   * Manually trigger dual synthesis for an evaluation and an AI interview
+   */
+  async synthesizeEvaluation(evaluationId, interviewId, userContext = {}) {
+    const evaluation = await mysqlService.queryOne(
+      'SELECT * FROM interviewer_evaluations WHERE id = ?',
+      [evaluationId]
+    );
+    if (!evaluation) throw ApiError.notFound('Evaluation not found');
+
+    const result = await dualEvaluationSynthesisService.linkAndSynthesize(
+      evaluation.booking_id,
+      evaluation,
+      interviewId,
+      evaluation.candidate_id
+    );
+
+    if (!result.synthesized) {
+      throw ApiError.badRequest(result.message || result.error || 'Dual synthesis could not be completed.');
+    }
+
+    return this.getDualScorecard(evaluation.booking_id, userContext);
   }
 
   /**
@@ -1575,9 +2435,45 @@ class ExpertInterviewerService {
       throw ApiError.notFound('Interviewer profile not found');
     }
 
-    const previousStatus = profile.verification_status;
-    let newStatus = 'verified';
+    // Self-approval violation check
+    if (profile.user_id === adminId) {
+      throw ApiError.forbidden('Self-approval violation: Administrators cannot verify or approve their own interviewer profile');
+    }
 
+    const currentStatus = profile.verification_status;
+
+    // State machine check
+    if (currentStatus === 'applicant') {
+      throw ApiError.badRequest('Incomplete draft application cannot be verified or decided. The applicant must formally submit the profile first.');
+    }
+
+    if (action === 'approved') {
+      if (currentStatus !== 'pending') {
+        throw ApiError.badRequest(`Cannot approve profile from current state "${currentStatus}". Only pending profiles can be approved.`);
+      }
+    } else if (action === 'rejected') {
+      if (currentStatus !== 'pending') {
+        throw ApiError.badRequest(`Cannot reject profile from current state "${currentStatus}". Only pending profiles can be rejected.`);
+      }
+      const reason = (rejectionReason || notes || '').trim();
+      if (!reason) {
+        throw ApiError.badRequest('Rejection reason is mandatory when rejecting an interviewer application.');
+      }
+    } else if (action === 'suspended') {
+      if (currentStatus !== 'verified') {
+        throw ApiError.badRequest(`Cannot suspend profile from current state "${currentStatus}". Only verified interviewers can be suspended.`);
+      }
+      const reason = (notes || rejectionReason || '').trim();
+      if (!reason) {
+        throw ApiError.badRequest('Suspension reason is mandatory when suspending an interviewer.');
+      }
+    } else if (action === 'reinstated') {
+      if (currentStatus !== 'suspended') {
+        throw ApiError.badRequest(`Cannot reinstate profile from current state "${currentStatus}". Only suspended interviewers can be reinstated.`);
+      }
+    }
+
+    let newStatus = 'verified';
     if (action === 'approved' || action === 'reinstated') {
       newStatus = 'verified';
     } else if (action === 'rejected') {
@@ -1586,15 +2482,17 @@ class ExpertInterviewerService {
       newStatus = 'suspended';
     }
 
+    const effectiveReason = (rejectionReason || notes || '').trim();
+
     await mysqlService.query(
       `UPDATE interviewer_profiles
        SET verification_status = ?,
            verified_at = IF(? = 'verified', CURRENT_TIMESTAMP, verified_at),
            verified_by = IF(? = 'verified', ?, verified_by),
-           rejection_reason = IF(? = 'rejected', ?, NULL),
+           rejection_reason = IF(? = 'rejected', ?, IF(? = 'verified', NULL, rejection_reason)),
            updated_at = CURRENT_TIMESTAMP
        WHERE id = ?`,
-      [newStatus, newStatus, newStatus, adminId, newStatus, rejectionReason || notes || null, interviewerId]
+      [newStatus, newStatus, newStatus, adminId, newStatus, effectiveReason || null, newStatus, interviewerId]
     );
 
     // Audit Log in interviewer_verification_logs
@@ -1602,7 +2500,7 @@ class ExpertInterviewerService {
       `INSERT INTO interviewer_verification_logs
        (interviewer_id, admin_id, action, notes, previous_status, new_status)
        VALUES (?, ?, ?, ?, ?, ?)`,
-      [interviewerId, adminId, action, notes || rejectionReason || null, previousStatus, newStatus]
+      [interviewerId, adminId, action, effectiveReason || null, currentStatus, newStatus]
     );
 
     // Notify the Interviewer
@@ -1610,10 +2508,13 @@ class ExpertInterviewerService {
     let notifyMsg = 'Congratulations! Your expert interviewer profile has been verified. You can now receive interview bookings.';
     if (newStatus === 'rejected') {
       notifyTitle = 'Interviewer Application Update';
-      notifyMsg = `Your interviewer application was not approved${rejectionReason ? `: "${rejectionReason}"` : '.'} You can update your profile and re-apply.`;
+      notifyMsg = `Your interviewer application was not approved: "${effectiveReason}". You can update your profile and re-apply.`;
     } else if (newStatus === 'suspended') {
       notifyTitle = 'Interviewer Profile Suspended';
-      notifyMsg = 'Your expert interviewer profile has been temporarily suspended by an administrator.';
+      notifyMsg = `Your expert interviewer profile has been suspended: "${effectiveReason}".`;
+    } else if (action === 'reinstated') {
+      notifyTitle = 'Interviewer Profile Reinstated';
+      notifyMsg = 'Your expert interviewer profile has been reinstated. You can now configure availability and receive bookings.';
     }
 
     await notificationService.createNotification({
@@ -1625,7 +2526,7 @@ class ExpertInterviewerService {
       metadata: { interviewerId, action, newStatus },
     }).catch((err) => logger.warn(`Failed to notify interviewer of verification decision: ${err.message}`));
 
-    logger.info(`Interviewer ${interviewerId} ${action} by admin ${adminId} (status: ${previousStatus} -> ${newStatus})`);
+    logger.info(`Interviewer ${interviewerId} ${action} by admin ${adminId} (status: ${currentStatus} -> ${newStatus})`);
     return this.getProfileById(interviewerId, { id: adminId, role: 'ADMIN' });
   }
 
@@ -1745,6 +2646,34 @@ class ExpertInterviewerService {
       preferredLanguages = ['English'];
     }
 
+    let modalities = [];
+    try {
+      modalities = typeof p.modalities === 'string' ? JSON.parse(p.modalities) : (p.modalities || []);
+    } catch {
+      modalities = [];
+    }
+
+    let jobFamilies = [];
+    try {
+      jobFamilies = typeof p.job_families === 'string' ? JSON.parse(p.job_families) : (p.job_families || []);
+    } catch {
+      jobFamilies = [];
+    }
+
+    let educationCertifications = [];
+    try {
+      educationCertifications = typeof p.education_certifications === 'string' ? JSON.parse(p.education_certifications) : (p.education_certifications || []);
+    } catch {
+      educationCertifications = [];
+    }
+
+    let verificationDocuments = [];
+    try {
+      verificationDocuments = typeof p.verification_documents === 'string' ? JSON.parse(p.verification_documents) : (p.verification_documents || []);
+    } catch {
+      verificationDocuments = [];
+    }
+
     return {
       id: p.id,
       userId: maskPrivate ? undefined : p.user_id,
@@ -1755,6 +2684,13 @@ class ExpertInterviewerService {
       companyName: p.company_name || 'Independent Tech Leader',
       designation: p.designation,
       experienceYears: p.experience_years,
+      careerTrack: p.career_track || 'TECHNICAL',
+      jobFamilies,
+      modalities,
+      educationCertifications,
+      verificationDocuments: maskPrivate ? undefined : verificationDocuments,
+      minNoticeHours: p.min_notice_hours || 24,
+      maxHorizonDays: p.max_horizon_days || 14,
       bio: p.bio,
       areasOfExpertise,
       interviewCategories,
@@ -1764,6 +2700,7 @@ class ExpertInterviewerService {
       portfolioUrl: p.portfolio_url || null,
       availabilityStatus: p.availability_status,
       verificationStatus: p.verification_status,
+      capabilityState: mapDbStatusToCapability(p.verification_status),
       rejectionReason: maskPrivate ? undefined : p.rejection_reason,
       rating: parseFloat(p.rating) || 5.0,
       totalReviews: p.total_reviews || 0,
@@ -1782,8 +2719,8 @@ class ExpertInterviewerService {
         title: e.title,
         company: e.company,
         location: e.location,
-        startDate: e.start_date ? e.start_date.toISOString().split('T')[0] : null,
-        endDate: e.end_date ? e.end_date.toISOString().split('T')[0] : null,
+        startDate: e.start_date ? (typeof e.start_date === 'string' ? e.start_date.split('T')[0] : e.start_date.toISOString().split('T')[0]) : null,
+        endDate: e.end_date ? (typeof e.end_date === 'string' ? e.end_date.split('T')[0] : e.end_date.toISOString().split('T')[0]) : null,
         isCurrent: Boolean(e.is_current),
         description: e.description,
       })),
@@ -1811,21 +2748,25 @@ class ExpertInterviewerService {
       roomId: b.room_id,
       interviewType: b.interview_type,
       skillsTopic,
-      scheduledDate: b.scheduled_date ? b.scheduled_date.toISOString().split('T')[0] : null,
-      startTime: b.start_time ? b.start_time.substring(0, 5) : '',
-      endTime: b.end_time ? b.end_time.substring(0, 5) : '',
+      scheduledDate: b.scheduled_date ? (b.scheduled_date instanceof Date ? b.scheduled_date.toISOString().split('T')[0] : String(b.scheduled_date).split('T')[0]) : null,
+      startTime: b.start_time ? String(b.start_time).substring(0, 5) : '',
+      endTime: b.end_time ? String(b.end_time).substring(0, 5) : '',
       durationMinutes: b.duration_minutes,
       scheduledAt: b.scheduled_at,
       preparationNotes: b.preparation_notes,
       status: b.status,
       rejectionReason: b.rejection_reason,
       reschedule: b.reschedule_proposed_date ? {
-        proposedDate: b.reschedule_proposed_date.toISOString().split('T')[0],
-        proposedStartTime: b.reschedule_proposed_start_time ? b.reschedule_proposed_start_time.substring(0, 5) : '',
-        proposedEndTime: b.reschedule_proposed_end_time ? b.reschedule_proposed_end_time.substring(0, 5) : '',
+        proposedDate: b.reschedule_proposed_date instanceof Date ? b.reschedule_proposed_date.toISOString().split('T')[0] : String(b.reschedule_proposed_date).split('T')[0],
+        proposedStartTime: b.reschedule_proposed_start_time ? String(b.reschedule_proposed_start_time).substring(0, 5) : '',
+        proposedEndTime: b.reschedule_proposed_end_time ? String(b.reschedule_proposed_end_time).substring(0, 5) : '',
         notes: b.reschedule_notes,
+        requestedBy: b.reschedule_requested_by || null,
       } : null,
       cancellationReason: b.cancellation_reason,
+      cancelledBy: b.cancelled_by || null,
+      noShowParty: b.no_show_party || null,
+      noShowReason: b.no_show_reason || null,
       candidate: {
         id: b.candidate_id,
         name: candidateName,
@@ -1856,14 +2797,17 @@ class ExpertInterviewerService {
     let strengths = [];
     let growthAreas = [];
     let recommendedTopics = [];
+    let criteriaScores = null;
     try {
       strengths = typeof e.strengths === 'string' ? JSON.parse(e.strengths) : (e.strengths || []);
       growthAreas = typeof e.growth_areas === 'string' ? JSON.parse(e.growth_areas) : (e.growth_areas || []);
       recommendedTopics = typeof e.recommended_topics === 'string' ? JSON.parse(e.recommended_topics) : (e.recommended_topics || []);
+      criteriaScores = typeof e.criteria_scores === 'string' ? JSON.parse(e.criteria_scores) : (e.criteria_scores || null);
     } catch {
       strengths = [];
       growthAreas = [];
       recommendedTopics = [];
+      criteriaScores = null;
     }
 
     const interviewerName = `${e.interviewer_first_name || ''} ${e.interviewer_last_name || ''}`.trim() || 'Expert Interviewer';
@@ -1881,12 +2825,20 @@ class ExpertInterviewerService {
       problemSolvingScore: parseFloat(e.problem_solving_score),
       communicationScore: parseFloat(e.communication_score),
       confidenceScore: parseFloat(e.confidence_score),
+      criteriaScores,
+      rubricType: e.rubric_type || null,
       strengths,
       growthAreas,
       detailedFeedback: e.detailed_feedback,
       recommendedTopics,
       recommendation: e.recommendation,
       isLocked: Boolean(e.is_locked),
+      dualReportId: e.dual_report_id || null,
+      auditOverride: e.audit_override_by ? {
+        notes: e.audit_override_notes,
+        by: e.audit_override_by,
+        at: e.audit_override_at,
+      } : null,
       createdAt: e.created_at,
       interviewer: {
         id: e.interviewer_id,

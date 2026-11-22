@@ -290,15 +290,24 @@ class UserSyncService {
 
     const verificationStatus = recruiterSummary?.verification_status || (primaryRole === 'RECRUITER' ? 'pending' : 'verified');
 
-    // 6. Resolve Profile Avatar
+    // 6. Resolve Profile Attributes & Onboarding Status
     let avatar = null;
+    let candidateProfile = null;
     try {
       const profRow = await mysqlService.queryOne(
-        'SELECT avatar_url FROM user_profiles WHERE user_id = ?',
+        'SELECT avatar_url, onboarding_status, career_track, experience_level, years_of_experience, target_role, target_role_id FROM user_profiles WHERE user_id = ?',
         [uuid]
       );
-      if (profRow?.avatar_url) {
-        avatar = profRow.avatar_url;
+      if (profRow) {
+        if (profRow.avatar_url) avatar = profRow.avatar_url;
+        candidateProfile = {
+          onboardingStatus: profRow.onboarding_status || 'pending',
+          careerTrack: profRow.career_track || 'UNSPECIFIED',
+          experienceLevel: profRow.experience_level || 'UNSPECIFIED',
+          yearsOfExperience: profRow.years_of_experience ?? null,
+          targetRole: profRow.target_role || '',
+          targetRoleId: profRow.target_role_id || '',
+        };
       }
     } catch {
       // ignore
@@ -317,6 +326,12 @@ class UserSyncService {
       verificationStatus,
       avatar,
       avatarUrl: avatar,
+      onboardingStatus: candidateProfile?.onboardingStatus || 'pending',
+      careerTrack: candidateProfile?.careerTrack || 'UNSPECIFIED',
+      experienceLevel: candidateProfile?.experienceLevel || 'UNSPECIFIED',
+      yearsOfExperience: candidateProfile?.yearsOfExperience ?? null,
+      targetRole: candidateProfile?.targetRole || '',
+      targetRoleId: candidateProfile?.targetRoleId || '',
       mongoId: mongoUser?._id,
       _id: mongoUser?._id, // Backwards compatibility for all existing MongoDB queries
     };

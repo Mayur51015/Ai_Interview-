@@ -51,8 +51,24 @@ const liveSessionIdRules = [
     .withMessage('Room ID must be a valid UUID'),
 ];
 
+const saveNotesRules = [
+  param('roomId')
+    .trim()
+    .notEmpty()
+    .withMessage('Live session room ID is required')
+    .isUUID(4)
+    .withMessage('Room ID must be a valid UUID'),
+  body('notes')
+    .optional({ nullable: true })
+    .isString()
+    .withMessage('Notes must be a string')
+    .isLength({ max: 50000 })
+    .withMessage('Notes must not exceed 50,000 characters'),
+];
+
 module.exports = {
   createSessionRules,
   submitResponseRules,
   liveSessionIdRules,
+  saveNotesRules,
 };

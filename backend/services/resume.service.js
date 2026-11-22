@@ -293,6 +293,9 @@ class ResumeService {
         `Resume version ${versionNumber} saved with status ${failedRecord.status} for user ${canonicalUserId}. Previous successful version preserved.`
       );
 
+      if (aiFailure instanceof ApiError) {
+        throw aiFailure;
+      }
       throw ApiError.internal(`Resume processing failed: ${aiFailure ? aiFailure.message : 'Unknown AI error'}`);
     }
 

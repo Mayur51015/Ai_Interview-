@@ -96,6 +96,10 @@ const liveInterviewSessionSchema = new mongoose.Schema(
       recordingUrl: { type: String, default: '' },
       duration: { type: Number, default: 0 },
     },
+    privateNotes: {
+      type: String,
+      default: '',
+    },
     startedAt: Date,
     completedAt: Date,
   },

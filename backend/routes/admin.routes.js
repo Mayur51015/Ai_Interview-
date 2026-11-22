@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const adminController = require('../controllers/admin.controller');
 const expertInterviewerController = require('../controllers/expertInterviewer.controller');
+const reviewQueueController = require('../controllers/reviewQueue.controller');
 const { authenticate, authorize } = require('../middleware/auth');
 const { destructiveLimiter } = require('../middleware/rateLimiter');
 
@@ -26,6 +27,13 @@ router.patch('/users/:userId/status', adminController.setUserStatus);
 
 // Interview Monitoring
 router.get('/interviews', adminController.listInterviews);
+
+// Evaluation Review Queue (Human Reviewer & Dispute Resolution — Phase 6.5)
+router.get('/review-queue/stats', reviewQueueController.getStats);
+router.get('/review-queue', reviewQueueController.getQueue);
+router.get('/review-queue/:interviewId/audit-logs', reviewQueueController.getAuditLogs);
+router.get('/review-queue/:interviewId', reviewQueueController.getSessionDetails);
+router.post('/review-queue/:interviewId/resolve', reviewQueueController.resolveSession);
 
 // Platform Analytics
 router.get('/analytics', adminController.getPlatformAnalytics);

@@ -48,6 +48,9 @@ const env = {
   TURN_SECRET: process.env.TURN_SECRET || process.env.COTURN_SHARED_SECRET || '',
   TURN_TTL_SECONDS: parseInt(process.env.TURN_TTL_SECONDS, 10) || 3600, // 1 hour default (3600s)
   TURN_USERNAME: process.env.TURN_USERNAME || '',
+
+  // Archival and Audit Hardening
+  AUDIT_ARCHIVE_SECRET: process.env.AUDIT_ARCHIVE_SECRET || (process.env.NODE_ENV === 'test' ? 'test_audit_archive_secret_2026' : 'bootstrap_audit_archive_secret_2026'),
   TURN_CREDENTIAL: process.env.TURN_CREDENTIAL || '',
   STUN_SERVERS: (process.env.STUN_SERVERS || 'stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302,stun:stun2.l.google.com:19302').split(',').map((s) => s.trim()),
 
@@ -74,6 +77,10 @@ const env = {
   // ML Microservice
   ML_SERVICE_URL: process.env.ML_SERVICE_URL || 'http://localhost:8000',
   INTERNAL_SERVICE_KEY: process.env.INTERNAL_SERVICE_KEY || 'mavi_internal_ml_secret_key_2026',
+
+  // Live Interview Booking Window Buffers (Phase 6.3.2)
+  INTERVIEW_EARLY_JOIN_BUFFER_MINUTES: parseInt(process.env.INTERVIEW_EARLY_JOIN_BUFFER_MINUTES, 10) || 15,
+  INTERVIEW_LATE_JOIN_BUFFER_MINUTES: parseInt(process.env.INTERVIEW_LATE_JOIN_BUFFER_MINUTES, 10) || 60,
 };
 
 // Validate required env vars in production

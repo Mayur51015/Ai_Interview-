@@ -17,7 +17,7 @@ import ResumeATSCard from './ResumeATSCard';
 import SkillPerformance from './SkillPerformance';
 import SkillIntelligenceHub from './SkillIntelligenceHub';
 import UpcomingInterviews from './UpcomingInterviews';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, AlertCircle } from 'lucide-react';
 
 /**
  * CandidateDashboard Orchestrator
@@ -34,6 +34,7 @@ export default function CandidateDashboard({
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [fetchError, setFetchError] = useState(null);
   const [dashboardData, setDashboardData] = useState(initialDashboard || null);
   const [recentInterviews, setRecentInterviews] = useState(initialRecent || []);
   const [resumeAnalysis, setResumeAnalysis] = useState(null);
@@ -89,6 +90,7 @@ export default function CandidateDashboard({
       }
     } catch (err) {
       console.warn('Dashboard data fetch warning:', err.message);
+      setFetchError(err.message || 'Failed to load dashboard data');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -120,6 +122,39 @@ export default function CandidateDashboard({
     };
   }, [socket, loadAllCandidateData]);
 
+  // Dedicated error state if initial load failed and no cached data is present
+  if (fetchError && !dashboardData && !userProfile && !loading) {
+    return (
+      <div className="space-y-6 pb-12 font-sans animate-fade-in">
+        <PageHeader
+          title="Candidate Preparation Workspace"
+          subtitle="Practice role-tailored technical and behavioral mock interviews."
+        />
+        <div className="bg-white dark:bg-surface-900 border border-red-200 dark:border-red-900/50 rounded-2xl p-8 text-center max-w-lg mx-auto shadow-sm">
+          <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
+          <h2 className="text-lg font-bold text-[#172033] dark:text-white mb-2">
+            Unable to Load Workspace Data
+          </h2>
+          <p className="text-sm text-[#64748B] dark:text-surface-400 mb-6">
+            We encountered a connection issue while fetching your candidate dashboard data.
+          </p>
+          <button
+            onClick={() => {
+              setFetchError(null);
+              loadAllCandidateData();
+            }}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#2563EB] hover:bg-blue-700 transition-colors shadow-xs"
+          >
+            <RefreshCw className="w-4 h-4" />
+            <span>Retry Connection</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const isSyncPending = userProfile && (userProfile.isFullySynchronized === false || userProfile.syncStatus?.mysqlSynced === false);
+
   return (
     <div className="space-y-6 pb-12 font-sans animate-fade-in">
       {/* 1. In-Canvas Page Header with Refresh Action */}
@@ -140,6 +175,16 @@ export default function CandidateDashboard({
         </button>
       </div>
 
+      {/* Synchronization Pending State Banner */}
+      {isSyncPending && (
+        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl p-3.5 flex items-center gap-3 text-xs text-amber-800 dark:text-amber-200 animate-fade-in">
+          <RefreshCw className="w-4 h-4 animate-spin text-amber-600 dark:text-amber-400 shrink-0" />
+          <div>
+            <strong>Synchronization Pending:</strong> Recent profile attributes are being synchronized with the relational datastore. Your practice sessions, resume scoring, and mock interviews are active and unrestricted.
+          </div>
+        </div>
+      )}
+
       {/* 2. Welcome & Real Profile Summary */}
       <CandidateWelcome
         user={currentUser}
@@ -155,7 +200,7 @@ export default function CandidateDashboard({
 
       {/* 4. Primary AI Interview Launch Hub with Integrated Stats */}
       <div ref={launchHubRef}>
-        <InterviewLaunchHub launchHub={dashboardData?.launchHub} />
+        <InterviewLaunchHub launchHub={dashboardData?.launchHub} profile={userProfile} />
       </div>
 
       {/* 5. Main Split Columns: Evaluations, Resume Health, Skills & Scheduled Sessions */}

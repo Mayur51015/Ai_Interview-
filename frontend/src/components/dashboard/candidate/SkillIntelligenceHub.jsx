@@ -84,6 +84,7 @@ const MODULE_ROUTING = {
 export default function SkillIntelligenceHub() {
   const [loading, setLoading] = useState(true);
   const [analyzing, setAnalyzing] = useState(false);
+  const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('gaps'); // 'gaps' | 'matrix' | 'recommendations' | 'briefing'
   const [selectedRole, setSelectedRole] = useState('Full Stack Developer');
   const [availableRoles, setAvailableRoles] = useState([]);
@@ -111,6 +112,7 @@ export default function SkillIntelligenceHub() {
     async (role = selectedRole, isTrigger = false, signal = null) => {
       if (isTrigger) setAnalyzing(true);
       else setLoading(true);
+      setError(null);
 
       try {
         if (isTrigger) {
@@ -119,6 +121,7 @@ export default function SkillIntelligenceHub() {
           if (runRes.data?.success) {
             setProfileData(runRes.data.data.skillProfile);
             setGapData(runRes.data.data.gapAnalysis);
+            setError(null);
             toast.success(`Skill intelligence updated for ${role}`);
           }
         } else {
@@ -129,11 +132,22 @@ export default function SkillIntelligenceHub() {
 
           if (signal?.aborted) return;
 
+          let hadSuccess = false;
           if (profRes.status === 'fulfilled' && profRes.value.data?.success) {
             setProfileData(profRes.value.data.data);
+            hadSuccess = true;
           }
           if (gapRes.status === 'fulfilled' && gapRes.value.data?.success) {
             setGapData(gapRes.value.data.data);
+            hadSuccess = true;
+          }
+
+          if (!hadSuccess) {
+            // Check rejected reason from settled promises
+            const rejected = [profRes, gapRes].find((r) => r.status === 'rejected');
+            if (rejected) {
+              throw rejected.reason;
+            }
           }
         }
       } catch (err) {
@@ -141,7 +155,38 @@ export default function SkillIntelligenceHub() {
           return;
         }
         console.error('Failed to load skill intelligence:', err);
-        toast.error('Unable to sync skill intelligence records.');
+        const status = err?.response?.status;
+        const serverMsg = err?.response?.data?.message || err?.message;
+
+        let errType = 'general';
+        let friendlyMsg = 'Unable to sync skill intelligence records.';
+
+        if (status === 503 || err?.code === 'ECONNREFUSED' || serverMsg?.includes('ECONNREFUSED')) {
+          errType = 'service_unavailable';
+          friendlyMsg = 'Skill Intelligence Engine is warming up or temporarily offline. Your interview and practice data remain completely safe.';
+        } else if (status === 400) {
+          errType = 'bad_request';
+          friendlyMsg = serverMsg || 'Invalid skill analysis request parameters.';
+        } else if (status === 401) {
+          errType = 'unauthorized';
+          friendlyMsg = 'Your session has expired. Please log in again to assess skills.';
+        } else if (err?.code === 'ECONNABORTED' || status === 504 || status === 408) {
+          errType = 'timeout';
+          friendlyMsg = 'Skill analysis request timed out while processing evidence. Please retry.';
+        } else if (!err?.response && err?.request) {
+          errType = 'network';
+          friendlyMsg = 'Network connection issue. Please check your internet connection.';
+        }
+
+        setError({
+          status,
+          message: friendlyMsg,
+          detail: serverMsg,
+          type: errType,
+          role,
+          isTrigger,
+        });
+        toast.error(friendlyMsg);
       } finally {
         if (!signal?.aborted) {
           setLoading(false);
@@ -173,7 +218,7 @@ export default function SkillIntelligenceHub() {
     setExpandedSkill((prev) => (prev === skillId ? null : skillId));
   };
 
-  if (loading && !profileData && !gapData) {
+  if (loading && !profileData && !gapData && !error) {
     return (
       <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 shadow-2xs space-y-4 animate-pulse">
         <div className="flex items-center justify-between">
@@ -186,6 +231,100 @@ export default function SkillIntelligenceHub() {
           ))}
         </div>
         <div className="h-64 bg-surface-100 dark:bg-surface-800/40 rounded-xl" />
+      </div>
+    );
+  }
+
+  // Full-card Error State when no cached data exists
+  if (!loading && !profileData && !gapData && error) {
+    return (
+      <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-surface-200 dark:border-surface-800 pb-5">
+          <div>
+            <div className="flex items-center gap-2">
+              <div className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
+                <Sparkles className="w-5 h-5" />
+              </div>
+              <h2 className="text-lg font-bold text-[#172033] dark:text-white tracking-tight">
+                ML-01 Skill Intelligence & Competency Engine
+              </h2>
+            </div>
+            <p className="text-xs text-[#64748B] dark:text-surface-400 mt-1 max-w-xl">
+              Multi-source evidence synthesis across your coding submissions, AI mock interviews, and resume ATS records.
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Target Role:</span>
+            <select
+              value={selectedRole}
+              onChange={handleRoleChange}
+              disabled={analyzing || loading}
+              className="text-xs font-semibold px-3 py-2 bg-surface-50 dark:bg-surface-800 border border-surface-300 dark:border-surface-700 rounded-xl text-[#172033] dark:text-white cursor-pointer shadow-2xs disabled:opacity-50"
+            >
+              {availableRoles.length > 0 ? (
+                availableRoles.map((r) => (
+                  <option key={r.role_id} value={r.title}>
+                    {r.title} ({r.seniority})
+                  </option>
+                ))
+              ) : (
+                <option value="Full Stack Developer">Full Stack Developer</option>
+              )}
+            </select>
+          </div>
+        </div>
+
+        <div className={`p-6 sm:p-8 rounded-2xl border ${
+          error.type === 'service_unavailable'
+            ? 'border-amber-200 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-950/20'
+            : 'border-rose-200 dark:border-rose-900/50 bg-rose-50/60 dark:bg-rose-950/20'
+        } text-center space-y-4`}>
+          <div className="flex justify-center">
+            <div className={`p-3 rounded-2xl ${
+              error.type === 'service_unavailable'
+                ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400'
+                : 'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-400'
+            }`}>
+              {error.type === 'service_unavailable' ? (
+                <AlertTriangle className="w-8 h-8" />
+              ) : (
+                <ShieldAlert className="w-8 h-8" />
+              )}
+            </div>
+          </div>
+          <div className="max-w-md mx-auto space-y-1.5">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              {error.type === 'service_unavailable'
+                ? 'Skill Intelligence Engine Warming Up'
+                : 'Unable to Complete Skill Analysis'}
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              {error.message}
+            </p>
+            {error.type === 'service_unavailable' && (
+              <p className="text-2xs text-slate-500 dark:text-slate-400">
+                The ML model embedding service is currently initializing or offline. Your mock interviews, coding assessments, and ATS records are safe and intact.
+              </p>
+            )}
+          </div>
+          <div className="pt-2 flex flex-wrap justify-center items-center gap-3">
+            <button
+              onClick={handleReanalyze}
+              disabled={analyzing}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 transition-colors shadow-2xs cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${analyzing ? 'animate-spin' : ''}`} />
+              <span>{analyzing ? 'Retrying Analysis...' : 'Retry Analysis Now'}</span>
+            </button>
+            <Link
+              to="/interview"
+              className="inline-flex items-center gap-1 px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 bg-surface-100 dark:bg-surface-800 hover:bg-surface-200 dark:hover:bg-surface-700 transition-colors shadow-2xs"
+            >
+              <span>Practice Mock Interview</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }
@@ -231,8 +370,8 @@ export default function SkillIntelligenceHub() {
             <select
               value={selectedRole}
               onChange={handleRoleChange}
-              disabled={analyzing}
-              className="text-xs font-semibold px-3 py-2 bg-surface-50 dark:bg-surface-800 border border-surface-300 dark:border-surface-700 rounded-xl text-[#172033] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-2xs"
+              disabled={analyzing || loading}
+              className="text-xs font-semibold px-3 py-2 bg-surface-50 dark:bg-surface-800 border border-surface-300 dark:border-surface-700 rounded-xl text-[#172033] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-2xs disabled:opacity-50"
             >
               {availableRoles.length > 0 ? (
                 availableRoles.map((r) => (
@@ -256,8 +395,8 @@ export default function SkillIntelligenceHub() {
 
           <button
             onClick={handleReanalyze}
-            disabled={analyzing}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 transition-colors shadow-2xs cursor-pointer"
+            disabled={analyzing || loading}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 transition-colors shadow-2xs cursor-pointer disabled:cursor-not-allowed"
             title="Recalculate competencies from latest platform records"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${analyzing ? 'animate-spin' : ''}`} />
@@ -265,6 +404,33 @@ export default function SkillIntelligenceHub() {
           </button>
         </div>
       </div>
+
+      {/* Inline Warning Banner if refresh failed while displaying cached data */}
+      {error && (
+        <div className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-800/40 bg-amber-50 dark:bg-amber-950/30 flex items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-200">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>
+              <strong>Note:</strong> {error.message} Showing last recorded evaluation.
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={handleReanalyze}
+              disabled={analyzing || loading}
+              className="text-2xs font-semibold px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Retry
+            </button>
+            <button
+              onClick={() => setError(null)}
+              className="text-2xs text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 2. Top Metric Cards & Alignment Gauge */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">

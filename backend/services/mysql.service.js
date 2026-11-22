@@ -46,6 +46,17 @@ class MySQLService {
   }
 
   /**
+   * Acquire a dedicated connection from the pool.
+   * Caller MUST call connection.release() when finished.
+   */
+  async getConnection() {
+    if (!this.pool) {
+      await this.initialize();
+    }
+    return await this.pool.getConnection();
+  }
+
+  /**
    * Execute parameterized query
    * @param {string} sql
    * @param {Array} params

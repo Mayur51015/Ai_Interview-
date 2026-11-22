@@ -12,12 +12,41 @@ class InterviewController {
    */
   async startInterview(req, res, next) {
     try {
-      const { category, role, difficulty, totalQuestions } = req.body;
+      const {
+        category,
+        role,
+        difficulty,
+        totalQuestions,
+        configurationId,
+        interviewType,
+        competencies,
+        durationMinutes,
+        careerTrack,
+        experienceLevel,
+        targetRoleId,
+        targetRole,
+        functionalDomain,
+        jobFamily,
+        customRoleTitle,
+        customQuestion,
+      } = req.body;
       const result = await interviewService.startInterview(req.user._id, {
         category,
         role,
         difficulty,
         totalQuestions,
+        configurationId,
+        interviewType,
+        competencies,
+        durationMinutes,
+        careerTrack,
+        experienceLevel,
+        targetRoleId,
+        targetRole,
+        functionalDomain,
+        jobFamily,
+        customRoleTitle,
+        customQuestion,
       });
 
       return ApiResponse.created(res, 'Interview started successfully', result);
@@ -32,10 +61,11 @@ class InterviewController {
    */
   async submitAnswer(req, res, next) {
     try {
-      const { answerText, inputMethod } = req.body;
+      const { answerText, inputMethod, questionId } = req.body;
       const result = await interviewService.submitAnswer(req.user._id, req.params.id, {
         answerText,
         inputMethod,
+        questionId,
       });
 
       return ApiResponse.success(res, 200, 'Answer evaluated successfully', result);
@@ -122,7 +152,7 @@ class InterviewController {
    */
   async getReport(req, res, next) {
     try {
-      const report = await interviewService.getReport(req.user._id, req.params.id);
+      const report = await interviewService.getReport(req.user._id, req.params.id, req.user.role);
       return ApiResponse.success(res, 200, 'Report retrieved', { report });
     } catch (error) {
       next(error);

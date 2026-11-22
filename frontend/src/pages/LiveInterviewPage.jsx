@@ -20,6 +20,11 @@ import {
   HiOutlineX,
   HiOutlineArrowLeft,
   HiOutlineRefresh,
+  HiOutlineDocumentText,
+  HiOutlineQuestionMarkCircle,
+  HiOutlineSave,
+  HiOutlineClipboardCheck,
+  HiOutlinePaperAirplane,
 } from 'react-icons/hi';
 import Card, { CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
@@ -112,7 +117,18 @@ export default function LiveInterviewPage() {
 
   // Reconnection & Disconnection Grace State (AC-VID-5)
   const [peerDisconnected, setPeerDisconnected] = useState(false);
-  const [graceSecondsLeft, setGraceSecondsLeft] = useState(30);
+  const [graceSecondsLeft, setGraceSecondsLeft] = useState(60);
+
+  // In-Room Interviewer Console State (Phase 6.3)
+  const [interviewerConsoleOpen, setInterviewerConsoleOpen] = useState(true);
+  const [consoleTab, setConsoleTab] = useState('questions'); // 'questions' | 'notes' | 'timer'
+  const [activePushedQuestion, setActivePushedQuestion] = useState(null);
+  const [suggestedQuestions, setSuggestedQuestions] = useState([]);
+  const [privateNotes, setPrivateNotes] = useState('');
+  const [notesSaveStatus, setNotesSaveStatus] = useState('saved'); // 'saved' | 'saving' | 'unsaved'
+  const [lastNotesSavedAt, setLastNotesSavedAt] = useState(null);
+  const [customQuestionText, setCustomQuestionText] = useState('');
+  const notesAutosaveTimerRef = useRef(null);
 
   const [statusMessage, setStatusMessage] = useState(() =>
     queryRoomId
@@ -156,6 +172,23 @@ export default function LiveInterviewPage() {
           }
           if (data.userRole) setUserRoleInRoom(data.userRole);
           if (data.otherParticipant) setRemoteParticipant(data.otherParticipant);
+
+          if (data.durationMinutes) {
+            setSecondsRemaining(data.durationMinutes * 60);
+          }
+          if (data.sessionNotes || data.recruiterNotes) {
+            setPrivateNotes(data.sessionNotes || data.recruiterNotes);
+            setLastNotesSavedAt('Loaded');
+          }
+
+          // If current user is interviewer/recruiter, load suggested questions
+          if (data.userRole === 'recruiter' || data.userRole === 'admin') {
+            liveAPI.getSuggestedQuestions(queryRoomId).then((resQ) => {
+              if (isMounted && resQ.data?.data?.questions) {
+                setSuggestedQuestions(resQ.data.data.questions);
+              }
+            }).catch(() => {});
+          }
 
           if (data.status === 'COMPLETED') {
             setState(STATES.COMPLETE);
@@ -621,6 +654,34 @@ export default function LiveInterviewPage() {
       }
     });
 
+    // In-room Interviewer Console Events (Phase 6.3)
+    socket.on('question-pushed', (question) => {
+      setActivePushedQuestion(question);
+      toast.success(`Interviewer pushed Question #${question.questionNumber}: ${question.topic || question.category}`);
+    });
+
+    socket.on('timer-synced', ({ remainingSeconds }) => {
+      if (typeof remainingSeconds === 'number') {
+        setSecondsRemaining(remainingSeconds);
+        toast('Meeting timer synced by interviewer', { icon: '⏱️' });
+      }
+    });
+
+    socket.on('notes-saved', () => {
+      setNotesSaveStatus('saved');
+      setLastNotesSavedAt(new Date().toLocaleTimeString());
+    });
+
+    socket.on('notes-save-failed', (err) => {
+      setNotesSaveStatus('failed');
+      toast.error(err?.error || 'Notes save failed. Click Save to retry.');
+    });
+
+    socket.on('timer-extended', ({ additionalMinutes, totalExtensionMinutes, extendedBy }) => {
+      setSecondsRemaining((prev) => prev + additionalMinutes * 60);
+      toast.success(`Meeting extended by +${additionalMinutes}m (total: ${totalExtensionMinutes}m) by ${extendedBy}`);
+    });
+
     // Interview ended by peer
     socket.on('interview-ended', ({ endedBy }) => {
       toast(`${endedBy || 'The other participant'} has ended the interview session.`, { icon: '🏁' });
@@ -629,7 +690,7 @@ export default function LiveInterviewPage() {
     });
 
     // Reconnection Grace Period Handling (AC-VID-5)
-    socket.on('peer-disconnected', ({ name, graceSeconds = 30 }) => {
+    socket.on('peer-disconnected', ({ name, graceSeconds = 60 }) => {
       setPeerDisconnected(true);
       setGraceSecondsLeft(graceSeconds);
       setRoomLifecycleState('PARTICIPANT_DISCONNECTED');
@@ -811,6 +872,89 @@ export default function LiveInterviewPage() {
     setChatInput('');
   };
 
+  // --- Handlers: In-Room Console (Phase 6.3) ---
+  const handlePushQuestion = (q) => {
+    if (!socketRef.current || !q) return;
+    socketRef.current.emit('push-question', {
+      questionText: q.questionText,
+      questionNumber: q.questionNumber,
+      category: q.category,
+      topic: q.topic,
+      difficulty: q.difficulty,
+    });
+    setActivePushedQuestion(q);
+    toast.success(`Question #${q.questionNumber} pushed to candidate!`);
+  };
+
+  const handlePushCustomQuestion = (e) => {
+    e?.preventDefault();
+    if (!customQuestionText.trim()) return;
+    const nextNum = (activePushedQuestion?.questionNumber || 0) + 1;
+    const customQ = {
+      questionNumber: nextNum,
+      questionText: customQuestionText.trim(),
+      category: 'Custom Question',
+      topic: 'In-Room Interviewer Prompt',
+      difficulty: 'intermediate',
+    };
+    handlePushQuestion(customQ);
+    setCustomQuestionText('');
+  };
+
+  const handleNotesChange = (text) => {
+    setPrivateNotes(text);
+    setNotesSaveStatus('unsaved');
+
+    if (notesAutosaveTimerRef.current) {
+      clearTimeout(notesAutosaveTimerRef.current);
+    }
+
+    notesAutosaveTimerRef.current = setTimeout(async () => {
+      await saveNotesToBackend(text);
+    }, 1200);
+  };
+
+  const saveNotesToBackend = async (text, attempt = 1) => {
+    if (!session?.roomId) return;
+    setNotesSaveStatus(attempt > 1 ? 'retrying' : 'saving');
+    try {
+      await liveAPI.saveNotes(session.roomId, text);
+      if (socketRef.current) {
+        socketRef.current.emit('save-notes', { notes: text });
+      }
+      setNotesSaveStatus('saved');
+      setLastNotesSavedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+    } catch {
+      if (attempt < 3) {
+        setNotesSaveStatus('retrying');
+        setTimeout(() => {
+          saveNotesToBackend(text, attempt + 1);
+        }, 1200);
+      } else {
+        setNotesSaveStatus('failed');
+      }
+    }
+  };
+
+  const handleSaveNotesNow = async () => {
+    if (notesAutosaveTimerRef.current) {
+      clearTimeout(notesAutosaveTimerRef.current);
+    }
+    await saveNotesToBackend(privateNotes);
+    toast.success('Private notes saved securely!');
+  };
+
+  const handleSyncTimer = (secs) => {
+    setSecondsRemaining(secs);
+    if (socketRef.current) {
+      socketRef.current.emit('sync-timer', {
+        remainingSeconds: secs,
+        status: 'running',
+      });
+    }
+    toast.success(`Timer synchronized to ${formatCountdown(secs)}`);
+  };
+
   // Leave room temporarily (returns to dashboard without terminating interview)
   const handleLeaveTemporarily = () => {
     if (socketRef.current) {
@@ -839,7 +983,14 @@ export default function LiveInterviewPage() {
   };
 
   // Conclude interview (authoritative completion)
-  const handleTeardownAndExit = () => {
+  const handleTeardownAndExit = async () => {
+    if (session?.roomId) {
+      try {
+        await liveAPI.completeSession(session.roomId);
+      } catch (err) {
+        console.warn('Session complete API call error:', err);
+      }
+    }
     if (socketRef.current) {
       socketRef.current.emit('end-interview');
       socketRef.current.emit('leave-room');
@@ -1392,6 +1543,18 @@ export default function LiveInterviewPage() {
 
         {/* Action Controls */}
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+          {userRoleInRoom === 'recruiter' && (
+            <Button
+              size="sm"
+              variant={interviewerConsoleOpen ? 'primary' : 'outline'}
+              onClick={() => setInterviewerConsoleOpen(!interviewerConsoleOpen)}
+              className="text-xs"
+            >
+              <HiOutlineDocumentText className="w-4 h-4 mr-1.5" />
+              {interviewerConsoleOpen ? 'Hide Console' : 'Interviewer Console'}
+            </Button>
+          )}
+
           <Button
             size="sm"
             variant="outline"
@@ -1439,6 +1602,33 @@ export default function LiveInterviewPage() {
             <span>Participant temporarily disconnected. Grace window: {graceSecondsLeft}s remaining...</span>
           </div>
           <Badge variant="warning" size="sm">{graceSecondsLeft}s Reconnection Window</Badge>
+        </div>
+      )}
+
+      {/* Active Pushed Question from Interviewer (Phase 6.3) */}
+      {activePushedQuestion && (
+        <div className="p-4 sm:p-5 rounded-2xl border border-primary-500/30 bg-primary-50/90 dark:bg-primary-950/40 backdrop-blur-sm shadow-sm space-y-2 animate-fade-in">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Badge variant="primary" size="sm">
+                Active Question #{activePushedQuestion.questionNumber}
+              </Badge>
+              {activePushedQuestion.category && (
+                <Badge variant="neutral" size="sm">{activePushedQuestion.category}</Badge>
+              )}
+              {activePushedQuestion.topic && (
+                <span className="text-xs font-semibold text-primary-700 dark:text-primary-300">
+                  • {activePushedQuestion.topic}
+                </span>
+              )}
+            </div>
+            <span className="text-[11px] text-surface-500 dark:text-surface-400">
+              Pushed live by {activePushedQuestion.pushedBy || 'Interviewer'}
+            </span>
+          </div>
+          <p className="text-sm sm:text-base font-semibold text-surface-900 dark:text-white leading-relaxed">
+            {activePushedQuestion.questionText}
+          </p>
         </div>
       )}
 
@@ -1650,6 +1840,256 @@ export default function LiveInterviewPage() {
               </CardContent>
             </Card>
           )}
+
+          {/* IN-ROOM INTERVIEWER CONSOLE (Phase 6.3) */}
+          {userRoleInRoom === 'recruiter' && interviewerConsoleOpen && (
+            <Card className="border-primary-200 dark:border-primary-800 shadow-xl overflow-hidden animate-fade-in">
+              <CardHeader className="bg-surface-50 dark:bg-surface-800/60 pb-3 border-b border-surface-200 dark:border-surface-800">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <CardTitle className="text-base sm:text-lg flex items-center gap-2">
+                      <HiOutlineDocumentText className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+                      In-Room Interviewer Console
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      Push structured questions, autosave private evaluation scratchpad notes, and sync meeting timers in real time.
+                    </CardDescription>
+                  </div>
+                  {/* Console Tab Switcher */}
+                  <div className="flex items-center gap-1.5 p-1 rounded-xl bg-surface-200/70 dark:bg-surface-700/60 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setConsoleTab('questions')}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all ${
+                        consoleTab === 'questions'
+                          ? 'bg-white dark:bg-surface-800 text-primary-700 dark:text-primary-300 shadow-xs font-semibold'
+                          : 'text-surface-600 dark:text-surface-400 hover:text-surface-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <HiOutlineQuestionMarkCircle className="w-4 h-4" />
+                      Question Bank ({suggestedQuestions.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConsoleTab('notes')}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all ${
+                        consoleTab === 'notes'
+                          ? 'bg-white dark:bg-surface-800 text-primary-700 dark:text-primary-300 shadow-xs font-semibold'
+                          : 'text-surface-600 dark:text-surface-400 hover:text-surface-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <HiOutlineDocumentText className="w-4 h-4" />
+                      Private Notes
+                      {notesSaveStatus === 'saved' && (
+                        <span className="w-2 h-2 rounded-full bg-emerald-500" title="Notes saved" />
+                      )}
+                      {notesSaveStatus === 'retrying' && (
+                        <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" title="Retrying notes save..." />
+                      )}
+                      {notesSaveStatus === 'failed' && (
+                        <span className="w-2 h-2 rounded-full bg-rose-500" title="Notes save failed" />
+                      )}
+                      {notesSaveStatus === 'unsaved' && (
+                        <span className="w-2 h-2 rounded-full bg-amber-500" title="Unsaved changes" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConsoleTab('timer')}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all ${
+                        consoleTab === 'timer'
+                          ? 'bg-white dark:bg-surface-800 text-primary-700 dark:text-primary-300 shadow-xs font-semibold'
+                          : 'text-surface-600 dark:text-surface-400 hover:text-surface-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <HiOutlineClock className="w-4 h-4" />
+                      Timer & Controls
+                    </button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="p-4 sm:p-6 space-y-4">
+                {/* TAB 1: QUESTION BANK */}
+                {consoleTab === 'questions' && (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-surface-500">
+                        Suggested Questions for {roomMetadata?.targetRole || 'Role'}
+                      </span>
+                      <span className="text-xs text-surface-400">
+                        Click &quot;Push to Candidate&quot; to display in the candidate room
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 max-h-96 overflow-y-auto pr-1">
+                      {suggestedQuestions.map((q) => {
+                        const isCurrentlyActive = activePushedQuestion?.questionText === q.questionText;
+                        return (
+                          <div
+                            key={q.id || q.questionNumber}
+                            className={`p-3.5 rounded-xl border transition-all ${
+                              isCurrentlyActive
+                                ? 'border-primary-500 bg-primary-50/50 dark:bg-primary-950/30 ring-1 ring-primary-500'
+                                : 'border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 hover:border-surface-300 dark:hover:border-surface-600'
+                            }`}
+                          >
+                            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                              <div className="space-y-1.5 flex-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <Badge variant="primary" size="sm">Q{q.questionNumber}</Badge>
+                                  <Badge variant="neutral" size="sm">{q.category}</Badge>
+                                  {q.topic && (
+                                    <span className="text-[11px] font-medium text-surface-500 dark:text-surface-400">
+                                      • {q.topic}
+                                    </span>
+                                  )}
+                                  <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-surface-100 dark:bg-surface-700 text-surface-600 dark:text-surface-300">
+                                    {q.difficulty}
+                                  </span>
+                                </div>
+                                <p className="text-xs sm:text-sm text-surface-900 dark:text-surface-100 font-medium">
+                                  {q.questionText}
+                                </p>
+                              </div>
+                              <Button
+                                size="sm"
+                                variant={isCurrentlyActive ? 'outline' : 'primary'}
+                                onClick={() => handlePushQuestion(q)}
+                                className="shrink-0"
+                              >
+                                {isCurrentlyActive ? (
+                                  <>
+                                    <HiOutlineClipboardCheck className="w-4 h-4 mr-1 text-emerald-600" />
+                                    Active
+                                  </>
+                                ) : (
+                                  <>
+                                    <HiOutlinePaperAirplane className="w-3.5 h-3.5 mr-1" />
+                                    Push to Candidate
+                                  </>
+                                )}
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Custom Question Push */}
+                    <form onSubmit={handlePushCustomQuestion} className="pt-2 border-t border-surface-200 dark:border-surface-800 flex gap-2">
+                      <input
+                        type="text"
+                        value={customQuestionText}
+                        onChange={(e) => setCustomQuestionText(e.target.value)}
+                        placeholder="Type a custom interview question to push live..."
+                        className="flex-1 px-3.5 py-2 text-xs sm:text-sm rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                      />
+                      <Button type="submit" size="sm" variant="primary" disabled={!customQuestionText.trim()}>
+                        <HiOutlinePaperAirplane className="w-3.5 h-3.5 mr-1" /> Push Custom
+                      </Button>
+                    </form>
+                  </div>
+                )}
+
+                {/* TAB 2: PRIVATE NOTES SCRATCHPAD */}
+                {consoleTab === 'notes' && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-surface-700 dark:text-surface-300">
+                          Private Evaluation Notes
+                        </span>
+                        <span className="text-[11px] text-surface-400">
+                          (Strictly hidden from candidate)
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {notesSaveStatus === 'saving' && (
+                          <span className="text-[11px] text-primary-600 animate-pulse">Saving...</span>
+                        )}
+                        {notesSaveStatus === 'retrying' && (
+                          <span className="text-[11px] text-amber-500 animate-pulse">Retrying...</span>
+                        )}
+                        {notesSaveStatus === 'failed' && (
+                          <span className="text-[11px] text-rose-600 dark:text-rose-400 font-semibold">Save failed</span>
+                        )}
+                        {notesSaveStatus === 'saved' && (
+                          <span className="text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                            <HiOutlineCheckCircle className="w-3.5 h-3.5" />
+                            Saved {lastNotesSavedAt ? `at ${lastNotesSavedAt}` : ''}
+                          </span>
+                        )}
+                        {notesSaveStatus === 'unsaved' && (
+                          <span className="text-[11px] text-amber-600">Unsaved changes</span>
+                        )}
+                        <Button size="xs" variant="outline" onClick={handleSaveNotesNow}>
+                          <HiOutlineSave className="w-3.5 h-3.5 mr-1" /> Save
+                        </Button>
+                      </div>
+                    </div>
+                    <textarea
+                      rows={8}
+                      value={privateNotes}
+                      onChange={(e) => handleNotesChange(e.target.value)}
+                      placeholder="Take private observation notes during the interview: candidate problem decomposition, architectural reasoning, communication clarity, red flags, strengths to highlight in scorecard..."
+                      className="w-full p-3.5 text-xs sm:text-sm font-sans rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-surface-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    />
+                    <p className="text-[11px] text-surface-400">
+                      Autosaves automatically every few seconds. These notes will be pre-filled when writing your post-interview scorecard.
+                    </p>
+                  </div>
+                )}
+
+                {/* TAB 3: TIMER & SESSION CONTROLS */}
+                {consoleTab === 'timer' && (
+                  <div className="space-y-4">
+                    <div className="p-4 rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/40 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h4 className="text-sm font-bold text-surface-900 dark:text-white">Meeting Countdown Timer</h4>
+                          <p className="text-xs text-surface-500">Synchronize the remaining duration with the candidate&apos;s screen.</p>
+                        </div>
+                        <span className="text-xl font-mono font-bold text-primary-600 dark:text-primary-400">
+                          {formatCountdown(secondsRemaining)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap pt-1">
+                        <Button size="xs" variant="outline" onClick={() => handleSyncTimer(secondsRemaining + 300)}>
+                          +5 Minutes
+                        </Button>
+                        <Button size="xs" variant="outline" onClick={() => handleSyncTimer(secondsRemaining + 600)}>
+                          +10 Minutes
+                        </Button>
+                        <Button size="xs" variant="outline" onClick={() => handleSyncTimer(45 * 60)}>
+                          Reset to 45m
+                        </Button>
+                        <Button size="xs" variant="outline" onClick={() => handleSyncTimer(30 * 60)}>
+                          Set to 30m
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-xl border border-primary-200 dark:border-primary-800/60 bg-primary-50/40 dark:bg-primary-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div>
+                        <h4 className="text-sm font-bold text-surface-900 dark:text-white">Conclude & Open Scorecard</h4>
+                        <p className="text-xs text-surface-500">
+                          Conclude this video session and proceed to complete the candidate&apos;s evaluation scorecard.
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => setEndModalOpen(true)}
+                      >
+                        <HiOutlineClipboardCheck className="w-4 h-4 mr-1.5" />
+                        Finish Interview & Open Scorecard
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </div>
 
         {/* Chat Drawer Column */}
@@ -1751,19 +2191,29 @@ export default function LiveInterviewPage() {
         </p>
       </div>
 
-      <div className="flex items-center justify-center gap-4 pt-4">
+      <div className="flex items-center justify-center gap-4 pt-4 flex-wrap">
         <Button
           variant="outline"
           onClick={() => navigate(userRoleInRoom === 'recruiter' ? '/recruiter/dashboard' : '/fresher/dashboard')}
         >
           Return to Dashboard
         </Button>
-        <Button
-          variant="primary"
-          onClick={() => navigate('/evaluations')}
-        >
-          View Evaluation Reports
-        </Button>
+        {userRoleInRoom === 'recruiter' && roomMetadata?.bookingId ? (
+          <Button
+            variant="primary"
+            onClick={() => navigate(`/interviewer/dashboard?booking=${roomMetadata.bookingId}&action=evaluate`)}
+          >
+            <HiOutlineClipboardCheck className="w-4 h-4 mr-1.5" />
+            Proceed to Scorecard
+          </Button>
+        ) : (
+          <Button
+            variant="primary"
+            onClick={() => navigate('/evaluations')}
+          >
+            View Evaluation Reports
+          </Button>
+        )}
       </div>
     </div>
   );

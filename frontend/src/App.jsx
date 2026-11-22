@@ -36,11 +36,13 @@ const CommunityPage = lazy(() => import('./pages/CommunityPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const ResumePage = lazy(() => import('./pages/ResumePage'));
+const CandidateOnboardingPage = lazy(() => import('./pages/CandidateOnboardingPage'));
 const RecruiterOnboardingPage = lazy(() => import('./pages/RecruiterOnboardingPage'));
 const EvaluationReportPage = lazy(() => import('./pages/EvaluationReportPage'));
 const CandidateInterviewersPage = lazy(() => import('./pages/CandidateInterviewersPage'));
 const InterviewerDashboardPage = lazy(() => import('./pages/InterviewerDashboardPage'));
 const AdminExpertInterviewersPage = lazy(() => import('./pages/AdminExpertInterviewersPage'));
+const AdminReviewQueuePage = lazy(() => import('./pages/AdminReviewQueuePage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 function PageLoader() {
@@ -97,7 +99,7 @@ function LegacyPlaygroundRedirect() {
     return <Navigate to={isVerified ? '/recruiter/dashboard' : '/recruiter/pending'} replace />;
   }
 
-  return <Navigate to="/fresher/dashboard" replace />;
+  return <Navigate to="/candidate/dashboard" replace />;
 }
 
 export default function App() {
@@ -131,6 +133,14 @@ export default function App() {
               <Route path="/dashboard" element={<DashboardPage />} />
 
               {/* Role Dashboards */}
+              <Route
+                path="/candidate/dashboard"
+                element={
+                  <ProtectedRoute rolesAllowed={['CANDIDATE']}>
+                    <FresherDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="/fresher/dashboard"
                 element={
@@ -235,6 +245,14 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route
+                path="/admin/review-queue"
+                element={
+                  <ProtectedRoute rolesAllowed={['ADMIN']}>
+                    <AdminReviewQueuePage />
+                  </ProtectedRoute>
+                }
+              />
 
               {/* Feature Workspaces */}
               <Route
@@ -303,6 +321,22 @@ export default function App() {
                 element={
                   <ProtectedRoute>
                     <SettingsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/onboarding"
+                element={
+                  <ProtectedRoute rolesAllowed={['CANDIDATE']}>
+                    <CandidateOnboardingPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/candidate/onboarding"
+                element={
+                  <ProtectedRoute rolesAllowed={['CANDIDATE']}>
+                    <CandidateOnboardingPage />
                   </ProtectedRoute>
                 }
               />

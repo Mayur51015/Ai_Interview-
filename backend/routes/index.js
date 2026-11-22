@@ -8,10 +8,12 @@ const supabaseService = require('../services/supabase.service');
 // Import route modules
 const authRoutes = require('./auth.routes');
 const interviewRoutes = require('./interview.routes');
+const interviewConfigurationRoutes = require('./interviewConfiguration.routes');
 const liveRoutes = require('./live.routes');
 const progressRoutes = require('./progress.routes');
 const communityRoutes = require('./community.routes');
 const profileRoutes = require('./profile.routes');
+const taxonomyRoutes = require('./taxonomy.routes');
 const resumeRoutes = require('./resume.routes');
 const aiRoutes = require('./ai.routes');
 const hrRoutes = require('./hr.routes');
@@ -58,11 +60,14 @@ router.get('/health', async (req, res) => {
 // Mount route modules
 router.use('/auth', authRoutes);
 router.use('/interviews', interviewRoutes);
+router.use('/interview-configurations', interviewConfigurationRoutes);
 router.use('/live', liveRoutes);
 router.use('/hr', hrRoutes);
 router.use('/progress', progressRoutes);
 router.use('/community', communityRoutes);
+router.use('/taxonomy', taxonomyRoutes);
 router.use('/profiles', profileRoutes);
+router.use('/profile', profileRoutes);
 router.use('/resume', resumeRoutes);
 router.use('/ai', aiRoutes);
 router.use('/files', fileRoutes);

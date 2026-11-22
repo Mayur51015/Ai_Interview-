@@ -2,12 +2,14 @@ const { GoogleGenerativeAI } = require('@google/generative-ai');
 const env = require('../../config/env');
 const ApiError = require('../../utils/apiError');
 const logger = require('../../utils/logger');
+const { sanitizeString } = require('../../utils/sensitiveDataSanitizer');
 
-// Updated to Google's current active GenAI models
+// Active Gemini models available on the configured GenAI endpoint
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
-const FALLBACK_MODELS = ['gemini-3.5-flash-lite'];
-const DEEP_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_MODELS = ['gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-3.5-flash'];
+const DEEP_MODEL = 'gemini-3.5-flash';
 const MAX_RETRIES = 3;
+const DEFAULT_REQUEST_TIMEOUT_MS = Number(process.env.GEMINI_REQUEST_TIMEOUT_MS) || 16000;
 
 /**
  * GeminiClient — centralized Gemini API wrapper.
@@ -41,14 +43,90 @@ class GeminiClient {
     }
   }
 
-  async generateText({ model = DEFAULT_MODEL, prompt, temperature = 0.3, maxOutputTokens = 2048, retryCount = 0 }) {
+  async _withTimeout(promise, timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS) {
+    const effectiveTimeout = Number(timeoutMs) > 0 ? Number(timeoutMs) : DEFAULT_REQUEST_TIMEOUT_MS;
+    let timer = null;
+    try {
+      return await Promise.race([
+        promise,
+        new Promise((_, reject) => {
+          timer = setTimeout(() => {
+            const timeoutErr = new Error(`Gemini request timed out after ${effectiveTimeout}ms`);
+            timeoutErr.name = 'AbortError';
+            timeoutErr.code = 'ETIMEDOUT';
+            reject(timeoutErr);
+          }, effectiveTimeout);
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  _classifyGeminiError(error) {
+    const statusCode = Number(error?.code || error?.status || error?.statusCode || 500);
+    const errMsg = sanitizeString(error?.message || '');
+    const lower = errMsg.toLowerCase();
+    const isRateLimit =
+      statusCode === 429 ||
+      lower.includes('429') ||
+      lower.includes('quota') ||
+      lower.includes('resource_exhausted') ||
+      lower.includes('too many requests');
+    const isTimeout =
+      error?.name === 'AbortError' ||
+      error?.code === 'ETIMEDOUT' ||
+      statusCode === 504 ||
+      lower.includes('timeout') ||
+      lower.includes('timed out') ||
+      lower.includes('etimedout') ||
+      lower.includes('esockettimedout');
+    const isTransient =
+      isRateLimit ||
+      isTimeout ||
+      statusCode >= 500 ||
+      lower.includes('fetch failed') ||
+      lower.includes('econnreset') ||
+      lower.includes('eai_again');
+
+    return { statusCode, errMsg, isRateLimit, isTimeout, isTransient };
+  }
+
+  _throwNormalizedError(classified, label = 'Gemini request') {
+    if (classified.isRateLimit) {
+      throw ApiError.tooManyRequests('AI service rate limit reached. Please wait a moment and try again.');
+    }
+    if (classified.isTimeout) {
+      throw ApiError.gatewayTimeout('AI service request timed out. Please try again.');
+    }
+    logger.error(`${label} failed: ${classified.errMsg}`);
+    throw ApiError.serviceUnavailable('AI service is temporarily unavailable. Please try again.');
+  }
+
+  _selectModelForAttempt(primaryModel, retryCount) {
+    if (retryCount <= 0) return primaryModel;
+    const candidates = FALLBACK_MODELS.filter((candidate) => candidate !== primaryModel);
+    if (candidates.length === 0) return primaryModel;
+    return candidates[(retryCount - 1) % candidates.length];
+  }
+
+  async generateText({
+    model = DEFAULT_MODEL,
+    prompt,
+    temperature = 0.3,
+    maxOutputTokens = 2048,
+    retryCount = 0,
+    timeoutCount = 0,
+    timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+    maxRetries = MAX_RETRIES,
+    onTelemetry = null,
+  }) {
     if (!prompt || typeof prompt !== 'string') {
       throw ApiError.badRequest('AI prompt must be a non-empty string');
     }
 
-    const effectiveModel = retryCount > 0 && FALLBACK_MODELS[retryCount % FALLBACK_MODELS.length]
-      ? FALLBACK_MODELS[retryCount % FALLBACK_MODELS.length]
-      : model;
+    const effectiveModel = this._selectModelForAttempt(model, retryCount);
+    const attemptStartedAt = Date.now();
 
     try {
       const modelClient = this.client.getGenerativeModel({ model: effectiveModel }, this.requestOptions);
@@ -59,7 +137,7 @@ class GeminiClient {
           maxOutputTokens,
         },
       };
-      const response = await modelClient.generateContent(request);
+      const response = await this._withTimeout(modelClient.generateContent(request), timeoutMs);
       const result = response?.response ?? response;
       const candidate = result?.candidates?.[0];
 
@@ -75,34 +153,50 @@ class GeminiClient {
         throw new Error('Malformed Gemini response');
       }
 
+      if (typeof onTelemetry === 'function') {
+        onTelemetry({
+          modelUsed: effectiveModel,
+          requestedModel: model,
+          fallbackUsed: effectiveModel !== model,
+          attempt: retryCount + 1,
+          latencyMs: Date.now() - attemptStartedAt,
+        });
+      }
+
       return output;
     } catch (error) {
       if (error instanceof ApiError) throw error;
 
-      const statusCode = error.code || error.status || 500;
-      const errMsg = error.message || '';
-      const isRateLimit = statusCode === 429 || errMsg.includes('429') || errMsg.includes('quota') || errMsg.includes('RESOURCE_EXHAUSTED');
-      const isTimeout = error.name === 'AbortError' || errMsg.includes('timeout') || errMsg.includes('ETIMEDOUT') || errMsg.includes('ESOCKETTIMEDOUT');
-      const isRetryable = retryCount < MAX_RETRIES && (isRateLimit || statusCode >= 500 || errMsg.includes('fetch failed'));
+      const classified = this._classifyGeminiError(error);
+      const effectiveMaxRetries = Number.isInteger(maxRetries) ? maxRetries : MAX_RETRIES;
 
-      if (isRetryable) {
+      if (this._canRetryTransient(retryCount, effectiveMaxRetries, classified, timeoutCount)) {
         const delayMs = (retryCount + 1) * 800 + Math.floor(Math.random() * 400);
-        logger.warn(`Gemini retry ${retryCount + 1} (model: ${effectiveModel}) after ${delayMs}ms: ${error.message}`);
+        logger.warn(`Gemini retry ${retryCount + 1} (model: ${effectiveModel}) after ${delayMs}ms: ${classified.errMsg}`);
         await new Promise((resolve) => setTimeout(resolve, delayMs));
-        return this.generateText({ model, prompt, temperature, maxOutputTokens, retryCount: retryCount + 1 });
+        return this.generateText({
+          model,
+          prompt,
+          temperature,
+          maxOutputTokens,
+          retryCount: retryCount + 1,
+          timeoutCount: classified.isTimeout ? timeoutCount + 1 : timeoutCount,
+          timeoutMs,
+          maxRetries: effectiveMaxRetries,
+          onTelemetry,
+        });
       }
 
-      if (isRateLimit) {
-        throw ApiError.tooManyRequests('AI service rate limit reached. Please wait a moment and try again.');
-      }
-
-      if (isTimeout) {
-        throw ApiError.gatewayTimeout('AI service request timed out. Please try again.');
-      }
-
-      logger.error(`Gemini request failed: ${error.message}`);
-      throw ApiError.internal('AI service is temporarily unavailable. Please try again later.');
+      this._throwNormalizedError(classified, 'Gemini text generation');
     }
+  }
+
+  _canRetryTransient(retryCount, effectiveMaxRetries, classified, timeoutCount = 0) {
+    if (!classified?.isTransient) return false;
+    if (retryCount >= effectiveMaxRetries) return false;
+    // Allow at most 1 retry after a stalled socket timeout regardless of prior fast 503 retries
+    if (classified.isTimeout && timeoutCount >= 1) return false;
+    return true;
   }
 
   async generateProText({ prompt, temperature = 0.2, maxOutputTokens = 4096 }) {
@@ -112,15 +206,27 @@ class GeminiClient {
   /**
    * Generates strictly validated JSON from Gemini using native responseMimeType
    */
-  async generateJson({ model = DEFAULT_MODEL, prompt, temperature = 0.2, maxOutputTokens = 4096, retryCount = 0 }) {
+  async generateJson({
+    model = DEFAULT_MODEL,
+    prompt,
+    temperature = 0.2,
+    maxOutputTokens = 4096,
+    retryCount = 0,
+    timeoutCount = 0,
+    timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+    maxRetries = 2,
+    strictJson = false,
+    onTelemetry = null,
+    attemptsHistory = [],
+  }) {
     if (!prompt || typeof prompt !== 'string') {
       throw ApiError.badRequest('AI prompt must be a non-empty string');
     }
 
     // Cycle through fallback models if previous model failed
-    const effectiveModel = retryCount > 0 && FALLBACK_MODELS[retryCount % FALLBACK_MODELS.length]
-      ? FALLBACK_MODELS[retryCount % FALLBACK_MODELS.length]
-      : model;
+    const effectiveModel = this._selectModelForAttempt(model, retryCount);
+    const attemptStartedAt = Date.now();
+    const currentAttempts = Array.isArray(attemptsHistory) ? [...attemptsHistory] : [];
 
     try {
       const modelClient = this.client.getGenerativeModel({ model: effectiveModel }, this.requestOptions);
@@ -133,7 +239,7 @@ class GeminiClient {
         },
       };
 
-      const response = await modelClient.generateContent(request);
+      const response = await this._withTimeout(modelClient.generateContent(request), timeoutMs);
       const result = response?.response ?? response;
       const candidate = result?.candidates?.[0];
 
@@ -161,44 +267,79 @@ class GeminiClient {
         cleanJson = cleanJson.replace(/^```\s*/, '').replace(/```\s*$/, '').trim();
       }
 
+      currentAttempts.push({
+        model: effectiveModel,
+        attempt: retryCount + 1,
+        latencyMs: Date.now() - attemptStartedAt,
+        status: 'SUCCESS',
+      });
+
+      const emitTelemetry = () => {
+        if (typeof onTelemetry === 'function') {
+          onTelemetry({
+            modelUsed: effectiveModel,
+            requestedModel: model,
+            fallbackUsed: effectiveModel !== model,
+            attempt: retryCount + 1,
+            latencyMs: Date.now() - attemptStartedAt,
+            attempts: currentAttempts,
+          });
+        }
+      };
+
       try {
-        return JSON.parse(cleanJson);
+        const parsed = JSON.parse(cleanJson);
+        emitTelemetry();
+        return parsed;
       } catch (parseErr) {
         // Attempt truncation repair on the string
         const repaired = this._attemptJsonRepair(cleanJson);
         if (repaired !== null) {
           logger.warn('Successfully repaired truncated JSON from Gemini');
+          emitTelemetry();
           return repaired;
         }
-        // If repair wasn't possible here, return cleanJson so downstream specialized parsers can inspect it
+        if (strictJson) {
+          throw ApiError.badGateway('AI model returned malformed JSON output');
+        }
+        // Return cleanJson so downstream specialized parsers can inspect it
+        emitTelemetry();
         return cleanJson;
       }
     } catch (error) {
       if (error instanceof ApiError) throw error;
 
-      const statusCode = error.code || error.status || 500;
-      const errMsg = error.message || '';
-      const isRateLimit = statusCode === 429 || errMsg.includes('429') || errMsg.includes('quota') || errMsg.includes('RESOURCE_EXHAUSTED');
-      const isTimeout = error.name === 'AbortError' || errMsg.includes('timeout') || errMsg.includes('ETIMEDOUT') || errMsg.includes('ESOCKETTIMEDOUT');
-      const isRetryable = retryCount < MAX_RETRIES && (isRateLimit || statusCode >= 500 || errMsg.includes('fetch failed'));
+      const classified = this._classifyGeminiError(error);
+      currentAttempts.push({
+        model: effectiveModel,
+        attempt: retryCount + 1,
+        latencyMs: Date.now() - attemptStartedAt,
+        status: 'FAILED',
+        error: classified.errMsg,
+      });
 
-      if (isRetryable) {
-        const delayMs = (retryCount + 1) * 800 + Math.floor(Math.random() * 400);
-        logger.warn(`Gemini JSON retry ${retryCount + 1} (model: ${effectiveModel}) after ${delayMs}ms: ${error.message}`);
+      const effectiveMaxRetries = Number.isInteger(maxRetries) ? maxRetries : 2;
+
+      if (this._canRetryTransient(retryCount, effectiveMaxRetries, classified, timeoutCount)) {
+        const delayMs = Math.min(3000, (retryCount + 1) * 750 + Math.floor(Math.random() * 300));
+        logger.warn(`Gemini JSON retry ${retryCount + 1} (model: ${effectiveModel}) after ${delayMs}ms: ${classified.errMsg}`);
         await new Promise((resolve) => setTimeout(resolve, delayMs));
-        return this.generateJson({ model, prompt, temperature, maxOutputTokens, retryCount: retryCount + 1 });
+        return this.generateJson({
+          model,
+          prompt,
+          temperature,
+          maxOutputTokens,
+          retryCount: retryCount + 1,
+          timeoutCount: classified.isTimeout ? timeoutCount + 1 : timeoutCount,
+          timeoutMs,
+          maxRetries: effectiveMaxRetries,
+          strictJson,
+          onTelemetry,
+          attemptsHistory: currentAttempts,
+        });
       }
 
-      if (isRateLimit) {
-        throw ApiError.tooManyRequests('AI service rate limit reached. Please wait a moment and try again.');
-      }
-
-      if (isTimeout) {
-        throw ApiError.gatewayTimeout('AI service request timed out. Please try again.');
-      }
-
-      logger.error(`Gemini JSON generation failed: ${error.message}`);
-      throw ApiError.internal(`AI service could not process request: ${error.message}`);
+      this._throwNormalizedError(classified, 'Gemini JSON generation');
     }
   }
 

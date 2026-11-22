@@ -42,6 +42,39 @@ const DAYS_OF_WEEK = [
   { value: 0, label: 'Sunday' },
 ];
 
+const CANONICAL_MODALITIES = {
+  TECHNICAL: [
+    { value: 'technical_fundamentals', label: 'Technical Fundamentals' },
+    { value: 'dsa', label: 'Data Structures & Algorithms' },
+    { value: 'frontend_development', label: 'Frontend Development' },
+    { value: 'backend_development', label: 'Backend Development' },
+    { value: 'fullstack_development', label: 'Fullstack Development' },
+    { value: 'database_sql', label: 'Database & SQL' },
+    { value: 'system_design', label: 'System Design' },
+    { value: 'cloud_devops', label: 'Cloud & DevOps' },
+    { value: 'cybersecurity', label: 'Cybersecurity' },
+    { value: 'data_analytics', label: 'Data Analytics' },
+    { value: 'ai_machine_learning', label: 'AI & Machine Learning' },
+    { value: 'technical_behavioral', label: 'Technical Behavioral' },
+  ],
+  NON_TECHNICAL: [
+    { value: 'behavioral_star', label: 'Behavioral (STAR)' },
+    { value: 'situational_judgment', label: 'Situational Judgment' },
+    { value: 'sales_pitch_negotiation', label: 'Sales Pitch & Negotiation' },
+    { value: 'business_development', label: 'Business Development' },
+    { value: 'hr_recruitment', label: 'HR & Recruitment' },
+    { value: 'employee_relations', label: 'Employee Relations' },
+    { value: 'financial_analysis', label: 'Financial Analysis' },
+    { value: 'accounting_principles', label: 'Accounting Principles' },
+    { value: 'marketing_strategy', label: 'Marketing Strategy' },
+    { value: 'business_analysis', label: 'Business Analysis' },
+    { value: 'project_management', label: 'Project Management' },
+    { value: 'operations_management', label: 'Operations Management' },
+    { value: 'customer_success', label: 'Customer Success' },
+    { value: 'leadership_executive', label: 'Leadership & Executive' },
+  ],
+};
+
 export default function InterviewerDashboardPage() {
   const { user } = useAuth();
 
@@ -73,6 +106,11 @@ export default function InterviewerDashboardPage() {
     companyName: '',
     designation: '',
     experienceYears: 3,
+    careerTrack: 'TECHNICAL',
+    modalities: ['technical_fundamentals', 'system_design'],
+    educationCertifications: '',
+    minNoticeHours: 24,
+    maxHorizonDays: 14,
     bio: '',
     skills: '',
     areasOfExpertise: 'System Design, Architecture',
@@ -118,11 +156,18 @@ export default function InterviewerDashboardPage() {
         setDashboard(res.data.data);
         if (res.data.data.profile) {
           const p = res.data.data.profile;
+          const track = p.careerTrack || 'TECHNICAL';
+          const defaultMods = track === 'NON_TECHNICAL' ? ['behavioral_star'] : ['technical_fundamentals'];
           setProfileForm({
             headline: p.headline || '',
             companyName: p.companyName || '',
             designation: p.designation || '',
             experienceYears: p.experienceYears || 3,
+            careerTrack: track,
+            modalities: Array.isArray(p.modalities) && p.modalities.length > 0 ? p.modalities : defaultMods,
+            educationCertifications: Array.isArray(p.educationCertifications) ? p.educationCertifications.join(', ') : '',
+            minNoticeHours: p.minNoticeHours || 24,
+            maxHorizonDays: p.maxHorizonDays || 14,
             bio: p.bio || '',
             skills: (p.skills || []).map((s) => s.skillName).join(', '),
             areasOfExpertise: (p.areasOfExpertise || []).join(', '),
@@ -189,9 +234,9 @@ export default function InterviewerDashboardPage() {
     }
   };
 
-  // 3. Save Interviewer Profile
-  const handleSaveProfile = async (e) => {
-    e.preventDefault();
+  // 3. Save Interviewer Profile (Draft or Formal Submission)
+  const handleSaveProfile = async (e, isDraft = false) => {
+    if (e && e.preventDefault) e.preventDefault();
     setSavingProfile(true);
     try {
       const skillsArray = profileForm.skills
@@ -202,25 +247,40 @@ export default function InterviewerDashboardPage() {
 
       const areasArray = profileForm.areasOfExpertise.split(',').map((s) => s.trim()).filter(Boolean);
       const categoriesArray = profileForm.interviewCategories.split(',').map((s) => s.trim()).filter(Boolean);
+      const educationArray = profileForm.educationCertifications
+        ? profileForm.educationCertifications.split(',').map((s) => s.trim()).filter(Boolean)
+        : [];
 
       const payload = {
         headline: profileForm.headline.trim(),
         companyName: profileForm.companyName.trim(),
         designation: profileForm.designation.trim(),
         experienceYears: parseInt(profileForm.experienceYears, 10) || 1,
+        careerTrack: profileForm.careerTrack || 'TECHNICAL',
+        modalities: profileForm.modalities || [],
+        educationCertifications: educationArray,
+        minNoticeHours: parseInt(profileForm.minNoticeHours, 10) || 24,
+        maxHorizonDays: parseInt(profileForm.maxHorizonDays, 10) || 14,
         bio: profileForm.bio.trim(),
         skills: skillsArray,
         areasOfExpertise: areasArray,
         interviewCategories: categoriesArray,
         linkedinUrl: profileForm.linkedinUrl.trim() || null,
         githubUrl: profileForm.githubUrl.trim() || null,
+        isDraft,
       };
 
       const res = await expertInterviewerAPI.registerOrUpdateProfile(payload);
       if (res.data?.success) {
-        toast.success('Interviewer profile saved successfully! Profile is submitted for admin review.');
+        toast.success(
+          isDraft
+            ? 'Interviewer profile draft saved successfully!'
+            : 'Interviewer profile submitted successfully! It is now pending admin review.'
+        );
         loadDashboard();
-        setActiveTab('overview');
+        if (!isDraft) {
+          setActiveTab('overview');
+        }
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to save profile');
@@ -277,6 +337,23 @@ export default function InterviewerDashboardPage() {
       loadBookings();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to propose reschedule');
+    }
+  };
+
+  // 6.1 Mark No-Show
+  const handleMarkNoShow = async (bookingId) => {
+    const reason = window.prompt('Please provide a reason for marking this session as no-show:', 'Candidate did not attend scheduled session');
+    if (reason === null) return;
+    if (!reason.trim()) {
+      toast.error('A reason is required to mark no-show.');
+      return;
+    }
+    try {
+      await expertInterviewerAPI.markNoShow(bookingId, { noShowParty: 'candidate', reason: reason.trim() });
+      toast.success('Session marked as no-show.');
+      loadBookings();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to mark session as no-show');
     }
   };
 
@@ -343,6 +420,8 @@ export default function InterviewerDashboardPage() {
   const isVerified = dashboard?.profile?.verificationStatus === 'verified';
   const isPending = dashboard?.profile?.verificationStatus === 'pending';
   const isRejected = dashboard?.profile?.verificationStatus === 'rejected';
+  const isApplicant = dashboard?.profile?.verificationStatus === 'applicant';
+  const isSuspended = dashboard?.profile?.verificationStatus === 'suspended';
 
   return (
     <div className="space-y-6 pb-12">
@@ -363,7 +442,7 @@ export default function InterviewerDashboardPage() {
         </div>
 
         {/* Availability Toggle */}
-        {dashboard?.isRegistered && (
+        {dashboard?.isRegistered && isVerified && (
           <div className="flex items-center gap-1.5 p-1 rounded-xl bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 shrink-0">
             {['available', 'busy', 'offline'].map((st) => (
               <button
@@ -388,7 +467,25 @@ export default function InterviewerDashboardPage() {
 
       {/* ─── Verification Status Banner ───────────────────────────────────── */}
       {dashboard?.isRegistered && (
-        <div>
+        <div className="space-y-3">
+          {isApplicant && (
+            <div className="p-4 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-300 dark:border-blue-800 text-blue-800 dark:text-blue-200 flex items-start gap-3">
+              <FileText className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+              <div className="space-y-1 text-xs sm:text-sm flex-1">
+                <span className="font-bold">Application Draft Saved</span>
+                <p className="text-surface-600 dark:text-surface-300 text-xs">
+                  Your interviewer profile draft has been saved. Please review your credentials, ensure your canonical interview modalities are selected, and click "Submit for Verification".
+                </p>
+                <button
+                  onClick={() => setActiveTab('profile')}
+                  className="text-xs font-bold text-blue-700 dark:text-blue-300 underline mt-1 block"
+                >
+                  Complete & Submit Application
+                </button>
+              </div>
+            </div>
+          )}
+
           {isPending && (
             <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-200 flex items-start gap-3">
               <Clock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
@@ -412,6 +509,18 @@ export default function InterviewerDashboardPage() {
               <span className="text-xs font-bold bg-emerald-600 text-white px-2.5 py-1 rounded-full">
                 Active
               </span>
+            </div>
+          )}
+
+          {isSuspended && (
+            <div className="p-4 rounded-2xl bg-surface-200 dark:bg-surface-800 border border-surface-400 text-surface-800 dark:text-surface-200 flex items-start gap-3">
+              <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-1 text-xs sm:text-sm">
+                <span className="font-bold">Interviewer Profile Suspended</span>
+                <p className="text-surface-600 dark:text-surface-300 text-xs">
+                  Your interviewer capability has been temporarily suspended by a platform administrator. Availability configuration and bookings are paused.
+                </p>
+              </div>
             </div>
           )}
 
@@ -538,6 +647,20 @@ export default function InterviewerDashboardPage() {
 
       {/* ─── TAB 1: OVERVIEW & INCOMING REQUESTS ────────────────────────────── */}
       {activeTab === 'overview' && (
+        !isVerified ? (
+          <div className="p-8 rounded-2xl bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 text-center space-y-3">
+            <ShieldAlert className="w-10 h-10 text-amber-500 mx-auto" />
+            <h3 className="text-sm font-bold text-surface-900 dark:text-white">
+              Interviewer Verification Required
+            </h3>
+            <p className="text-xs text-surface-500 max-w-md mx-auto">
+              Your profile is currently {dashboard?.profile?.verificationStatus ? `in "${dashboard.profile.verificationStatus}" status` : 'unregistered'}. Only verified expert interviewers can receive and conduct mock interview sessions with candidates.
+            </p>
+            <Button size="sm" onClick={() => setActiveTab('profile')}>
+              {dashboard?.profile?.verificationStatus === 'applicant' ? 'Complete & Submit Profile' : 'Go to Profile'}
+            </Button>
+          </div>
+        ) : (
         <div className="space-y-6">
           {/* Incoming Booking Requests */}
           <div className="space-y-3">
@@ -676,6 +799,13 @@ export default function InterviewerDashboardPage() {
                           >
                             <FileText className="w-3.5 h-3.5" /> Submit Scorecard
                           </button>
+                          <button
+                            onClick={() => handleMarkNoShow(bk.id)}
+                            className="px-2.5 py-2 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-all"
+                            title="Mark session as no-show"
+                          >
+                            No-Show
+                          </button>
                         </div>
                       </CardContent>
                     </Card>
@@ -684,10 +814,25 @@ export default function InterviewerDashboardPage() {
             )}
           </div>
         </div>
+        )
       )}
 
       {/* ─── TAB 2: AVAILABILITY RULES CONFIGURATION ────────────────────────── */}
       {activeTab === 'availability' && (
+        !isVerified ? (
+          <div className="p-8 rounded-2xl bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 text-center space-y-3">
+            <ShieldAlert className="w-10 h-10 text-amber-500 mx-auto" />
+            <h3 className="text-sm font-bold text-surface-900 dark:text-white">
+              Verification Required to Configure Availability
+            </h3>
+            <p className="text-xs text-surface-500 max-w-md mx-auto">
+              Only verified expert interviewers can configure availability rules and publish bookable calendar slots for candidate interviews.
+            </p>
+            <Button size="sm" onClick={() => setActiveTab('profile')}>
+              Go to Interviewer Profile
+            </Button>
+          </div>
+        ) : (
         <div className="space-y-6">
           <Card className="border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 rounded-2xl">
             <CardHeader>
@@ -807,6 +952,7 @@ export default function InterviewerDashboardPage() {
             </CardContent>
           </Card>
         </div>
+        )
       )}
 
       {/* ─── TAB 3: INTERVIEWER PROFILE EDITING ────────────────────────────── */}
@@ -814,14 +960,74 @@ export default function InterviewerDashboardPage() {
         <Card className="border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 rounded-2xl">
           <CardHeader>
             <CardTitle className="text-base font-bold text-surface-900 dark:text-white">
-              Professional Interviewer Profile
+              Professional Interviewer Profile & Credentials
             </CardTitle>
             <CardDescription className="text-xs text-surface-500">
-              Provide authentic professional details to be approved by administrators and discovered by candidates.
+              Provide authentic professional details and select your canonical interview modalities for administrator verification.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSaveProfile} className="space-y-4 max-w-2xl">
+            <form onSubmit={(e) => handleSaveProfile(e, false)} className="space-y-4 max-w-2xl">
+              {/* Career Track Selector */}
+              <div className="space-y-1.5 p-3 rounded-xl bg-surface-50 dark:bg-surface-800/40 border border-surface-200 dark:border-surface-700">
+                <label className="text-xs font-bold text-surface-700 dark:text-surface-300">
+                  Career Track *
+                </label>
+                <div className="flex gap-6 pt-1">
+                  {['TECHNICAL', 'NON_TECHNICAL'].map((track) => (
+                    <label key={track} className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-surface-800 dark:text-surface-200">
+                      <input
+                        type="radio"
+                        name="careerTrack"
+                        value={track}
+                        checked={profileForm.careerTrack === track}
+                        onChange={(e) => {
+                          const newTrack = e.target.value;
+                          const defaultMod = newTrack === 'NON_TECHNICAL' ? ['behavioral_star'] : ['technical_fundamentals'];
+                          setProfileForm({ ...profileForm, careerTrack: newTrack, modalities: defaultMod });
+                        }}
+                        className="text-primary-600 focus:ring-primary-500"
+                      />
+                      <span>{track === 'TECHNICAL' ? 'Technical Track' : 'Non-Technical Track'}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Canonical Modalities Selector */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-surface-700 dark:text-surface-300">
+                    Interview Modalities Conducted ({profileForm.modalities?.length || 0} selected) *
+                  </label>
+                  <span className="text-[11px] text-surface-500">
+                    Filtered for {profileForm.careerTrack}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 max-h-48 overflow-y-auto">
+                  {CANONICAL_MODALITIES[profileForm.careerTrack]?.map((mod) => {
+                    const isChecked = profileForm.modalities?.includes(mod.value);
+                    return (
+                      <label key={mod.value} className="flex items-center gap-2 text-xs text-surface-700 dark:text-surface-300 cursor-pointer hover:text-surface-900 dark:hover:text-white transition-colors">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => {
+                            const current = profileForm.modalities || [];
+                            const updated = isChecked
+                              ? current.filter((m) => m !== mod.value)
+                              : [...current, mod.value];
+                            setProfileForm({ ...profileForm, modalities: updated });
+                          }}
+                          className="rounded text-primary-600 focus:ring-primary-500"
+                        />
+                        <span>{mod.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-surface-700 dark:text-surface-300">
@@ -858,8 +1064,8 @@ export default function InterviewerDashboardPage() {
                   </label>
                   <input
                     type="number"
-                    min={1}
-                    max={50}
+                    min={0}
+                    max={60}
                     required
                     value={profileForm.experienceYears}
                     onChange={(e) => setProfileForm({ ...profileForm, experienceYears: e.target.value })}
@@ -891,14 +1097,14 @@ export default function InterviewerDashboardPage() {
                   required
                   value={profileForm.bio}
                   onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })}
-                  placeholder="Describe your background, domains you specialize in, and how you conduct technical mock sessions..."
+                  placeholder="Describe your background, domains you specialize in, and how you conduct mock sessions..."
                   className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
                 />
               </div>
 
               <div className="space-y-1">
                 <label className="text-xs font-bold text-surface-700 dark:text-surface-300">
-                  Technical Skills (comma-separated)
+                  Technical / Functional Skills (comma-separated)
                 </label>
                 <input
                   type="text"
@@ -907,6 +1113,49 @@ export default function InterviewerDashboardPage() {
                   placeholder="React, Node.js, Python, System Design, Docker, SQL, Redis"
                   className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
                 />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-surface-700 dark:text-surface-300">
+                  Education & Professional Certifications (comma-separated)
+                </label>
+                <input
+                  type="text"
+                  value={profileForm.educationCertifications}
+                  onChange={(e) => setProfileForm({ ...profileForm, educationCertifications: e.target.value })}
+                  placeholder="e.g. B.Tech Computer Science, AWS Certified Solutions Architect, PMP"
+                  className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-surface-700 dark:text-surface-300">
+                    Min Booking Notice (Hours: 1 - 168)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={168}
+                    value={profileForm.minNoticeHours}
+                    onChange={(e) => setProfileForm({ ...profileForm, minNoticeHours: parseInt(e.target.value, 10) || 24 })}
+                    className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-surface-700 dark:text-surface-300">
+                    Max Booking Horizon (Days: 1 - 90)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={90}
+                    value={profileForm.maxHorizonDays}
+                    onChange={(e) => setProfileForm({ ...profileForm, maxHorizonDays: parseInt(e.target.value, 10) || 14 })}
+                    className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -937,9 +1186,17 @@ export default function InterviewerDashboardPage() {
                 </div>
               </div>
 
-              <div className="pt-3 flex justify-end">
+              <div className="pt-3 flex items-center justify-end gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={savingProfile}
+                  onClick={(e) => handleSaveProfile(e, true)}
+                >
+                  Save Draft
+                </Button>
                 <Button type="submit" disabled={savingProfile}>
-                  {savingProfile ? 'Saving...' : 'Save & Submit for Verification'}
+                  {savingProfile ? 'Submitting...' : 'Submit for Verification'}
                 </Button>
               </div>
             </form>

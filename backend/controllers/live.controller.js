@@ -54,8 +54,49 @@ class LiveController {
   async completeSession(req, res, next) {
     try {
       const { roomId } = req.params;
-      const result = await liveService.completeSession(req.user._id, roomId);
+      const result = await liveService.completeSession(req.user.id || req.user._id, roomId, req.user);
       return ApiResponse.success(res, 200, 'Live interview completed successfully', result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async saveNotes(req, res, next) {
+    try {
+      const { roomId } = req.params;
+      const { notes } = req.body;
+      const result = await liveService.saveNotes(req.user.id || req.user._id, roomId, notes, req.user);
+      return ApiResponse.success(res, 200, result.message, result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async reconcileNotes(req, res, next) {
+    try {
+      const { roomId } = req.params;
+      const result = await liveService.reconcileNotes(req.user.id || req.user._id, roomId, req.user);
+      return ApiResponse.success(res, 200, 'Notes reconciled successfully', result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getNotes(req, res, next) {
+    try {
+      const { roomId } = req.params;
+      const result = await liveService.getNotes(req.user.id || req.user._id, roomId, req.user);
+      return ApiResponse.success(res, 200, 'Session notes retrieved', result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getSuggestedQuestions(req, res, next) {
+    try {
+      const { roomId } = req.params;
+      const result = await liveService.getSuggestedQuestions(req.user.id || req.user._id, roomId, req.user);
+      return ApiResponse.success(res, 200, 'Suggested questions retrieved', result);
     } catch (error) {
       next(error);
     }

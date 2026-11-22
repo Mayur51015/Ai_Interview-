@@ -83,6 +83,14 @@ const startServer = async () => {
     // Connect to MongoDB
     await connectDB();
 
+    // Initialize audit security archival credentials from environment
+    try {
+      const auditSecurityService = require('./services/auditSecurity.service');
+      await auditSecurityService.initializeFromEnv();
+    } catch (auditSecErr) {
+      logger.warn(`[Startup] Archival credentials init warning: ${auditSecErr.message}`);
+    }
+
     // Recover any stale in-flight analyses interrupted by prior server shutdown
     try {
       const recoveredCount = await resumeService.recoverStaleInFlightAnalyses();

@@ -68,12 +68,19 @@ export default function AdminExpertInterviewersPage() {
 
   const handleVerifyAction = async (action) => {
     if (!selectedInterviewer) return;
+    const notes = adminNotes.trim();
+
+    if ((action === 'rejected' || action === 'suspended') && !notes) {
+      toast.error(`Please provide a reason before ${action === 'rejected' ? 'rejecting' : 'suspending'} the interviewer.`);
+      return;
+    }
+
     setActionInProgress(true);
     try {
       const res = await expertInterviewerAPI.adminVerifyInterviewer(selectedInterviewer.id, {
         action,
-        notes: adminNotes.trim(),
-        rejectionReason: action === 'rejected' ? adminNotes.trim() : undefined,
+        notes,
+        rejectionReason: action === 'rejected' ? notes : undefined,
       });
 
       if (res.data?.success) {
@@ -283,13 +290,81 @@ export default function AdminExpertInterviewersPage() {
 
             {/* Headline & Bio */}
             <div className="space-y-1">
-              <h4 className="text-xs font-bold text-surface-500 uppercase tracking-wider">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-surface-500 uppercase tracking-wider">
+                  Career Track:
+                </span>
+                <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                  selectedInterviewer.careerTrack === 'TECHNICAL'
+                    ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300'
+                    : 'bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300'
+                }`}>
+                  {selectedInterviewer.careerTrack || 'TECHNICAL'}
+                </span>
+              </div>
+              <h4 className="text-xs font-bold text-surface-500 uppercase tracking-wider pt-2">
                 Professional Bio
               </h4>
               <p className="text-xs text-surface-700 dark:text-surface-300 whitespace-pre-line leading-relaxed">
                 {selectedInterviewer.bio}
               </p>
             </div>
+
+            {/* Canonical Modalities */}
+            {selectedInterviewer.modalities && selectedInterviewer.modalities.length > 0 && (
+              <div className="space-y-1.5">
+                <h4 className="text-xs font-bold text-surface-500 uppercase tracking-wider">
+                  Supported Interview Modalities ({selectedInterviewer.modalities.length})
+                </h4>
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedInterviewer.modalities.map((mod) => (
+                    <span
+                      key={mod}
+                      className="px-2 py-0.5 rounded text-xs bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 font-semibold border border-purple-200 dark:border-purple-800"
+                    >
+                      {mod.replace(/_/g, ' ')}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Education & Certifications */}
+            {selectedInterviewer.educationCertifications && selectedInterviewer.educationCertifications.length > 0 && (
+              <div className="space-y-1.5">
+                <h4 className="text-xs font-bold text-surface-500 uppercase tracking-wider">
+                  Education & Certifications
+                </h4>
+                <div className="space-y-1">
+                  {selectedInterviewer.educationCertifications.map((item, idx) => (
+                    <div key={idx} className="p-2 rounded-lg bg-surface-100 dark:bg-surface-800 text-xs text-surface-700 dark:text-surface-300">
+                      {typeof item === 'string' ? item : `${item.title || item.degree || 'Degree/Cert'} - ${item.institution || item.issuer || ''}`}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Verification Documents */}
+            {selectedInterviewer.verificationDocuments && selectedInterviewer.verificationDocuments.length > 0 && (
+              <div className="space-y-1.5">
+                <h4 className="text-xs font-bold text-surface-500 uppercase tracking-wider">
+                  Verification Credentials / Documents ({selectedInterviewer.verificationDocuments.length})
+                </h4>
+                <div className="space-y-1">
+                  {selectedInterviewer.verificationDocuments.map((doc, idx) => (
+                    <div key={idx} className="p-2 rounded-lg bg-surface-100 dark:bg-surface-800 text-xs text-surface-700 dark:text-surface-300 flex items-center justify-between">
+                      <span className="font-semibold">{typeof doc === 'string' ? doc : (doc.name || doc.type || 'Document')}</span>
+                      {doc.url && (
+                        <a href={doc.url} target="_blank" rel="noreferrer" className="text-primary-600 hover:underline flex items-center gap-1 font-bold">
+                          <ExternalLink className="w-3 h-3" /> View Doc
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Skills */}
             <div className="space-y-1.5">
@@ -311,13 +386,13 @@ export default function AdminExpertInterviewersPage() {
             {/* Admin Audit Notes / Rejection Reason Input */}
             <div className="space-y-1 pt-2 border-t border-surface-200 dark:border-surface-700">
               <label className="text-xs font-bold text-surface-700 dark:text-surface-300">
-                Admin Audit Notes / Feedback (Logged in verification audit trail)
+                Admin Audit Notes / Feedback (Mandatory for Rejection or Suspension)
               </label>
               <textarea
                 rows={2}
                 value={adminNotes}
                 onChange={(e) => setAdminNotes(e.target.value)}
-                placeholder="Notes on verification checks, company email verification, or reason if rejecting..."
+                placeholder="Notes on verification checks, company email verification, or reason if rejecting/suspending..."
                 className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
               />
             </div>
@@ -328,24 +403,34 @@ export default function AdminExpertInterviewersPage() {
                 Cancel
               </Button>
 
-              {selectedInterviewer.verificationStatus !== 'verified' && (
+              {selectedInterviewer.verificationStatus === 'pending' && (
+                <>
+                  <Button
+                    onClick={() => handleVerifyAction('approved')}
+                    disabled={actionInProgress}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                  >
+                    <CheckCircle className="w-4 h-4 mr-1.5" /> Approve & Verify
+                  </Button>
+
+                  <Button
+                    variant="outline"
+                    onClick={() => handleVerifyAction('rejected')}
+                    disabled={actionInProgress}
+                    className="text-red-600 border-red-200 hover:bg-red-50 dark:hover:bg-red-950/30"
+                  >
+                    <XCircle className="w-4 h-4 mr-1.5" /> Reject
+                  </Button>
+                </>
+              )}
+
+              {selectedInterviewer.verificationStatus === 'suspended' && (
                 <Button
-                  onClick={() => handleVerifyAction('approved')}
+                  onClick={() => handleVerifyAction('reinstated')}
                   disabled={actionInProgress}
                   className="bg-emerald-600 hover:bg-emerald-700 text-white"
                 >
-                  <CheckCircle className="w-4 h-4 mr-1.5" /> Approve & Verify
-                </Button>
-              )}
-
-              {selectedInterviewer.verificationStatus !== 'rejected' && (
-                <Button
-                  variant="outline"
-                  onClick={() => handleVerifyAction('rejected')}
-                  disabled={actionInProgress}
-                  className="text-red-600 border-red-200 hover:bg-red-50 dark:hover:bg-red-950/30"
-                >
-                  <XCircle className="w-4 h-4 mr-1.5" /> Reject
+                  <CheckCircle className="w-4 h-4 mr-1.5" /> Reinstate Interviewer
                 </Button>
               )}
 

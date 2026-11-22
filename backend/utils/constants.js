@@ -14,8 +14,10 @@ const DIFFICULTY_LEVELS = {
 const INTERVIEW_STATUS = {
   PENDING: 'pending',
   IN_PROGRESS: 'in_progress',
+  ALL_QUESTIONS_ANSWERED: 'all_questions_answered',
   COMPLETED: 'completed',
   CANCELLED: 'cancelled',
+  FAILED: 'failed',
 };
 
 // Interview categories / domains

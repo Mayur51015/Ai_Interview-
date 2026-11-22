@@ -9,15 +9,15 @@ export const authAPI = {
 };
 
 export const interviewAPI = {
-  start: (data) => api.post('/interviews/start', data),
+  start: (data) => api.post('/interviews/start', data, { timeout: 60000 }),
   getActive: () => api.get('/interviews/active'),
   submitAnswer: (id, data) => {
     if (!id || id === 'undefined' || id === 'null') return Promise.reject(new Error('Valid interview ID is required'));
-    return api.post(`/interviews/${encodeURIComponent(id)}/answer`, data);
+    return api.post(`/interviews/${encodeURIComponent(id)}/answer`, data, { timeout: 60000 });
   },
   complete: (id) => {
     if (!id || id === 'undefined' || id === 'null') return Promise.reject(new Error('Valid interview ID is required'));
-    return api.post(`/interviews/${encodeURIComponent(id)}/complete`);
+    return api.post(`/interviews/${encodeURIComponent(id)}/complete`, {}, { timeout: 60000 });
   },
   cancel: (id) => {
     if (!id || id === 'undefined' || id === 'null') return Promise.reject(new Error('Valid interview ID is required'));
@@ -36,6 +36,13 @@ export const interviewAPI = {
     if (!id || id === 'undefined' || id === 'null') return Promise.reject(new Error('Valid interview ID is required'));
     return api.get(`/interviews/${encodeURIComponent(id)}/responses`);
   },
+};
+
+export const interviewConfigAPI = {
+  list: (params) => api.get('/interview-configurations', { params }),
+  getRecommended: () => api.get('/interview-configurations/recommended'),
+  getById: (id) => api.get(`/interview-configurations/${encodeURIComponent(id)}`),
+  validate: (data) => api.post('/interview-configurations/validate', data),
 };
 
 export const progressAPI = {
@@ -62,6 +69,18 @@ export const profileAPI = {
   getMyProfile: () => api.get('/profiles/me'),
   getPublicProfile: (userId) => api.get(`/profiles/${userId}`),
   updateProfile: (data) => api.put('/profiles/me', data),
+  completeOnboarding: (data) => api.post('/profiles/onboarding', data),
+  reconcileSync: () => api.post('/profiles/me/reconcile-sync'),
+};
+
+export const taxonomyAPI = {
+  getTaxonomy: () => api.get('/taxonomy'),
+  getRecommendations: (params) => api.get('/taxonomy/recommendations', { params }),
+  getTracks: () => api.get('/taxonomy/tracks'),
+  getExperienceLevels: () => api.get('/taxonomy/experience-levels'),
+  getJobFamilies: (params) => api.get('/taxonomy/job-families', { params }),
+  getRoles: (params) => api.get('/taxonomy/roles', { params }),
+  getRoleById: (roleId) => api.get(`/taxonomy/roles/${roleId}`),
 };
 
 export const settingsAPI = {
@@ -168,6 +187,21 @@ export const adminAPI = {
 
   // Security Audit Logs
   getSecurityAuditLogs: (params) => api.get('/admin/security-audit-logs', { params }),
+
+  // Evaluation Review Queue & Dispute Resolution (Phase 6.5)
+  getReviewQueue: (params) => api.get('/admin/review-queue', { params }),
+  getReviewQueueStats: () => api.get('/admin/review-queue/stats'),
+  getReviewQueueItem: (interviewId) => api.get(`/admin/review-queue/${interviewId}`),
+  resolveReviewQueueItem: (interviewId, data) => api.post(`/admin/review-queue/${interviewId}/resolve`, data),
+  getReviewQueueAuditLogs: (interviewId) => api.get(`/admin/review-queue/${interviewId}/audit-logs`),
+};
+
+export const reviewQueueAPI = {
+  getQueue: (params) => api.get('/admin/review-queue', { params }),
+  getStats: () => api.get('/admin/review-queue/stats'),
+  getItem: (interviewId) => api.get(`/admin/review-queue/${interviewId}`),
+  resolve: (interviewId, data) => api.post(`/admin/review-queue/${interviewId}/resolve`, data),
+  getAuditLogs: (interviewId) => api.get(`/admin/review-queue/${interviewId}/audit-logs`),
 };
 
 export const evaluationAPI = {
@@ -209,10 +243,16 @@ export const expertInterviewerAPI = {
   requestReschedule: (id, data) => api.patch(`/expert-interviewers/bookings/${id}/reschedule`, data),
   respondReschedule: (id, decision) => api.patch(`/expert-interviewers/bookings/${id}/respond-reschedule`, { decision }),
   cancelBooking: (id, cancellationReason) => api.patch(`/expert-interviewers/bookings/${id}/cancel`, { cancellationReason }),
+  startSession: (id) => api.patch(`/expert-interviewers/bookings/${id}/start`),
+  markNoShow: (id, data) => api.patch(`/expert-interviewers/bookings/${id}/no-show`, data),
 
   // Evaluations & Reviews
   submitEvaluation: (data) => api.post('/expert-interviewers/evaluations', data),
   getEvaluation: (bookingId) => api.get(`/expert-interviewers/evaluations/booking/${bookingId}`),
+  getDualScorecard: (bookingId) => api.get(`/expert-interviewers/evaluations/booking/${bookingId}/dual`),
+  getDualScorecardById: (id) => api.get(`/expert-interviewers/evaluations/${id}/dual`),
+  updateEvaluation: (id, data) => api.put(`/expert-interviewers/evaluations/${id}`, data),
+  synthesizeEvaluation: (id, data) => api.post(`/expert-interviewers/evaluations/${id}/synthesize`, data),
   getCandidateEvaluations: () => api.get('/expert-interviewers/evaluations/my'),
   submitReview: (data) => api.post('/expert-interviewers/reviews', data),
 

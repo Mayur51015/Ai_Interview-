@@ -24,8 +24,17 @@ const responseSchema = new mongoose.Schema(
       index: true,
     },
     questionId: {
-      type: mongoose.Schema.Types.ObjectId,
+      type: mongoose.Schema.Types.Mixed,
       required: true,
+      validate: {
+        validator: function (v) {
+          if (!v) return false;
+          if (mongoose.Types.ObjectId.isValid(v)) return true;
+          if (typeof v === 'string' && v.trim().length > 0 && v.trim().length <= 128) return true;
+          return false;
+        },
+        message: 'questionId must be a valid ObjectId or non-empty string identifier (max 128 chars)',
+      },
     },
     questionNumber: {
       type: Number,
@@ -72,11 +81,11 @@ const responseSchema = new mongoose.Schema(
           weight: Number,
           weightedScore: Number,
           feedback: String,
-          evidence: [String],
+          evidence: [mongoose.Schema.Types.Mixed],
         },
       ],
       supportingEvidence: {
-        type: [String],
+        type: [mongoose.Schema.Types.Mixed],
         default: [],
       },
       correctConcepts: {
@@ -161,6 +170,61 @@ const responseSchema = new mongoose.Schema(
         type: [String], // Topics that were not addressed
         default: [],
       },
+      evaluationStatus: {
+        type: String,
+        enum: ['completed', 'insufficient_evidence', 'non_responsive', 'adversarial_detected'],
+        default: 'completed',
+      },
+      overallScore: {
+        type: Number,
+        min: 0,
+        max: 10,
+      },
+      criterionScores: {
+        type: mongoose.Schema.Types.Mixed,
+        default: {},
+      },
+      missingEvidence: {
+        type: [String],
+        default: [],
+      },
+      suggestedFollowUp: {
+        type: String,
+        default: '',
+      },
+      evaluationVersion: {
+        type: String,
+        default: 'v5.0-role-aware',
+      },
+      competency: {
+        type: String,
+        default: '',
+      },
+      careerTrack: {
+        type: String,
+        default: null,
+      },
+      experienceLevel: {
+        type: String,
+        default: null,
+      },
+      verifiedCandidateTier: {
+        type: String,
+        default: 'UNSPECIFIED',
+      },
+      demonstratedTier: {
+        type: String,
+        default: 'UNSPECIFIED',
+      },
+      evidenceValidationStatus: {
+        type: String,
+        enum: ['VERIFIED', 'PARTIALLY_VERIFIED', 'UNVERIFIED', 'REJECTED'],
+        default: 'VERIFIED',
+      },
+      interviewType: {
+        type: String,
+        default: null,
+      },
     },
     answeredAt: {
       type: Date,
@@ -172,8 +236,8 @@ const responseSchema = new mongoose.Schema(
   }
 );
 
-// Compound index for fetching all responses in an interview
-responseSchema.index({ interviewId: 1, questionNumber: 1 });
+// Compound unique index for ensuring atomic uniqueness per question in an interview
+responseSchema.index({ interviewId: 1, questionNumber: 1 }, { unique: true });
 // Index for user-level analytics
 responseSchema.index({ userId: 1, createdAt: -1 });
 

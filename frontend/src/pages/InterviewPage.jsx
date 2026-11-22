@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { interviewAPI } from '../api';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { interviewAPI, interviewConfigAPI } from '../api';
 import { INTERVIEW_CATEGORIES, getScoreColor } from '../utils/constants';
 import LoadingSpinner from '../components/common/LoadingSpinner';
+import EvidenceCitation from '../components/common/EvidenceCitation';
 import toast from 'react-hot-toast';
 import {
   HiOutlineArrowRight,
@@ -18,6 +19,9 @@ import {
   HiOutlineChevronUp,
   HiOutlineDocumentText,
   HiOutlineLightBulb,
+  HiOutlineClock,
+  HiOutlineBriefcase,
+  HiOutlineAcademicCap,
   HiOutlineX,
 } from 'react-icons/hi';
 
@@ -64,10 +68,27 @@ const POPULAR_ROLES = [
 
 export default function InterviewPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [state, setState] = useState(STATES.SETUP);
-  const [setup, setSetup] = useState({ category: '', role: '', difficulty: 'beginner', totalQuestions: 5 });
+  const [setup, setSetup] = useState({
+    category: location.state?.category || '',
+    role: location.state?.role || '',
+    customQuestion: location.state?.customQuestion || null,
+    difficulty: 'beginner',
+    totalQuestions: 5,
+    configurationId: null,
+    interviewType: null,
+    competencies: [],
+    durationMinutes: 30,
+    careerTrack: 'UNSPECIFIED',
+    experienceLevel: 'UNSPECIFIED',
+  });
+  const [roleAwareConfig, setRoleAwareConfig] = useState(null);
+  const [selectedTypeObj, setSelectedTypeObj] = useState(null);
+  const [showAllTypes, setShowAllTypes] = useState(false);
   const [errors, setErrors] = useState({});
   const [isStarting, setIsStarting] = useState(false);
+  const [startError, setStartError] = useState(null);
   const [interview, setInterview] = useState(null);
   const [question, setQuestion] = useState(null);
   const [answer, setAnswer] = useState('');
@@ -77,26 +98,85 @@ export default function InterviewPage() {
   const [cancelling, setCancelling] = useState(false);
   const [isRefExpanded, setIsRefExpanded] = useState(false);
 
-  // Check for any existing active session on mount
+  // Check for any existing active session and fetch role-aware recommendations on mount
   useEffect(() => {
     let isMounted = true;
-    const checkActive = async () => {
+    const initInterviewSetup = async () => {
       try {
-        const res = await interviewAPI.getActive();
-        if (isMounted && res.data?.data?.active) {
-          setActiveSession(res.data.data.active);
+        const [activeRes, configRes] = await Promise.allSettled([
+          interviewAPI.getActive(),
+          interviewConfigAPI.getRecommended(),
+        ]);
+
+        if (!isMounted) return;
+
+        if (activeRes.status === 'fulfilled' && activeRes.value?.data?.data?.active) {
+          setActiveSession(activeRes.value.data.data.active);
+        }
+
+        if (configRes.status === 'fulfilled' && configRes.value?.data?.data) {
+          const cfgData = configRes.value.data.data;
+          setRoleAwareConfig(cfgData);
+          const primary = cfgData.primaryConfiguration;
+          const summary = cfgData.candidateSummary || {};
+
+          // Check if location.state supplied category, role, or custom question (e.g. from Resume Page)
+          const passedCategory = location.state?.category;
+          const passedRole = location.state?.role;
+          const passedCustomQuestion = location.state?.customQuestion;
+
+          if (primary) {
+            setSelectedTypeObj(primary);
+            setSetup((prev) => ({
+              ...prev,
+              category: passedCategory || primary.geminiCategory || primary.interviewTypeLabel,
+              role: passedRole || prev.role || summary?.targetRole || primary.targetRole || 'Software Engineer',
+              customQuestion: passedCustomQuestion || prev.customQuestion || null,
+              difficulty: primary.defaultDifficulty,
+              totalQuestions: primary.defaultQuestionCount,
+              durationMinutes: primary.defaultDuration,
+              configurationId: primary.id,
+              interviewType: primary.interviewTypeId,
+              competencies: primary.competencies || [],
+              careerTrack: summary?.careerTrack || primary.careerTrack || 'UNSPECIFIED',
+              experienceLevel: summary?.experienceLevel || primary.experienceLevel || 'UNSPECIFIED',
+            }));
+          } else if (summary) {
+            setSelectedTypeObj(null);
+            setSetup((prev) => ({
+              ...prev,
+              configurationId: null,
+              interviewType: null,
+              competencies: [],
+              category: passedCategory || prev.category,
+              role: passedRole || prev.role || summary.targetRole || '',
+              customQuestion: passedCustomQuestion || prev.customQuestion || null,
+              careerTrack: summary.careerTrack || 'UNSPECIFIED',
+              experienceLevel: summary.experienceLevel || 'UNSPECIFIED',
+            }));
+          }
         }
       } catch (err) {
-        // Silently ignore active check failures on unauthenticated/transient states
+        console.debug('Interview bootstrap note:', err.message);
       }
     };
-    checkActive();
+
+    initInterviewSetup();
     return () => { isMounted = false; };
-  }, []);
+  }, [location.state]);
 
   const handleResumeActive = () => {
     if (!activeSession) return;
     setInterview(activeSession.interview);
+    const isCompleted =
+      activeSession.isAllAnswered ||
+      activeSession.interview?.isAllAnswered ||
+      activeSession.interview?.currentQuestionIndex >= activeSession.interview?.totalQuestions ||
+      !activeSession.currentQuestion;
+    if (isCompleted) {
+      handleComplete(activeSession.interview._id);
+      return;
+    }
     setQuestion(activeSession.currentQuestion);
     setState(STATES.ACTIVE);
   };
@@ -113,6 +193,27 @@ export default function InterviewPage() {
     } finally {
       setCancelling(false);
     }
+  };
+
+  const handleSelectInterviewType = (configItem) => {
+    setSelectedTypeObj(configItem);
+    setSetup((prev) => ({
+      ...prev,
+      category: configItem.geminiCategory || configItem.interviewTypeLabel,
+      interviewType: configItem.interviewTypeId,
+      configurationId: configItem.id,
+      competencies: configItem.competencies || [],
+      difficulty: configItem.allowedDifficulties?.includes(prev.difficulty)
+        ? prev.difficulty
+        : configItem.defaultDifficulty,
+      durationMinutes: configItem.allowedDurations?.includes(prev.durationMinutes)
+        ? prev.durationMinutes
+        : configItem.defaultDuration,
+      totalQuestions: configItem.allowedQuestionCounts?.includes(prev.totalQuestions)
+        ? prev.totalQuestions
+        : configItem.defaultQuestionCount,
+    }));
+    if (errors.category) setErrors((prev) => ({ ...prev, category: '' }));
   };
 
   const handleRoleChange = (e) => {
@@ -144,7 +245,7 @@ export default function InterviewPage() {
     const newErrors = {};
 
     if (!setup.category) {
-      newErrors.category = 'Please select a technical interview category.';
+      newErrors.category = 'Please select an interview modality.';
     }
 
     if (!trimmedRole) {
@@ -171,15 +272,33 @@ export default function InterviewPage() {
       role: trimmedRole,
       difficulty: setup.difficulty,
       totalQuestions: Number(setup.totalQuestions),
+      configurationId: setup.configurationId || selectedTypeObj?.id || null,
+      interviewType: setup.interviewType || selectedTypeObj?.interviewTypeId || null,
+      competencies: setup.competencies?.length ? setup.competencies : (selectedTypeObj?.competencies || []),
+      ...(setup.customQuestion ? { customQuestion: setup.customQuestion } : {}),
+      ...(selectedTypeObj || setup.interviewType || setup.configurationId
+        ? { durationMinutes: Number(setup.durationMinutes || selectedTypeObj?.defaultDuration || 30) }
+        : {}),
+      ...(setup.careerTrack && setup.careerTrack !== 'UNSPECIFIED'
+        ? { careerTrack: setup.careerTrack }
+        : {}),
+      ...(setup.experienceLevel && setup.experienceLevel !== 'UNSPECIFIED'
+        ? { experienceLevel: setup.experienceLevel }
+        : {}),
     };
 
     try {
+      setStartError(null);
       const res = await interviewAPI.start(payload);
       setInterview(res.data.data.interview);
       setQuestion(res.data.data.currentQuestion);
       setState(STATES.ACTIVE);
     } catch (err) {
-      const msg = err.response?.data?.message || 'Failed to start interview session.';
+      const msg =
+        err.code === 'ECONNABORTED'
+          ? 'Question synthesis took longer than expected and timed out. Please retry.'
+          : err.response?.data?.message || 'Failed to generate role-calibrated interview questions.';
+      setStartError(msg);
       toast.error(msg);
       // Preserve setup state
       if (err.response?.status === 409) {
@@ -198,9 +317,13 @@ export default function InterviewPage() {
   const handleSubmit = async () => {
     if (!answer.trim()) return toast.error('Please write your answer');
     const submittedText = answer.trim();
+    if (submittedText.length < 5) return toast.error('Answer must be at least 5 characters');
     setState(STATES.EVALUATING);
     try {
-      const res = await interviewAPI.submitAnswer(interview._id, { answerText: submittedText });
+      const res = await interviewAPI.submitAnswer(interview._id, {
+        answerText: submittedText,
+        questionId: question?.questionId || question?._id,
+      });
       setEvaluation({
         ...res.data.data,
         submittedAnswerText: submittedText,
@@ -208,7 +331,13 @@ export default function InterviewPage() {
       setIsRefExpanded(false);
       setState(STATES.RESULT);
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to submit answer');
+      const msg = err.response?.data?.message || 'Failed to submit answer';
+      if (msg.includes('All questions have been answered') || err.response?.data?.code === 'ALL_QUESTIONS_ANSWERED') {
+        toast.success('All questions completed. Finalizing evaluation report...');
+        handleComplete(interview?._id);
+        return;
+      }
+      toast.error(msg);
       setState(STATES.ACTIVE);
     }
   };
@@ -222,330 +351,590 @@ export default function InterviewPage() {
     setState(STATES.ACTIVE);
   };
 
-  const handleComplete = async () => {
+  const handleComplete = async (overrideId = null) => {
+    const targetId = overrideId || interview?._id;
+    if (!targetId) return;
     setState(STATES.LOADING);
     try {
-      const res = await interviewAPI.complete(interview._id);
+      const res = await interviewAPI.complete(targetId);
       setReport(res.data.data.report);
+      setActiveSession(null);
       setState(STATES.COMPLETE);
-    } catch {
-      toast.error('Failed to complete');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to complete interview');
       setState(STATES.RESULT);
     }
   };
 
   // ── SETUP ──
-  if (state === STATES.SETUP) return (
-    <div className="page-container animate-fade-in">
-      <div className="max-w-3xl mx-auto">
-        {/* Header with High-Contrast Typography */}
-        <div className="mb-6">
-          <h1 className="text-2xl sm:text-3xl font-display font-bold text-[#172033] dark:text-white tracking-tight">
-            Start Interview
-          </h1>
-          <p className="text-sm text-[#64748B] dark:text-surface-400 mt-1">
-            Configure your technical mock practice session with AI-generated questions and real-time evaluation.
-          </p>
-        </div>
+  if (state === STATES.SETUP) {
+    const candidateSummary = roleAwareConfig?.candidateSummary;
+    const resolvedTrack = candidateSummary?.careerTrack || setup.careerTrack || 'UNSPECIFIED';
+    const isNonTech = resolvedTrack === 'NON_TECHNICAL';
+    const isTechnicalTrack = resolvedTrack === 'TECHNICAL';
+    const calibration = roleAwareConfig?.calibration;
 
-        {/* Active Session Warning Banner */}
-        {activeSession && (
-          <div className="mb-6 p-5 rounded-2xl border border-blue-200 dark:border-blue-800/80 bg-blue-50/80 dark:bg-blue-950/40 text-left shadow-xs">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse" />
-                <span className="text-xs font-bold uppercase tracking-wider text-blue-900 dark:text-blue-300">
-                  In-Progress Interview Found
-                </span>
-              </div>
-              <span className="text-xs font-medium px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800 capitalize">
-                {activeSession.interview.category} · {activeSession.interview.difficulty}
-              </span>
-            </div>
-            <p className="text-sm text-[#1E3A5F] dark:text-surface-200 mb-3.5">
-              You have an active session for <strong>{activeSession.interview.role}</strong> (Question {activeSession.currentQuestion?.questionNumber || 1} of {activeSession.interview.totalQuestions}).
+    // Filter difficulties to only what candidate's tier allows
+    const allowedDiffs = selectedTypeObj?.allowedDifficulties || calibration?.allowedDifficulties || ['beginner', 'intermediate', 'advanced'];
+    const filteredDiffConfigs = DIFFICULTY_CONFIG.filter((d) => allowedDiffs.includes(d.value));
+
+    // Allowed durations & question counts
+    const allowedDurations = selectedTypeObj?.allowedDurations || calibration?.allowedDurations || [15, 30, 45, 60];
+    const allowedCounts = selectedTypeObj?.allowedQuestionCounts || calibration?.allowedQuestionCounts || [3, 5, 8, 10];
+
+    // Interview types to show
+    const primaryType = roleAwareConfig?.primaryConfiguration;
+    const recommendedTypes = roleAwareConfig?.recommendedConfigurations || [];
+    const electiveTypes = roleAwareConfig?.electiveConfigurations || [];
+    const displayedTypes = showAllTypes ? [...(primaryType ? [primaryType] : []), ...recommendedTypes, ...electiveTypes] : [...(primaryType ? [primaryType] : []), ...recommendedTypes];
+
+    return (
+      <div className="page-container animate-fade-in">
+        <div className="max-w-4xl mx-auto">
+          {/* Header with High-Contrast Typography */}
+          <div className="mb-6">
+            <h1 className="text-2xl sm:text-3xl font-display font-bold text-[#172033] dark:text-white tracking-tight">
+              Role-Aware Interview Configuration
+            </h1>
+            <p className="text-sm text-[#64748B] dark:text-surface-400 mt-1">
+              Personalized AI mock interview calibrated to your professional career track, target role, and experience tier.
             </p>
-            <div className="flex flex-wrap gap-2.5">
-              <button
-                type="button"
-                onClick={handleResumeActive}
-                className="btn-primary text-xs py-2 px-3.5 flex items-center gap-1.5"
-              >
-                <HiOutlinePlay className="w-3.5 h-3.5" /> Resume Interview
-              </button>
-              <button
-                type="button"
-                onClick={handleCancelActive}
-                disabled={cancelling}
-                className="btn-secondary text-xs py-2 px-3.5 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-1.5 disabled:opacity-50"
-              >
-                <HiOutlineTrash className="w-3.5 h-3.5" /> {cancelling ? 'Cancelling...' : 'Cancel Active Session'}
-              </button>
-            </div>
           </div>
-        )}
 
-        {/* Main Configuration Card */}
-        <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 sm:p-8 shadow-xs space-y-6">
-          {/* 1. Category Selection */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="block text-sm font-semibold text-[#172033] dark:text-surface-200">
-                Category <span className="text-rose-500">*</span>
-              </label>
-              {setup.category && (
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-primary-100 text-[#1E3A5F] dark:bg-primary-950/70 dark:text-primary-300 border border-primary-200 dark:border-primary-800">
-                  Selected: {setup.category}
-                </span>
-              )}
-            </div>
+          {/* Active Session Warning Banner */}
+          {activeSession && (() => {
+            const isCompletedQuestions =
+              activeSession.isAllAnswered ||
+              activeSession.interview?.isAllAnswered ||
+              activeSession.interview?.currentQuestionIndex >= activeSession.interview?.totalQuestions ||
+              !activeSession.currentQuestion;
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
-              {INTERVIEW_CATEGORIES.map((c) => {
-                const isSelected = setup.category === c;
-                return (
-                  <button
-                    key={c}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    disabled={isStarting}
-                    onClick={() => {
-                      setSetup((prev) => ({ ...prev, category: c }));
-                      if (errors.category) setErrors((prev) => ({ ...prev, category: '' }));
-                    }}
-                    className={`group relative flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all text-left border ${
-                      isSelected
-                        ? 'bg-primary-50 dark:bg-primary-950/70 text-[#1E3A5F] dark:text-primary-200 border-primary-600 dark:border-primary-500 ring-2 ring-primary-500/20 shadow-xs font-semibold'
-                        : 'bg-white dark:bg-surface-800/80 text-[#334155] dark:text-surface-200 border-surface-200 dark:border-surface-700 hover:bg-surface-50 dark:hover:bg-surface-700/60 hover:border-surface-300 dark:hover:border-surface-600'
-                    } disabled:opacity-50 disabled:cursor-not-allowed`}
+            return (
+              <div
+                className={`mb-6 p-5 rounded-2xl border text-left shadow-xs ${
+                  isCompletedQuestions
+                    ? 'border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/80 dark:bg-emerald-950/40'
+                    : 'border-blue-200 dark:border-blue-800/80 bg-blue-50/80 dark:bg-blue-950/40'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`w-2.5 h-2.5 rounded-full animate-pulse ${
+                        isCompletedQuestions ? 'bg-emerald-600' : 'bg-blue-600'
+                      }`}
+                    />
+                    <span
+                      className={`text-xs font-bold uppercase tracking-wider ${
+                        isCompletedQuestions
+                          ? 'text-emerald-900 dark:text-emerald-300'
+                          : 'text-blue-900 dark:text-blue-300'
+                      }`}
+                    >
+                      {isCompletedQuestions ? 'All Questions Answered' : 'In-Progress Interview Found'}
+                    </span>
+                  </div>
+                  <span
+                    className={`text-xs font-medium px-2 py-0.5 rounded capitalize border ${
+                      isCompletedQuestions
+                        ? 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                        : 'bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+                    }`}
                   >
-                    <span className="truncate">{c}</span>
-                    {isSelected ? (
-                      <span className="shrink-0 w-4 h-4 rounded-full bg-primary-600 dark:bg-primary-500 text-white flex items-center justify-center ml-1.5">
-                        <HiOutlineCheck className="w-3 h-3 stroke-[2.5]" />
-                      </span>
+                    {activeSession.interview.category} · {activeSession.interview.difficulty}
+                  </span>
+                </div>
+                <p
+                  className={`text-sm mb-3.5 ${
+                    isCompletedQuestions
+                      ? 'text-emerald-900 dark:text-surface-200'
+                      : 'text-[#1E3A5F] dark:text-surface-200'
+                  }`}
+                >
+                  {isCompletedQuestions ? (
+                    <>
+                      All <strong>{activeSession.interview.totalQuestions} questions</strong> for{' '}
+                      <strong>{activeSession.interview.role}</strong> have been answered. You can now finalize your
+                      evaluation and review your comprehensive report.
+                    </>
+                  ) : (
+                    <>
+                      You have an active session for <strong>{activeSession.interview.role}</strong> (Question{' '}
+                      {activeSession.currentQuestion?.questionNumber || 1} of {activeSession.interview.totalQuestions}).
+                    </>
+                  )}
+                </p>
+                <div className="flex flex-wrap gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleResumeActive}
+                    className={`btn-primary text-xs py-2 px-3.5 flex items-center gap-1.5 ${
+                      isCompletedQuestions ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : ''
+                    }`}
+                  >
+                    {isCompletedQuestions ? (
+                      <>
+                        <HiOutlineSparkles className="w-3.5 h-3.5" /> Generate & View Final Report
+                      </>
                     ) : (
-                      <span className="shrink-0 w-4 h-4 rounded-full border border-surface-300 dark:border-surface-600 group-hover:border-surface-400 ml-1.5" />
+                      <>
+                        <HiOutlinePlay className="w-3.5 h-3.5" /> Resume Interview
+                      </>
                     )}
                   </button>
-                );
-              })}
-            </div>
-
-            {errors.category && (
-              <p className="text-xs text-rose-600 dark:text-rose-400 font-medium mt-1.5 flex items-center gap-1">
-                <HiOutlineExclamationCircle className="w-4 h-4 shrink-0" />
-                {errors.category}
-              </p>
-            )}
-          </div>
-
-          {/* 2. Target Role Input */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="target-role-input" className="block text-sm font-semibold text-[#172033] dark:text-surface-200">
-                Target Role <span className="text-rose-500">*</span>
-              </label>
-              <span className="text-xs text-[#64748B] dark:text-surface-400">Used to personalize AI questions</span>
-            </div>
-
-            <input
-              id="target-role-input"
-              type="text"
-              className={`input-field ${errors.role ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : ''}`}
-              placeholder="e.g. Full Stack Developer, Backend Systems Engineer"
-              value={setup.role}
-              disabled={isStarting}
-              onChange={handleRoleChange}
-              onBlur={handleRoleBlur}
-            />
-
-            {errors.role && (
-              <p className="text-xs text-rose-600 dark:text-rose-400 font-medium mt-1.5 flex items-center gap-1">
-                <HiOutlineExclamationCircle className="w-4 h-4 shrink-0" />
-                {errors.role}
-              </p>
-            )}
-
-            {/* Quick Suggestion Chips */}
-            <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
-              <span className="text-[11px] font-medium text-[#64748B] dark:text-surface-400">Suggestions:</span>
-              {POPULAR_ROLES.map((role) => (
-                <button
-                  key={role}
-                  type="button"
-                  disabled={isStarting}
-                  onClick={() => {
-                    setSetup((prev) => ({ ...prev, role }));
-                    if (errors.role) setErrors((prev) => ({ ...prev, role: '' }));
-                  }}
-                  className={`text-xs px-2.5 py-1 rounded-lg border transition-all ${
-                    setup.role.trim().toLowerCase() === role.toLowerCase()
-                      ? 'bg-primary-100 text-primary-900 border-primary-300 dark:bg-primary-950/70 dark:text-primary-300 dark:border-primary-700 font-medium'
-                      : 'bg-surface-100 text-[#475569] border-surface-200 dark:bg-surface-800 dark:text-surface-300 dark:border-surface-700 hover:border-surface-300 dark:hover:border-surface-600'
-                  } disabled:opacity-50`}
-                >
-                  {role}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* 3. Difficulty Selection */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="block text-sm font-semibold text-[#172033] dark:text-surface-200">
-                Difficulty Level <span className="text-rose-500">*</span>
-              </label>
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full capitalize bg-surface-100 dark:bg-surface-800 text-[#172033] dark:text-surface-200 border border-surface-200 dark:border-surface-700">
-                Selected: {setup.difficulty}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {DIFFICULTY_CONFIG.map((d) => {
-                const isSelected = setup.difficulty === d.value;
-                return (
                   <button
-                    key={d.value}
                     type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    disabled={isStarting}
-                    onClick={() => setSetup((prev) => ({ ...prev, difficulty: d.value }))}
-                    className={`relative flex flex-col p-3.5 rounded-xl text-left transition-all border ${
-                      isSelected
-                        ? `${d.activeBg} ${d.activeBorder} ${d.activeText} shadow-xs font-semibold`
-                        : 'bg-white dark:bg-surface-800/80 text-[#334155] dark:text-surface-200 border-surface-200 dark:border-surface-700 hover:bg-surface-50 dark:hover:bg-surface-700/60 hover:border-surface-300'
-                    } disabled:opacity-50 disabled:cursor-not-allowed`}
+                    onClick={handleCancelActive}
+                    disabled={cancelling}
+                    className="btn-secondary text-xs py-2 px-3.5 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-1.5 disabled:opacity-50"
                   >
-                    <div className="flex items-center justify-between mb-1">
-                      <div className="flex items-center gap-2">
-                        <span className={`w-2.5 h-2.5 rounded-full ${d.dotColor}`} />
-                        <span className="font-semibold text-sm">{d.label}</span>
-                      </div>
-                      {isSelected ? (
-                        <span className="w-4 h-4 rounded-full bg-current text-white flex items-center justify-center">
-                          <HiOutlineCheck className="w-3 h-3 stroke-[2.5]" />
-                        </span>
-                      ) : (
-                        <span className="w-4 h-4 rounded-full border border-surface-300 dark:border-surface-600" />
-                      )}
-                    </div>
-                    <p className={`text-xs ${isSelected ? 'opacity-90' : 'text-[#64748B] dark:text-surface-400'} mt-0.5 leading-relaxed font-normal`}>
-                      {d.desc}
-                    </p>
+                    <HiOutlineTrash className="w-3.5 h-3.5" /> {cancelling ? 'Cancelling...' : 'Cancel Active Session'}
                   </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 4. Question Count Slider */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label htmlFor="question-count-slider" className="block text-sm font-semibold text-[#172033] dark:text-surface-200">
-                Question Count
-              </label>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-primary-100 dark:bg-primary-950/70 text-primary-800 dark:text-primary-300 border border-primary-200 dark:border-primary-800 font-mono">
-                  {setup.totalQuestions} Questions
-                </span>
-                <span className="text-xs text-[#64748B] dark:text-surface-400 font-medium">
-                  (~{setup.totalQuestions * 3} mins)
-                </span>
+                </div>
               </div>
+            );
+          })()}
+
+          {/* Profile Summary Context Banner */}
+          {candidateSummary && (
+            <div className="mb-6 p-4 rounded-2xl border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm shadow-xs text-white ${
+                    isNonTech
+                      ? 'bg-amber-600 dark:bg-amber-500'
+                      : isTechnicalTrack
+                        ? 'bg-blue-600 dark:bg-blue-500'
+                        : 'bg-slate-600 dark:bg-slate-500'
+                  }`}
+                >
+                  {isNonTech ? 'NT' : isTechnicalTrack ? 'TC' : 'UN'}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="text-sm font-bold text-[#172033] dark:text-white">
+                      {setup.role || candidateSummary.targetRole}
+                    </h2>
+                    <span
+                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+                        isNonTech
+                          ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                          : isTechnicalTrack
+                            ? 'bg-blue-50 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+                            : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                      }`}
+                    >
+                      {isNonTech
+                        ? 'Non-Technical Career Track'
+                        : isTechnicalTrack
+                          ? 'Technical Career Track'
+                          : 'Profile Track Pending'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#64748B] dark:text-surface-400 mt-0.5">
+                    Experience Tier: <span className="font-semibold text-slate-800 dark:text-slate-200">{candidateSummary.experienceLabel}</span>
+                  </p>
+                </div>
+              </div>
+              <Link
+                to="/profile"
+                className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 shrink-0"
+              >
+                Change Role / Track →
+              </Link>
+            </div>
+          )}
+
+          {/* Main Configuration Card */}
+          <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 sm:p-8 shadow-xs space-y-7">
+            {setup.customQuestion && (
+              <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl p-4 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3">
+                <HiOutlineSparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+                <div className="space-y-1">
+                  <div className="font-semibold flex items-center gap-2">
+                    <span>Resume-Tailored Question Active</span>
+                    <span className="text-[10px] uppercase tracking-wider bg-amber-200/80 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 px-1.5 py-0.5 rounded font-mono">Resume Q1</span>
+                  </div>
+                  <p className="line-clamp-2 italic text-amber-800/90 dark:text-amber-300/90">
+                    &ldquo;{setup.customQuestion}&rdquo;
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* 1. Interview Modality Selection */}
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <div>
+                  <label className="block text-sm font-semibold text-[#172033] dark:text-surface-200">
+                    Interview Modality & Topic <span className="text-rose-500">*</span>
+                  </label>
+                  <p className="text-xs text-[#64748B] dark:text-surface-400 mt-0.5">
+                    Select a practice focus tailored to your target role and career track.
+                  </p>
+                </div>
+                {setup.category && (
+                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-primary-100 text-[#1E3A5F] dark:bg-primary-950/70 dark:text-primary-300 border border-primary-200 dark:border-primary-800">
+                    Selected: {setup.category}
+                  </span>
+                )}
+              </div>
+
+              {roleAwareConfig && !roleAwareConfig.onboardingRequired && (roleAwareConfig.totalAvailableTypes ?? 0) > 0 ? (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {displayedTypes.map((configItem) => {
+                      const isSelected = setup.interviewType === configItem.interviewTypeId || setup.category === configItem.geminiCategory || setup.category === configItem.interviewTypeLabel;
+                      return (
+                        <button
+                          key={configItem.id || configItem.interviewTypeId}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          disabled={isStarting}
+                          onClick={() => handleSelectInterviewType(configItem)}
+                          className={`group relative flex flex-col p-4 rounded-xl text-left transition-all border ${
+                            isSelected
+                              ? 'bg-primary-50/80 dark:bg-primary-950/60 text-[#1E3A5F] dark:text-primary-100 border-primary-600 dark:border-primary-500 ring-2 ring-primary-500/20 shadow-xs'
+                              : 'bg-white dark:bg-surface-800/80 text-[#334155] dark:text-surface-200 border-surface-200 dark:border-surface-700 hover:bg-surface-50 dark:hover:bg-surface-700/60 hover:border-surface-300'
+                          } disabled:opacity-50 disabled:cursor-not-allowed`}
+                        >
+                          <div className="flex items-start justify-between gap-2 mb-1.5">
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-sm text-[#172033] dark:text-white">
+                                {configItem.interviewTypeLabel}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {configItem.isPrimary && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                                  Primary Focus
+                                </span>
+                              )}
+                              {configItem.isRecommended && !configItem.isPrimary && (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-300 dark:border-blue-800">
+                                  Recommended
+                                </span>
+                              )}
+                              {isSelected ? (
+                                <span className="w-4 h-4 rounded-full bg-primary-600 dark:bg-primary-500 text-white flex items-center justify-center">
+                                  <HiOutlineCheck className="w-3 h-3 stroke-[2.5]" />
+                                </span>
+                              ) : (
+                                <span className="w-4 h-4 rounded-full border border-surface-300 dark:border-surface-600 group-hover:border-surface-400" />
+                              )}
+                            </div>
+                          </div>
+                          <p className="text-xs text-[#64748B] dark:text-surface-400 line-clamp-2 leading-relaxed">
+                            {configItem.description}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {electiveTypes.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllTypes((prev) => !prev)}
+                      className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 pt-1"
+                    >
+                      {showAllTypes ? 'Show Recommended Types Only' : `View All ${displayedTypes.length + electiveTypes.length} Compatible Interview Types →`}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                /* Fallback category grid for legacy or unclassified sessions */
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                  {INTERVIEW_CATEGORIES.map((c) => {
+                    const isSelected = setup.category === c;
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        disabled={isStarting}
+                        onClick={() => {
+                          setSetup((prev) => ({ ...prev, category: c }));
+                          if (errors.category) setErrors((prev) => ({ ...prev, category: '' }));
+                        }}
+                        className={`group relative flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all text-left border ${
+                          isSelected
+                            ? 'bg-primary-50 dark:bg-primary-950/70 text-[#1E3A5F] dark:text-primary-200 border-primary-600 dark:border-primary-500 ring-2 ring-primary-500/20 shadow-xs font-semibold'
+                            : 'bg-white dark:bg-surface-800/80 text-[#334155] dark:text-surface-200 border-surface-200 dark:border-surface-700 hover:bg-surface-50 dark:hover:bg-surface-700/60 hover:border-surface-300 dark:hover:border-surface-600'
+                        } disabled:opacity-50 disabled:cursor-not-allowed`}
+                      >
+                        <span className="truncate">{c}</span>
+                        {isSelected ? (
+                          <span className="shrink-0 w-4 h-4 rounded-full bg-primary-600 dark:bg-primary-500 text-white flex items-center justify-center ml-1.5">
+                            <HiOutlineCheck className="w-3 h-3 stroke-[2.5]" />
+                          </span>
+                        ) : (
+                          <span className="shrink-0 w-4 h-4 rounded-full border border-surface-300 dark:border-surface-600 group-hover:border-surface-400 ml-1.5" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {errors.category && (
+                <p className="text-xs text-rose-600 dark:text-rose-400 font-medium mt-1.5 flex items-center gap-1">
+                  <HiOutlineExclamationCircle className="w-4 h-4 shrink-0" />
+                  {errors.category}
+                </p>
+              )}
             </div>
 
-            <div className="space-y-2">
+            {/* 2. Assessed Competencies Showcase */}
+            {((selectedTypeObj && selectedTypeObj.competencies?.length > 0) || (setup.competencies && setup.competencies.length > 0)) && (
+              <div className="p-4 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700">
+                <div className="flex items-center gap-2 mb-2">
+                  <HiOutlineShieldCheck className="w-4 h-4 text-primary-600 dark:text-primary-400 shrink-0" />
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#172033] dark:text-surface-200">
+                    Evaluated Competencies for {selectedTypeObj?.interviewTypeLabel || setup.category}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {(selectedTypeObj?.competencies || setup.competencies || []).map((comp) => (
+                    <span
+                      key={comp}
+                      className="text-xs font-medium px-2.5 py-1 rounded-lg bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-700 text-[#334155] dark:text-surface-300 flex items-center gap-1.5 shadow-2xs"
+                    >
+                      <HiOutlineCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />
+                      {comp}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 3. Target Role Input */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="target-role-input" className="block text-sm font-semibold text-[#172033] dark:text-surface-200">
+                  Target Role <span className="text-rose-500">*</span>
+                </label>
+                <span className="text-xs text-[#64748B] dark:text-surface-400">Used by AI to calibrate question context</span>
+              </div>
+
               <input
-                id="question-count-slider"
-                type="range"
-                min="3"
-                max="10"
-                step="1"
-                value={setup.totalQuestions}
+                id="target-role-input"
+                type="text"
+                className={`input-field ${errors.role ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : ''}`}
+                placeholder="e.g. Full Stack Developer, HR Specialist, Account Executive"
+                value={setup.role}
                 disabled={isStarting}
-                aria-label="Interview question count"
-                aria-valuemin="3"
-                aria-valuemax="10"
-                aria-valuenow={setup.totalQuestions}
-                onChange={(e) => setSetup((prev) => ({ ...prev, totalQuestions: parseInt(e.target.value, 10) }))}
-                className="w-full h-2 bg-surface-200 dark:bg-surface-700 rounded-lg appearance-none cursor-pointer accent-[#1E3A5F] dark:accent-primary-500 disabled:opacity-50"
+                onChange={handleRoleChange}
+                onBlur={handleRoleBlur}
               />
 
-              <div className="flex justify-between items-center text-[11px] text-[#64748B] dark:text-surface-400 px-0.5">
-                <span>3 (Quick Check)</span>
-                <span>5 (Recommended)</span>
-                <span>7 (Comprehensive)</span>
-                <span>10 (Full Mock)</span>
-              </div>
-            </div>
-
-            {/* Quick preset buttons */}
-            <div className="flex items-center gap-2 mt-2.5">
-              <span className="text-[11px] font-medium text-[#64748B] dark:text-surface-400">Presets:</span>
-              {[3, 5, 7, 10].map((num) => (
-                <button
-                  key={num}
-                  type="button"
-                  disabled={isStarting}
-                  onClick={() => setSetup((prev) => ({ ...prev, totalQuestions: num }))}
-                  className={`text-xs px-2.5 py-1 rounded-lg border font-mono transition-all ${
-                    setup.totalQuestions === num
-                      ? 'bg-primary-100 text-primary-900 border-primary-400 dark:bg-primary-950/70 dark:text-primary-300 dark:border-primary-700 font-semibold'
-                      : 'bg-surface-100 text-[#475569] border-surface-200 dark:bg-surface-800 dark:text-surface-300 dark:border-surface-700 hover:bg-surface-200 dark:hover:bg-surface-700'
-                  } disabled:opacity-50`}
-                >
-                  {num}Q
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* 5. Start Interview Action */}
-          <div className="pt-2">
-            <button
-              type="button"
-              onClick={handleStart}
-              disabled={isStarting || state === STATES.LOADING || Boolean(activeSession)}
-              className="btn-primary w-full py-3.5 text-base font-semibold flex items-center justify-center gap-2.5 shadow-sm hover:shadow transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isStarting ? (
-                <>
-                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Generating AI Interview Questions...</span>
-                </>
-              ) : activeSession ? (
-                <>
-                  <HiOutlineExclamationCircle className="w-5 h-5 text-amber-300" />
-                  <span>Resume or Cancel Active Session First</span>
-                </>
-              ) : (
-                <>
-                  <HiOutlineLightningBolt className="w-5 h-5" />
-                  <span>Start Interview</span>
-                </>
+              {errors.role && (
+                <p className="text-xs text-rose-600 dark:text-rose-400 font-medium mt-1.5 flex items-center gap-1">
+                  <HiOutlineExclamationCircle className="w-4 h-4 shrink-0" />
+                  {errors.role}
+                </p>
               )}
-            </button>
+            </div>
 
-            {isStarting && (
-              <div className="mt-3 p-3.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 text-center animate-fade-in">
-                <p className="text-xs text-blue-900 dark:text-blue-200 font-medium flex items-center justify-center gap-1.5">
-                  <HiOutlineSparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                  <span>Generating questions via Gemini AI for <strong>{setup.role || 'your role'}</strong> ({setup.category})...</span>
-                </p>
-                <p className="text-[11px] text-blue-700 dark:text-blue-300/80 mt-0.5">
-                  Questions are dynamically synthesized and calibrated against our structured rubric.
-                </p>
+            {/* 4. Calibrated Difficulty Selection */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <div>
+                  <label className="block text-sm font-semibold text-[#172033] dark:text-surface-200">
+                    Difficulty Level <span className="text-rose-500">*</span>
+                  </label>
+                  <p className="text-xs text-[#64748B] dark:text-surface-400 mt-0.5">
+                    Calibrated for {candidateSummary?.experienceLabel || 'your experience tier'}.
+                  </p>
+                </div>
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full capitalize bg-surface-100 dark:bg-surface-800 text-[#172033] dark:text-surface-200 border border-surface-200 dark:border-surface-700">
+                  Selected: {setup.difficulty}
+                </span>
               </div>
-            )}
+
+              <div className={`grid grid-cols-1 sm:grid-cols-${filteredDiffConfigs.length} gap-3`}>
+                {filteredDiffConfigs.map((d) => {
+                  const isSelected = setup.difficulty === d.value;
+                  return (
+                    <button
+                      key={d.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      disabled={isStarting}
+                      onClick={() => setSetup((prev) => ({ ...prev, difficulty: d.value }))}
+                      className={`relative flex flex-col p-3.5 rounded-xl text-left transition-all border ${
+                        isSelected
+                          ? `${d.activeBg} ${d.activeBorder} ${d.activeText} shadow-xs font-semibold`
+                          : 'bg-white dark:bg-surface-800/80 text-[#334155] dark:text-surface-200 border-surface-200 dark:border-surface-700 hover:bg-surface-50 dark:hover:bg-surface-700/60 hover:border-surface-300'
+                      } disabled:opacity-50 disabled:cursor-not-allowed`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <div className="flex items-center gap-2">
+                          <span className={`w-2.5 h-2.5 rounded-full ${d.dotColor}`} />
+                          <span className="font-semibold text-sm">{d.label}</span>
+                        </div>
+                        {isSelected ? (
+                          <span className="w-4 h-4 rounded-full bg-current text-white flex items-center justify-center">
+                            <HiOutlineCheck className="w-3 h-3 stroke-[2.5]" />
+                          </span>
+                        ) : (
+                          <span className="w-4 h-4 rounded-full border border-surface-300 dark:border-surface-600" />
+                        )}
+                      </div>
+                      <p className={`text-xs ${isSelected ? 'opacity-90' : 'text-[#64748B] dark:text-surface-400'} mt-0.5 leading-relaxed font-normal`}>
+                        {d.desc}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 5. Calibrated Duration & Question Count */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Duration Presets */}
+              <div>
+                <label className="block text-sm font-semibold text-[#172033] dark:text-surface-200 mb-1.5">
+                  Target Duration
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {allowedDurations.map((dur) => {
+                    const isSelected = setup.durationMinutes === dur;
+                    return (
+                      <button
+                        key={dur}
+                        type="button"
+                        disabled={isStarting}
+                        onClick={() => setSetup((prev) => ({ ...prev, durationMinutes: dur }))}
+                        className={`text-xs px-3 py-2 rounded-xl border flex items-center gap-1.5 transition-all ${
+                          isSelected
+                            ? 'bg-primary-50 dark:bg-primary-950/70 text-[#1E3A5F] dark:text-primary-200 border-primary-600 dark:border-primary-500 font-bold ring-2 ring-primary-500/20'
+                            : 'bg-surface-50 text-[#334155] border-surface-200 dark:bg-surface-800 dark:text-surface-300 dark:border-surface-700 hover:border-surface-300'
+                        } disabled:opacity-50`}
+                      >
+                        <HiOutlineClock className="w-3.5 h-3.5" />
+                        {dur} Minutes
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Question Count Presets */}
+              <div>
+                <label className="block text-sm font-semibold text-[#172033] dark:text-surface-200 mb-1.5">
+                  Question Count
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {allowedCounts.map((num) => {
+                    const isSelected = setup.totalQuestions === num;
+                    return (
+                      <button
+                        key={num}
+                        type="button"
+                        disabled={isStarting}
+                        onClick={() => setSetup((prev) => ({ ...prev, totalQuestions: num }))}
+                        className={`text-xs px-3.5 py-2 rounded-xl border font-mono transition-all ${
+                          isSelected
+                            ? 'bg-primary-50 dark:bg-primary-950/70 text-[#1E3A5F] dark:text-primary-200 border-primary-600 dark:border-primary-500 font-bold ring-2 ring-primary-500/20'
+                            : 'bg-surface-50 text-[#334155] border-surface-200 dark:bg-surface-800 dark:text-surface-300 dark:border-surface-700 hover:border-surface-300'
+                        } disabled:opacity-50`}
+                      >
+                        {num} Questions
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* 6. Start Interview Action */}
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={handleStart}
+                disabled={isStarting || state === STATES.LOADING || Boolean(activeSession)}
+                className="btn-primary w-full py-3.5 text-base font-semibold flex items-center justify-center gap-2.5 shadow-sm hover:shadow transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isStarting ? (
+                  <>
+                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span>Synthesizing Role-Calibrated Questions via Gemini...</span>
+                  </>
+                ) : activeSession ? (
+                  <>
+                    <HiOutlineExclamationCircle className="w-5 h-5 text-amber-300" />
+                    <span>
+                      {activeSession.isAllAnswered ||
+                      activeSession.interview?.isAllAnswered ||
+                      activeSession.interview?.currentQuestionIndex >= activeSession.interview?.totalQuestions
+                        ? 'View Completed Session Report or Cancel First'
+                        : 'Resume or Cancel Active Session First'}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <HiOutlineLightningBolt className="w-5 h-5" />
+                    <span>Launch AI Practice Interview ({setup.totalQuestions} Questions · {setup.durationMinutes || 30}m)</span>
+                  </>
+                )}
+              </button>
+
+              {isStarting && (
+                <div className="mt-3 p-3.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 text-center animate-fade-in">
+                  <p className="text-xs text-blue-900 dark:text-blue-200 font-medium flex items-center justify-center gap-1.5">
+                    <HiOutlineSparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                    <span>Generating questions via Gemini AI for <strong>{setup.role || 'your role'}</strong> ({setup.category})...</span>
+                  </p>
+                  <p className="text-[11px] text-blue-700 dark:text-blue-300/80 mt-0.5">
+                    Questions are dynamically calibrated for your career track and experience level.
+                  </p>
+                </div>
+              )}
+
+              {startError && !isStarting && (
+                <div
+                  role="alert"
+                  className="mt-3 p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-left animate-fade-in space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-rose-800 dark:text-rose-300">
+                        Question Generation Unsuccessful
+                      </p>
+                      <p className="text-xs sm:text-sm text-rose-700 dark:text-rose-200 mt-1">
+                        {startError}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setStartError(null)}
+                      className="text-xs text-rose-600 dark:text-rose-300 hover:underline shrink-0"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleStart}
+                      disabled={isStarting || Boolean(activeSession)}
+                      className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                    >
+                      Retry Question Generation
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
-    </div>
-  );
+    );
+  }
 
   // ── LOADING ──
   if (state === STATES.LOADING) return <LoadingSpinner size="lg" text="Preparing your interview..."/>;
@@ -554,16 +943,29 @@ export default function InterviewPage() {
   if (state === STATES.ACTIVE) return (
     <div className="page-container animate-fade-in">
       <div className="max-w-3xl mx-auto">
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="badge-primary">Q{question?.questionNumber || 1}/{question?.totalQuestions || interview?.totalQuestions || 5}</div>
+            {question?.questionType && (
+              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-surface-100 dark:bg-surface-800 text-[#334155] dark:text-surface-300 border border-surface-200 dark:border-surface-700 font-mono">
+                {String(question.questionType).replace(/_/g, ' ')}
+              </span>
+            )}
+            {question?.competency && (
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700/50 font-medium">
+                {question.competency}
+              </span>
+            )}
             {question?.isFollowUp && (
               <span className="text-xs px-2.5 py-0.5 rounded-full bg-primary-500/20 text-primary-300 border border-primary-500/40 font-medium">
                 Adaptive Follow-up {question.parentQuestionNumber ? `(re: Q${question.parentQuestionNumber})` : ''}
               </span>
             )}
           </div>
-          <span className="text-sm text-surface-400">{interview?.category} · {question?.difficulty || interview?.difficulty}</span>
+          <span className="text-xs sm:text-sm text-[#64748B] dark:text-surface-400">
+            {interview?.role ? `${interview.role} · ` : ''}{interview?.category} · {question?.difficulty || interview?.difficulty}
+            {question?.estimatedTimeSeconds ? ` · ~${Math.max(1, Math.round(question.estimatedTimeSeconds / 60))}m` : ''}
+          </span>
         </div>
 
         {question?.isFollowUp && question?.followUpReason && (
@@ -779,12 +1181,7 @@ export default function InterviewPage() {
                       {/* Criterion specific verified quote */}
                       {Array.isArray(c.evidence) && c.evidence.length > 0 && (
                         <div className="pt-2 border-t border-surface-100 dark:border-surface-800">
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] dark:text-surface-400 mb-0.5">
-                            Verified Citation
-                          </p>
-                          <p className="text-[11px] italic text-[#334155] dark:text-surface-300 line-clamp-2">
-                            "{c.evidence[0]}"
-                          </p>
+                          <EvidenceCitation evidence={c.evidence[0]} compact />
                         </div>
                       )}
                     </div>
@@ -895,14 +1292,7 @@ export default function InterviewPage() {
 
               <div className="space-y-2.5">
                 {evalData.supportingEvidence.map((ev, i) => (
-                  <div
-                    key={i}
-                    className="bg-surface-50 dark:bg-surface-800/60 border-l-4 border-l-primary-500 dark:border-l-primary-400 border-y border-r border-surface-200 dark:border-surface-700/50 rounded-r-xl p-3.5 shadow-xs"
-                  >
-                    <p className="text-xs sm:text-sm text-[#334155] dark:text-surface-200 italic font-serif leading-relaxed">
-                      "{ev}"
-                    </p>
-                  </div>
+                  <EvidenceCitation key={i} evidence={ev} />
                 ))}
               </div>
             </div>
@@ -1287,8 +1677,8 @@ export default function InterviewPage() {
                       </span>
                       <ul className="space-y-1">
                         {q.supportingEvidence.map((ev, idx) => (
-                          <li key={idx} className="text-xs text-surface-300 italic">
-                            "{ev}"
+                          <li key={idx}>
+                            <EvidenceCitation evidence={ev} compact />
                           </li>
                         ))}
                       </ul>

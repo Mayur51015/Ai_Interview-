@@ -40,4 +40,6 @@ Thumbs.db
 .vscode/
 .idea/
 scratch/backups/
+backend/scratch/
+backend/scripts/*_results.json
 

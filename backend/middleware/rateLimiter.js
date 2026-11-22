@@ -14,6 +14,8 @@
 
 const rateLimit = require('express-rate-limit');
 const Redis = require('ioredis');
+const crypto = require('crypto');
+const mongoose = require('mongoose');
 const logger = require('../utils/logger');
 
 let redisClient = null;
@@ -103,7 +105,52 @@ class DistributedRateLimitStore {
       }
     }
 
-    // In-Memory Fallback
+    // 2. Shared MongoDB Store (Distributed across all Node processes)
+    if (mongoose.connection && mongoose.connection.readyState === 1) {
+      try {
+        const collection = mongoose.connection.collection('ratelimits');
+        const now = new Date();
+        const resetTime = new Date(now.getTime() + this.windowMs);
+
+        // Atomic increment if active window is still valid
+        const updateRes = await collection.findOneAndUpdate(
+          { _id: fullKey, resetTime: { $gt: now } },
+          { $inc: { totalHits: 1 } },
+          { returnDocument: 'after' }
+        );
+
+        const currentDoc = updateRes && (updateRes.value || updateRes.totalHits ? updateRes.value || updateRes : null);
+        if (currentDoc) {
+          return {
+            totalHits: currentDoc.totalHits,
+            resetTime: currentDoc.resetTime,
+          };
+        }
+
+        // Window expired or new key: initialize window atomically
+        const upsertRes = await collection.findOneAndUpdate(
+          { _id: fullKey },
+          {
+            $set: {
+              totalHits: 1,
+              resetTime,
+              expiresAt: new Date(resetTime.getTime() + 60000), // TTL buffer
+            },
+          },
+          { upsert: true, returnDocument: 'after' }
+        );
+
+        const upsertDoc = (upsertRes && (upsertRes.value || upsertRes)) || { totalHits: 1, resetTime };
+        return {
+          totalHits: upsertDoc.totalHits,
+          resetTime: upsertDoc.resetTime,
+        };
+      } catch (err) {
+        logger.warn(`[RATE LIMIT] MongoDB increment failed: ${err.message}. Falling back to memory.`);
+      }
+    }
+
+    // 3. In-Memory Fallback
     const now = Date.now();
     let record = this.memoryFallback.get(fullKey);
     if (!record || record.resetTime.getTime() <= now) {
@@ -131,6 +178,17 @@ class DistributedRateLimitStore {
         // Ignore fallback
       }
     }
+    if (mongoose.connection && mongoose.connection.readyState === 1) {
+      try {
+        await mongoose.connection.collection('ratelimits').updateOne(
+          { _id: fullKey, totalHits: { $gt: 0 } },
+          { $inc: { totalHits: -1 } }
+        );
+        return;
+      } catch {
+        // Ignore fallback
+      }
+    }
     const record = this.memoryFallback.get(fullKey);
     if (record && record.totalHits > 0) {
       record.totalHits--;
@@ -142,6 +200,14 @@ class DistributedRateLimitStore {
     if (isRedisConnected && redisClient) {
       try {
         await redisClient.del(fullKey);
+        return;
+      } catch {
+        // Ignore fallback
+      }
+    }
+    if (mongoose.connection && mongoose.connection.readyState === 1) {
+      try {
+        await mongoose.connection.collection('ratelimits').deleteOne({ _id: fullKey });
         return;
       } catch {
         // Ignore fallback
@@ -181,13 +247,50 @@ function createRateLimitHandler(message) {
   };
 }
 
+/**
+ * Constant-time string equality check to prevent timing analysis attacks on service secrets.
+ */
+function safeTimingCompare(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  if (!a || !b) return false;
+  const bufA = Buffer.from(a, 'utf-8');
+  const bufB = Buffer.from(b, 'utf-8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function shouldSkipRateLimit(req) {
+  // Test bypass strictly requires NODE_ENV === 'test'
+  if (process.env.NODE_ENV === 'test') return true;
+
+  if (req.method === 'OPTIONS') return true;
+  if (req.path === '/health' || req.path === '/api/v1/health' || req.path === '/api/v1/csp-report') return true;
+
+  const bypassHeader = req.headers['x-bypass-rate-limit'];
+  const internalKey = process.env.INTERNAL_SERVICE_KEY;
+
+  // Internal bypass strictly requires a configured, non-empty INTERNAL_SERVICE_KEY
+  if (
+    bypassHeader &&
+    typeof bypassHeader === 'string' &&
+    typeof internalKey === 'string' &&
+    internalKey.trim().length > 0
+  ) {
+    if (safeTimingCompare(bypassHeader.trim(), internalKey.trim())) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 // -------------------------------------------------------------
 // 1. General API Limiter (Public Endpoints & Baseline)
 // -------------------------------------------------------------
 const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: parseInt(process.env.RATE_LIMIT_GENERAL_MAX, 10) || 300,
-  skip: (req) => req.method === 'OPTIONS' || req.path === '/health' || req.path === '/api/v1/health' || req.path === '/api/v1/csp-report',
+  skip: shouldSkipRateLimit,
   keyGenerator: defaultKeyGenerator('general'),
   store: new DistributedRateLimitStore('rl:gen:'),
   handler: createRateLimitHandler('Too many requests. Please try again later.'),
@@ -226,7 +329,8 @@ const passwordResetLimiter = rateLimit({
 // -------------------------------------------------------------
 const aiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: parseInt(process.env.RATE_LIMIT_AI_MAX, 10) || 20,
+  max: parseInt(process.env.RATE_LIMIT_AI_MAX, 10) || 60,
+  skip: shouldSkipRateLimit,
   keyGenerator: defaultKeyGenerator('ai'),
   store: new DistributedRateLimitStore('rl:ai:'),
   handler: createRateLimitHandler('AI request limit reached. Please wait before generating or submitting another interview response.'),
@@ -299,6 +403,19 @@ const destructiveLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// -------------------------------------------------------------
+// 10. WebRTC ICE Servers & Credential Minting Limiter (Workstream 5 / Phase 6.3.1)
+// -------------------------------------------------------------
+const iceServersLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: parseInt(process.env.RATE_LIMIT_ICE_MAX, 10) || 30, // 30 requests per minute
+  keyGenerator: defaultKeyGenerator('ice'),
+  store: new DistributedRateLimitStore('rl:ice:'),
+  handler: createRateLimitHandler('ICE servers credential rate limit reached. Please wait before refreshing credentials.'),
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 module.exports = {
   DistributedRateLimitStore,
   generalLimiter,
@@ -310,5 +427,6 @@ module.exports = {
   invitationLimiter,
   codeExecutionLimiter,
   destructiveLimiter,
+  iceServersLimiter,
   getRedisStatus: () => ({ isConnected: isRedisConnected, client: redisClient }),
 };

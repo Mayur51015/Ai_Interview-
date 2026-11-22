@@ -93,6 +93,12 @@ class AuthController {
         _id: req.user._id || req.user.mongoId,
         avatar: req.user.avatar || req.user.avatarUrl || null,
         avatarUrl: req.user.avatarUrl || req.user.avatar || null,
+        onboardingStatus: req.user.onboardingStatus || 'pending',
+        careerTrack: req.user.careerTrack || 'UNSPECIFIED',
+        experienceLevel: req.user.experienceLevel || 'UNSPECIFIED',
+        yearsOfExperience: req.user.yearsOfExperience ?? null,
+        targetRole: req.user.targetRole || '',
+        targetRoleId: req.user.targetRoleId || '',
       };
       return ApiResponse.success(res, 200, 'User retrieved', { user });
     } catch (error) {

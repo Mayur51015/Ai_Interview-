@@ -1,5 +1,6 @@
 const { body, param, query } = require('express-validator');
 const { DIFFICULTY_LEVELS, INTERVIEW_CATEGORIES } = require('../utils/constants');
+const interviewConfigEngine = require('../utils/interviewConfigEngine');
 
 /**
  * Interview validation rules.
@@ -11,8 +12,12 @@ const startInterviewRules = [
     .trim()
     .notEmpty()
     .withMessage('Interview category is required')
-    .isIn(INTERVIEW_CATEGORIES)
-    .withMessage(`Category must be one of: ${INTERVIEW_CATEGORIES.join(', ')}`),
+    .custom((val) => {
+      if (interviewConfigEngine.isValidCategory(val)) {
+        return true;
+      }
+      throw new Error('Category must be a recognized interview category or valid interview type');
+    }),
   body('role')
     .trim()
     .notEmpty()
@@ -28,6 +33,33 @@ const startInterviewRules = [
     .isInt({ min: 1, max: 20 })
     .withMessage('Total questions must be between 1 and 20')
     .toInt(),
+  body('configurationId')
+    .optional()
+    .trim()
+    .isLength({ max: 120 }),
+  body('interviewType')
+    .optional()
+    .trim()
+    .isLength({ max: 100 }),
+  body('competencies')
+    .optional()
+    .isArray()
+    .withMessage('Competencies must be an array of strings'),
+  body('durationMinutes')
+    .optional()
+    .isInt({ min: 10, max: 120 })
+    .toInt(),
+  body('careerTrack')
+    .optional()
+    .isIn(['TECHNICAL', 'NON_TECHNICAL', 'UNSPECIFIED']),
+  body('experienceLevel')
+    .optional()
+    .isIn(['FRESHER', 'ENTRY_LEVEL', 'EXPERIENCED', 'SENIOR', 'LEADERSHIP', 'UNSPECIFIED']),
+  body('customQuestion')
+    .optional()
+    .trim()
+    .isLength({ min: 5, max: 1000 })
+    .withMessage('Custom resume question must be between 5 and 1000 characters'),
 ];
 
 const submitAnswerRules = [
@@ -44,6 +76,11 @@ const submitAnswerRules = [
     .optional()
     .isIn(['text', 'voice'])
     .withMessage('Input method must be text or voice'),
+  body('questionId')
+    .optional()
+    .trim()
+    .isLength({ min: 1, max: 128 })
+    .withMessage('Question ID must be a non-empty string up to 128 characters'),
 ];
 
 const interviewIdRules = [

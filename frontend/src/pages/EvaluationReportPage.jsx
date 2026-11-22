@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import Card, { CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
+import EvidenceCitation from '../components/common/EvidenceCitation';
 import toast from 'react-hot-toast';
 import {
   HiOutlineStar,
@@ -306,6 +307,148 @@ export default function EvaluationReportPage() {
           </CardContent>
         </Card>
 
+        {/* Phase 6.4: Dual Perspective Scorecard (AI Engine + Expert Interviewer) */}
+        {aiReport.dualScorecard?.hasDualEvaluation && (
+          <Card className="border-indigo-200 dark:border-indigo-800 bg-gradient-to-br from-indigo-50/30 to-purple-50/20 dark:from-indigo-950/20 dark:to-surface-900 shadow-sm">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-surface-200 dark:border-surface-800 pb-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="p-1.5 rounded-lg bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-300">
+                    <HiOutlineSparkles className="w-5 h-5" />
+                  </span>
+                  <div>
+                    <CardTitle className="text-base sm:text-lg">Dual-Perspective Scorecard</CardTitle>
+                    <CardDescription className="text-xs">
+                      Harmonized synthesis of AI Algorithmic Analysis and Industry Expert Evaluation
+                    </CardDescription>
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge
+                  variant={
+                    aiReport.dualScorecard.overallComparison?.agreementLevel === 'STRONG_ALIGNMENT'
+                      ? 'success'
+                      : aiReport.dualScorecard.overallComparison?.agreementLevel === 'MODERATE_ALIGNMENT'
+                      ? 'warning'
+                      : 'danger'
+                  }
+                  size="sm"
+                >
+                  {aiReport.dualScorecard.overallComparison?.agreementLevel?.replace('_', ' ')}
+                </Badge>
+                {aiReport.dualScorecard.hiringConsensus?.consensus && (
+                  <Badge variant="primary" size="sm">
+                    {aiReport.dualScorecard.hiringConsensus.consensus.replace('_', ' ')}
+                  </Badge>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="p-6 space-y-6">
+              {/* Scorecard Comparison Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="p-4 rounded-xl bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-center">
+                  <p className="text-xs font-semibold text-surface-500 uppercase tracking-wider">AI Overall Score</p>
+                  <p className="text-3xl font-extrabold text-primary-600 mt-1">
+                    {aiReport.dualScorecard.overallComparison?.aiOverallScore}/10
+                  </p>
+                  <span className="text-[10px] text-surface-400">Objective Grounded Rubric</span>
+                </div>
+                <div className="p-4 rounded-xl bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-center">
+                  <p className="text-xs font-semibold text-surface-500 uppercase tracking-wider">Expert Evaluator Score</p>
+                  <p className="text-3xl font-extrabold text-indigo-600 mt-1">
+                    {aiReport.dualScorecard.overallComparison?.humanOverallScore}/10
+                  </p>
+                  <span className="text-[10px] text-surface-400">Practitioner Judgment</span>
+                </div>
+                <div className="p-4 rounded-xl bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-center">
+                  <p className="text-xs font-semibold text-surface-500 uppercase tracking-wider">Score Variance</p>
+                  <p className="text-3xl font-extrabold text-amber-600 mt-1">
+                    &plusmn;{aiReport.dualScorecard.overallComparison?.variance} pts
+                  </p>
+                  <span className="text-[10px] text-surface-400">Alignment Delta</span>
+                </div>
+              </div>
+
+              {/* Criteria Comparison Grid */}
+              {Array.isArray(aiReport.dualScorecard.criteriaComparison) &&
+                aiReport.dualScorecard.criteriaComparison.length > 0 && (
+                  <div className="space-y-3">
+                    <p className="text-xs font-bold uppercase tracking-wider text-surface-600 dark:text-surface-400">
+                      Criteria Breakdown Comparison (5-Criteria Rubric)
+                    </p>
+                    <div className="overflow-x-auto rounded-xl border border-surface-200 dark:border-surface-700">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="bg-surface-100 dark:bg-surface-800/80 text-surface-600 dark:text-surface-400 font-semibold border-b border-surface-200 dark:border-surface-700">
+                            <th className="py-2.5 px-3">Rubric Criterion</th>
+                            <th className="py-2.5 px-3 text-center">Weight</th>
+                            <th className="py-2.5 px-3 text-center">AI Score</th>
+                            <th className="py-2.5 px-3 text-center">Expert Score</th>
+                            <th className="py-2.5 px-3 text-center">Delta</th>
+                            <th className="py-2.5 px-3 text-center">Alignment</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-surface-200 dark:divide-surface-700/60 bg-white dark:bg-surface-800">
+                          {aiReport.dualScorecard.criteriaComparison.map((crit) => (
+                            <tr key={crit.criterionId || crit.label} className="hover:bg-surface-50 dark:hover:bg-surface-750">
+                              <td className="py-2.5 px-3 font-medium text-surface-800 dark:text-surface-200">
+                                {crit.label}
+                              </td>
+                              <td className="py-2.5 px-3 text-center text-surface-500">
+                                {Math.round((crit.weight || 0.2) * 100)}%
+                              </td>
+                              <td className="py-2.5 px-3 text-center font-bold text-primary-600">
+                                {crit.aiScore}/10
+                              </td>
+                              <td className="py-2.5 px-3 text-center font-bold text-indigo-600">
+                                {crit.humanScore}/10
+                              </td>
+                              <td className="py-2.5 px-3 text-center font-semibold">
+                                {crit.delta > 0 ? `+${crit.delta}` : crit.delta}
+                              </td>
+                              <td className="py-2.5 px-3 text-center">
+                                <span
+                                  className={`inline-block px-2 py-0.5 rounded text-[10px] font-semibold ${
+                                    crit.status === 'aligned'
+                                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                      : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                                  }`}
+                                >
+                                  {crit.status === 'aligned' ? 'Aligned' : crit.status === 'higher_human' ? 'Expert Higher' : 'AI Higher'}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+              {/* Synthesized Narrative */}
+              {aiReport.dualScorecard.synthesizedSummary && (
+                <div className="p-4 rounded-xl bg-surface-50 dark:bg-surface-850 border border-surface-200 dark:border-surface-700 text-xs sm:text-sm text-surface-700 dark:text-surface-300 leading-relaxed">
+                  <p className="font-bold text-surface-900 dark:text-white mb-1 uppercase tracking-wider text-[11px]">
+                    Synthesized Reviewer Consensus:
+                  </p>
+                  <p>{aiReport.dualScorecard.synthesizedSummary}</p>
+                </div>
+              )}
+
+              {/* Expert Interviewer Qualitative Feedback */}
+              {aiReport.humanScorecard?.detailedFeedback && (
+                <div className="p-4 rounded-xl bg-indigo-50/40 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-800 text-xs sm:text-sm text-surface-800 dark:text-surface-200 leading-relaxed italic">
+                  <p className="font-bold text-indigo-700 dark:text-indigo-300 mb-1 not-italic uppercase tracking-wider text-[11px]">
+                    Expert Practitioner Notes ({aiReport.humanScorecard?.interviewerName || 'Industry Expert'}):
+                  </p>
+                  <p>&ldquo;{aiReport.humanScorecard.detailedFeedback}&rdquo;</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
         {/* Adaptive Assessment Summary */}
         {aiReport.adaptiveSummary?.followUpsTriggered > 0 && (
           <div className="p-4 rounded-xl border border-primary-500/40 bg-primary-50 dark:bg-primary-950/20">
@@ -481,8 +624,8 @@ export default function EvaluationReportPage() {
                         </span>
                         <ul className="space-y-1">
                           {q.supportingEvidence.map((ev, idx) => (
-                            <li key={idx} className="text-surface-700 dark:text-surface-300 italic">
-                              "{ev}"
+                            <li key={idx}>
+                              <EvidenceCitation evidence={ev} compact />
                             </li>
                           ))}
                         </ul>

@@ -51,6 +51,46 @@ class ProfileController {
       next(error);
     }
   }
+  /**
+   * POST /api/v1/profiles/me/reconcile-sync
+   * Reconcile dual-database synchronization
+   */
+  async reconcileSync(req, res, next) {
+    try {
+      const targetUserId = req.user?._id || req.user?.mongoId;
+      if (!targetUserId) {
+        throw ApiError.unauthorized('User profile context not found');
+      }
+      const result = await profileService.reconcileProfileSync(targetUserId);
+      return ApiResponse.success(res, 200, 'Profile sync reconciled', result);
+    } catch (error) {
+      next(error);
+    }
+  }
+  /**
+   * POST /api/v1/profiles/onboarding
+   * Complete Candidate Track-First Onboarding
+   */
+  async completeOnboarding(req, res, next) {
+    try {
+      const targetUserId = req.user?._id || req.user?.mongoId;
+      if (!targetUserId) {
+        throw ApiError.unauthorized('User profile context not found');
+      }
+      const profile = await profileService.completeOnboarding(targetUserId, req.body);
+      const isSynced = profile?.syncStatus?.mysqlSynced !== false;
+      const message = isSynced
+        ? 'Candidate onboarding completed successfully'
+        : 'Candidate onboarding completed in MongoDB; relational synchronization pending';
+      return ApiResponse.success(res, 200, message, {
+        profile,
+        syncStatus: profile?.syncStatus || { mysqlSynced: isSynced },
+        isFullySynchronized: isSynced,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new ProfileController();

@@ -1,20 +1,46 @@
+import { useState, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { normalizeRole, CANONICAL_ROLES } from '../components/common/ProtectedRoute';
+import { profileAPI } from '../api';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 
 /**
  * Smart Dashboard Dispatcher.
  * Inspects the verified canonical user role and directs to:
- * - CANDIDATE -> /fresher/dashboard
- * - RECRUITER -> /recruiter/dashboard (or /recruiter/pending if awaiting verification)
  * - ADMIN     -> /admin/dashboard
+ * - RECRUITER -> /recruiter/dashboard (or /recruiter/pending if awaiting verification)
+ * - CANDIDATE -> /onboarding (if pending) or /fresher/dashboard (if completed)
  */
 export default function DashboardPage() {
-  const { user, loading } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [candidateOnboardingStatus, setCandidateOnboardingStatus] = useState(user?.onboardingStatus || null);
 
-  if (loading) {
-    return <LoadingSpinner size="lg" text="Resolving your dashboard..." />;
+  useEffect(() => {
+    if (!user) return;
+    const nr = normalizeRole(user.role);
+    if (nr === CANONICAL_ROLES.CANDIDATE || !nr) {
+      if (!user.onboardingStatus) {
+        setProfileLoading(true);
+        profileAPI
+          .getMyProfile()
+          .then((res) => {
+            const p = res.data?.data?.profile;
+            setCandidateOnboardingStatus(p?.onboardingStatus || 'pending');
+          })
+          .catch(() => {
+            setCandidateOnboardingStatus('pending');
+          })
+          .finally(() => setProfileLoading(false));
+      } else {
+        setCandidateOnboardingStatus(user.onboardingStatus);
+      }
+    }
+  }, [user]);
+
+  if (authLoading || profileLoading) {
+    return <LoadingSpinner size="lg" text="Resolving your workspace..." />;
   }
 
   const userRoles = new Set();
@@ -45,6 +71,10 @@ export default function DashboardPage() {
     return <Navigate to="/recruiter/dashboard" replace />;
   }
 
-  // 3. CANDIDATE (Default)
-  return <Navigate to="/fresher/dashboard" replace />;
+  // 3. CANDIDATE (Track-First Routing)
+  if (candidateOnboardingStatus === 'pending') {
+    return <Navigate to="/onboarding" replace />;
+  }
+
+  return <Navigate to="/candidate/dashboard" replace />;
 }

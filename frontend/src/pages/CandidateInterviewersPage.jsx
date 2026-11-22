@@ -64,6 +64,7 @@ export default function CandidateInterviewersPage() {
 
   // Discovery Filter State
   const [search, setSearch] = useState('');
+  const [careerTrack, setCareerTrack] = useState('ALL');
   const [selectedSkill, setSelectedSkill] = useState('All Skills');
   const [selectedType, setSelectedType] = useState('All Types');
   const [minExp, setMinExp] = useState(0);
@@ -100,6 +101,17 @@ export default function CandidateInterviewersPage() {
   const [prepNotes, setPrepNotes] = useState('');
   const [submittingBooking, setSubmittingBooking] = useState(false);
 
+  // Candidate Reschedule Modal State
+  const [candidateRescheduleModalOpen, setCandidateRescheduleModalOpen] = useState(false);
+  const [candidateRescheduleBooking, setCandidateRescheduleBooking] = useState(null);
+  const [candidateRescheduleData, setCandidateRescheduleData] = useState({
+    proposedDate: '',
+    proposedStartTime: '14:00',
+    proposedEndTime: '14:45',
+    notes: '',
+  });
+  const [submittingReschedule, setSubmittingReschedule] = useState(false);
+
   // Review Modal State
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [reviewBooking, setReviewBooking] = useState(null);
@@ -115,6 +127,7 @@ export default function CandidateInterviewersPage() {
         page,
         limit: 9,
         search: search.trim() || undefined,
+        track: careerTrack !== 'ALL' ? careerTrack : undefined,
         skill: selectedSkill !== 'All Skills' ? selectedSkill : undefined,
         interviewType: selectedType !== 'All Types' ? selectedType : undefined,
         minExperience: minExp > 0 ? minExp : undefined,
@@ -132,7 +145,7 @@ export default function CandidateInterviewersPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, selectedSkill, selectedType, minExp, minRating, sortBy]);
+  }, [page, search, careerTrack, selectedSkill, selectedType, minExp, minRating, sortBy]);
 
   // 2. Fetch Candidate's Bookings
   const loadMyBookings = useCallback(async () => {
@@ -232,11 +245,57 @@ export default function CandidateInterviewersPage() {
     }
   };
 
-  // 6. Candidate Cancel Booking
-  const handleCancelBooking = async (bookingId) => {
-    if (!window.confirm('Are you sure you want to cancel this interview booking?')) return;
+  // 6. Respond to Proposed Reschedule (Accept or Decline)
+  const handleRespondReschedule = async (bookingId, decision) => {
     try {
-      await expertInterviewerAPI.cancelBooking(bookingId, 'Candidate schedule conflict');
+      await expertInterviewerAPI.respondReschedule(bookingId, decision);
+      toast.success(`Reschedule proposal ${decision === 'accept' ? 'accepted' : 'declined'}.`);
+      loadMyBookings();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to respond to reschedule proposal');
+    }
+  };
+
+  // 7. Candidate Propose Reschedule
+  const handleOpenCandidateReschedule = (booking) => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 2);
+    setCandidateRescheduleBooking(booking);
+    setCandidateRescheduleData({
+      proposedDate: tomorrow.toISOString().split('T')[0],
+      proposedStartTime: booking.startTime ? `${booking.startTime}:00` : '14:00:00',
+      proposedEndTime: booking.endTime ? `${booking.endTime}:00` : '14:45:00',
+      notes: '',
+    });
+    setCandidateRescheduleModalOpen(true);
+  };
+
+  const handleSubmitCandidateReschedule = async (e) => {
+    e.preventDefault();
+    if (!candidateRescheduleBooking) return;
+    setSubmittingReschedule(true);
+    try {
+      await expertInterviewerAPI.requestReschedule(candidateRescheduleBooking.id, candidateRescheduleData);
+      toast.success('Reschedule proposal sent to interviewer!');
+      setCandidateRescheduleModalOpen(false);
+      loadMyBookings();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to propose reschedule');
+    } finally {
+      setSubmittingReschedule(false);
+    }
+  };
+
+  // 8. Candidate Cancel Booking
+  const handleCancelBooking = async (bookingId) => {
+    const reason = window.prompt('Please provide a reason for cancelling this interview:', 'Candidate schedule conflict');
+    if (reason === null) return;
+    if (!reason.trim()) {
+      toast.error('A cancellation reason is required.');
+      return;
+    }
+    try {
+      await expertInterviewerAPI.cancelBooking(bookingId, reason.trim());
       toast.success('Interview booking cancelled.');
       loadMyBookings();
     } catch (err) {
@@ -244,7 +303,7 @@ export default function CandidateInterviewersPage() {
     }
   };
 
-  // 7. Submit Review
+  // 9. Submit Review
   const handleOpenReview = (booking) => {
     setReviewBooking(booking);
     setReviewRating(5);
@@ -329,6 +388,29 @@ export default function CandidateInterviewersPage() {
           {/* Search & Filter Toolbar */}
           <Card className="border border-surface-200 dark:border-surface-800 shadow-sm bg-white dark:bg-surface-900">
             <CardContent className="p-4 sm:p-6 space-y-4">
+              {/* Career Track Filter Switcher */}
+              <div className="flex flex-wrap items-center gap-2 pb-2 border-b border-surface-100 dark:border-surface-800">
+                <span className="text-xs font-bold text-surface-500 uppercase tracking-wider mr-1">Career Track:</span>
+                {[
+                  { id: 'ALL', label: 'All Tracks' },
+                  { id: 'TECHNICAL', label: 'Technical Track' },
+                  { id: 'NON_TECHNICAL', label: 'Non-Technical Track' },
+                ].map((tr) => (
+                  <button
+                    key={tr.id}
+                    type="button"
+                    onClick={() => { setCareerTrack(tr.id); setPage(1); }}
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+                      careerTrack === tr.id
+                        ? 'bg-primary-600 text-white shadow-xs'
+                        : 'bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-400 hover:bg-surface-200 dark:hover:bg-surface-700'
+                    }`}
+                  >
+                    {tr.label}
+                  </button>
+                ))}
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                 {/* Search Bar */}
                 <div className="sm:col-span-6 relative">
@@ -456,10 +538,19 @@ export default function CandidateInterviewersPage() {
                         </p>
                       </div>
 
-                      {/* 100% Free Badge */}
-                      <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-                        FREE
-                      </span>
+                      {/* Career Track & 100% Free Badge */}
+                      <div className="shrink-0 flex flex-col items-end gap-1">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                          FREE
+                        </span>
+                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase ${
+                          intv.careerTrack === 'NON_TECHNICAL'
+                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+                            : 'bg-primary-100 text-primary-800 dark:bg-primary-950/50 dark:text-primary-300'
+                        }`}>
+                          {intv.careerTrack === 'NON_TECHNICAL' ? 'Non-Tech' : 'Tech'}
+                        </span>
+                      </div>
                     </div>
 
                     {/* Headline */}
@@ -661,17 +752,85 @@ export default function CandidateInterviewersPage() {
                         </button>
                       )}
 
-                      {/* Pending or Accepted -> Cancel action */}
+                      {/* Pending or Accepted -> Reschedule or Cancel actions */}
                       {['pending', 'accepted'].includes(bk.status) && (
-                        <button
-                          onClick={() => handleCancelBooking(bk.id)}
-                          className="px-3 py-1.5 rounded-xl text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-all"
-                        >
-                          Cancel
-                        </button>
+                        <>
+                          <button
+                            onClick={() => handleOpenCandidateReschedule(bk)}
+                            className="px-3 py-1.5 rounded-xl text-xs font-medium border border-surface-300 dark:border-surface-700 text-surface-700 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 transition-all"
+                          >
+                            Reschedule
+                          </button>
+                          <button
+                            onClick={() => handleCancelBooking(bk.id)}
+                            className="px-3 py-1.5 rounded-xl text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-all"
+                          >
+                            Cancel
+                          </button>
+                        </>
                       )}
                     </div>
                   </CardContent>
+
+                  {/* Reschedule Proposal Banner */}
+                  {bk.status === 'reschedule_requested' && bk.reschedule && (
+                    <div className="px-5 pb-4 pt-0">
+                      <div className="p-3.5 rounded-xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-xs space-y-2">
+                        <div className="font-semibold text-purple-900 dark:text-purple-200 flex items-center gap-1.5">
+                          <Clock className="w-4 h-4 text-purple-600 shrink-0" />
+                          <span>Proposed New Schedule: <strong>{bk.reschedule.proposedDate}</strong> at <strong>{bk.reschedule.proposedStartTime} - {bk.reschedule.proposedEndTime}</strong></span>
+                        </div>
+                        {bk.reschedule.notes && (
+                          <p className="text-purple-700 dark:text-purple-300 italic">Notes: "{bk.reschedule.notes}"</p>
+                        )}
+                        {bk.reschedule.requestedBy !== user?.id ? (
+                          <div className="flex items-center gap-2 pt-1">
+                            <button
+                              onClick={() => handleRespondReschedule(bk.id, 'accept')}
+                              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-xs"
+                            >
+                              Accept Reschedule
+                            </button>
+                            <button
+                              onClick={() => handleRespondReschedule(bk.id, 'decline')}
+                              className="px-3 py-1.5 rounded-lg text-xs font-medium border border-surface-300 dark:border-surface-600 text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 transition-all"
+                            >
+                              Keep Original Time
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="text-xs text-purple-600 dark:text-purple-400 font-medium">
+                            You proposed this reschedule. Waiting for interviewer response.
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Rejection / Cancellation / No-Show Info Banners */}
+                  {bk.status === 'rejected' && bk.rejectionReason && (
+                    <div className="px-5 pb-4 pt-0">
+                      <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300">
+                        <span className="font-bold">Declined by interviewer:</span> "{bk.rejectionReason}"
+                      </div>
+                    </div>
+                  )}
+
+                  {bk.status === 'cancelled' && bk.cancellationReason && (
+                    <div className="px-5 pb-4 pt-0">
+                      <div className="p-2.5 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 text-xs text-surface-500">
+                        <span className="font-semibold">Cancellation reason:</span> "{bk.cancellationReason}"
+                      </div>
+                    </div>
+                  )}
+
+                  {bk.status === 'no_show' && (
+                    <div className="px-5 pb-4 pt-0">
+                      <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300">
+                        <span className="font-bold">Session marked as No-Show ({bk.noShowParty || 'participant'}):</span> {bk.noShowReason || 'Participant did not attend'}
+                      </div>
+                    </div>
+                  )}
                 </Card>
               ))}
             </div>
@@ -965,6 +1124,85 @@ export default function CandidateInterviewersPage() {
         )}
       </Modal>
 
+      {/* ─── MODAL 2.5: CANDIDATE PROPOSE RESCHEDULE ───────────────────────── */}
+      <Modal
+        isOpen={candidateRescheduleModalOpen}
+        onClose={() => setCandidateRescheduleModalOpen(false)}
+        title="Propose New Interview Schedule"
+        size="md"
+      >
+        {candidateRescheduleBooking && (
+          <form onSubmit={handleSubmitCandidateReschedule} className="space-y-4">
+            <p className="text-xs text-surface-600 dark:text-surface-300">
+              Propose a new date and time for your interview with <strong>{candidateRescheduleBooking.interviewer.name}</strong>. The interviewer will receive your proposal to accept or keep the original time.
+            </p>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-surface-700 dark:text-surface-300">
+                Proposed Date
+              </label>
+              <input
+                type="date"
+                required
+                min={new Date().toISOString().split('T')[0]}
+                value={candidateRescheduleData.proposedDate}
+                onChange={(e) => setCandidateRescheduleData({ ...candidateRescheduleData, proposedDate: e.target.value })}
+                className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-surface-700 dark:text-surface-300">
+                  Start Time
+                </label>
+                <input
+                  type="time"
+                  required
+                  value={candidateRescheduleData.proposedStartTime.substring(0, 5)}
+                  onChange={(e) => setCandidateRescheduleData({ ...candidateRescheduleData, proposedStartTime: `${e.target.value}:00` })}
+                  className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-surface-700 dark:text-surface-300">
+                  End Time
+                </label>
+                <input
+                  type="time"
+                  required
+                  value={candidateRescheduleData.proposedEndTime.substring(0, 5)}
+                  onChange={(e) => setCandidateRescheduleData({ ...candidateRescheduleData, proposedEndTime: `${e.target.value}:00` })}
+                  className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-surface-700 dark:text-surface-300">
+                Reason / Note for Rescheduling (Optional)
+              </label>
+              <textarea
+                rows={2}
+                value={candidateRescheduleData.notes}
+                onChange={(e) => setCandidateRescheduleData({ ...candidateRescheduleData, notes: e.target.value })}
+                placeholder="E.g., exam conflict, college lab scheduled at original time..."
+                className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="pt-2 flex justify-end gap-2.5">
+              <Button type="button" variant="outline" onClick={() => setCandidateRescheduleModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={submittingReschedule}>
+                {submittingReschedule ? 'Sending Proposal...' : 'Send Reschedule Proposal'}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
       {/* ─── MODAL 3: LEAVE REVIEW AFTER COMPLETED INTERVIEW ──────────────── */}
       <Modal
         isOpen={reviewModalOpen}
@@ -1043,6 +1281,7 @@ function StatusBadge({ status }) {
     completed: { label: 'Completed', bg: 'bg-surface-100 text-surface-800 border-surface-300 dark:bg-surface-800 dark:text-surface-300' },
     reschedule_requested: { label: 'Reschedule Proposed', bg: 'bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-950/60 dark:text-purple-300' },
     rejected: { label: 'Declined', bg: 'bg-red-100 text-red-800 border-red-300 dark:bg-red-950/60 dark:text-red-300' },
+    no_show: { label: 'No Show', bg: 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300' },
     cancelled: { label: 'Cancelled', bg: 'bg-surface-100 text-surface-500 border-surface-200 dark:bg-surface-800 dark:text-surface-400' },
   };
 

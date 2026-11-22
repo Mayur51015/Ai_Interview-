@@ -218,13 +218,138 @@ const requireVerifiedRecruiter = (req, res, next) => {
   next();
 };
 
+/**
+ * Canonical Interviewer Capability States
+ */
+const INTERVIEWER_CAPABILITIES = {
+  APPLICANT: 'INTERVIEWER_APPLICANT',
+  PENDING: 'INTERVIEWER_PENDING_VERIFICATION',
+  VERIFIED: 'VERIFIED_INTERVIEWER',
+  SUSPENDED: 'SUSPENDED_INTERVIEWER',
+  REJECTED: 'REJECTED_INTERVIEWER',
+};
+
+const mapDbStatusToCapability = (status) => {
+  if (!status) return null;
+  const s = status.toLowerCase();
+  if (s === 'applicant') return INTERVIEWER_CAPABILITIES.APPLICANT;
+  if (s === 'pending') return INTERVIEWER_CAPABILITIES.PENDING;
+  if (s === 'verified') return INTERVIEWER_CAPABILITIES.VERIFIED;
+  if (s === 'suspended') return INTERVIEWER_CAPABILITIES.SUSPENDED;
+  if (s === 'rejected') return INTERVIEWER_CAPABILITIES.REJECTED;
+  return null;
+};
+
+/**
+ * Capability-based Authorization Middleware for Expert Interviewers.
+ * Enforces verified interviewer capability via server-side identity check against MySQL.
+ * @param {...string} allowedCapabilities - e.g. 'VERIFIED_INTERVIEWER', 'INTERVIEWER_PENDING_VERIFICATION'
+ */
+const requireInterviewerCapability = (...allowedCapabilities) => {
+  return async (req, res, next) => {
+    if (!req.user) {
+      return next(ApiError.unauthorized('Authentication required'));
+    }
+
+    // Admin users possess platform governance permissions to inspect or manage
+    const rawRoles = req.user.roles || [req.user.role || 'CANDIDATE'];
+    const userCanonicalRoles = new Set(rawRoles.map(normalizeRole).filter(Boolean));
+    if (userCanonicalRoles.has(CANONICAL_ROLES.ADMIN)) {
+      return next();
+    }
+
+    try {
+      const mysqlService = require('../services/mysql.service');
+      const profile = await mysqlService.queryOne(
+        'SELECT id, user_id, verification_status, availability_status, rejection_reason FROM interviewer_profiles WHERE user_id = ?',
+        [req.user.id]
+      );
+
+      if (!profile) {
+        return next(
+          ApiError.forbidden(
+            'Interviewer capability required: You must apply and be verified as an expert interviewer to access this resource.'
+          )
+        );
+      }
+
+      const currentCapability = mapDbStatusToCapability(profile.verification_status);
+
+      // Map allowed capabilities (support both uppercase constant and lowercase strings)
+      const normalizedAllowed = allowedCapabilities.map((cap) => {
+        if (cap === 'VERIFIED_INTERVIEWER' || cap === 'verified') return INTERVIEWER_CAPABILITIES.VERIFIED;
+        if (cap === 'INTERVIEWER_PENDING_VERIFICATION' || cap === 'pending') return INTERVIEWER_CAPABILITIES.PENDING;
+        if (cap === 'INTERVIEWER_APPLICANT' || cap === 'applicant') return INTERVIEWER_CAPABILITIES.APPLICANT;
+        if (cap === 'SUSPENDED_INTERVIEWER' || cap === 'suspended') return INTERVIEWER_CAPABILITIES.SUSPENDED;
+        if (cap === 'REJECTED_INTERVIEWER' || cap === 'rejected') return INTERVIEWER_CAPABILITIES.REJECTED;
+        return cap;
+      });
+
+      if (!normalizedAllowed.includes(currentCapability)) {
+        let message = `Action not permitted for interviewer in ${currentCapability || profile.verification_status} status.`;
+        if (currentCapability === INTERVIEWER_CAPABILITIES.PENDING) {
+          message = 'Your interviewer application is currently pending administrative verification.';
+        } else if (currentCapability === INTERVIEWER_CAPABILITIES.REJECTED) {
+          message = `Your interviewer application was rejected${profile.rejection_reason ? `: "${profile.rejection_reason}"` : '.'} Please update your credentials and re-apply.`;
+        } else if (currentCapability === INTERVIEWER_CAPABILITIES.SUSPENDED) {
+          message = 'Your expert interviewer privileges are currently suspended. Please contact platform administration.';
+        } else if (currentCapability === INTERVIEWER_CAPABILITIES.APPLICANT) {
+          message = 'Your interviewer application is in draft status. Please submit your application for verification.';
+        }
+
+        logger.warn(
+          `Interviewer capability check failed for ${req.user.email}: current=${currentCapability}, required=[${normalizedAllowed.join(', ')}]`
+        );
+        return next(ApiError.forbidden(message));
+      }
+
+      req.user.interviewerProfile = profile;
+      req.user.interviewerCapability = currentCapability;
+      next();
+    } catch (err) {
+      next(err);
+    }
+  };
+};
+
+/**
+ * Optional Authentication Middleware.
+ * If Bearer token is provided, populates req.user. If not provided or invalid, passes through as unauthenticated.
+ */
+const optionalAuthenticate = async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return next();
+  }
+  const token = authHeader.split(' ')[1];
+  if (!token || token === 'undefined' || token === 'null') {
+    return next();
+  }
+  return authenticate(req, res, (err) => {
+    if (err) {
+      // If user account is suspended, strictly block
+      if (err.statusCode === 403) {
+        return next(err);
+      }
+      // Otherwise allow proceeding without user context
+      req.user = null;
+      return next();
+    }
+    return next();
+  });
+};
+
 module.exports = {
   authenticate,
   authenticateUser: authenticate,
+  optionalAuthenticate,
   authorize,
   requireRole: authorize,
   requirePermission,
   requireVerifiedRecruiter,
+  requireInterviewerCapability,
+  INTERVIEWER_CAPABILITIES,
+  mapDbStatusToCapability,
   CANONICAL_ROLES,
   normalizeRole,
 };

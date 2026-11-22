@@ -34,6 +34,10 @@ class ApiError extends Error {
     return new ApiError(409, message);
   }
 
+  static payloadTooLarge(message = 'Payload too large') {
+    return new ApiError(413, message);
+  }
+
   static tooMany(message = 'Too many requests') {
     return new ApiError(429, message);
   }
@@ -50,8 +54,11 @@ class ApiError extends Error {
     return new ApiError(502, message);
   }
 
-  static serviceUnavailable(message = 'Service unavailable') {
-    return new ApiError(503, message);
+  static serviceUnavailable(message = 'Service unavailable', errors = [], retryAfter = 10) {
+    const err = new ApiError(503, message, errors);
+    err.retryAfter = retryAfter;
+    err.code = 'ML_SERVICE_UNAVAILABLE';
+    return err;
   }
 
   static gatewayTimeout(message = 'Gateway timeout') {

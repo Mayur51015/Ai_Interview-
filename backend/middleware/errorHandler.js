@@ -22,6 +22,19 @@ const errorHandler = (err, req, res, next) => {
     logger.error(safeStack);
   }
 
+  // Multer errors (file size limit, invalid field name, etc.)
+  if (err.name === 'MulterError') {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return ApiResponse.error(res, 413, 'File size exceeds 10MB limit');
+    }
+    return ApiResponse.error(res, 400, `File upload error: ${safeMessage}`);
+  }
+
+  // Multer custom fileFilter rejections (e.g. invalid file extension)
+  if (safeMessage && safeMessage.includes('Only PDF, DOCX, and TXT files are allowed')) {
+    return ApiResponse.error(res, 400, safeMessage);
+  }
+
   // Mongoose validation error
   if (err.name === 'ValidationError') {
     const errors = Object.values(err.errors).map((e) => ({
@@ -44,6 +57,9 @@ const errorHandler = (err, req, res, next) => {
 
   // Our custom ApiError
   if (err instanceof ApiError) {
+    if (err.statusCode === 503) {
+      res.setHeader('Retry-After', String(err.retryAfter || 10));
+    }
     return ApiResponse.error(
       res,
       err.statusCode,

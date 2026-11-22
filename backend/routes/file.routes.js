@@ -19,7 +19,7 @@ const handleFileUpload = (req, res, next) => {
     if (err) {
       if (err instanceof multer.MulterError) {
         if (err.code === 'LIMIT_FILE_SIZE') {
-          return next(ApiError.badRequest('File size exceeds maximum allowed upload limit'));
+          return next(ApiError.payloadTooLarge('File size exceeds maximum allowed upload limit'));
         }
         return next(ApiError.badRequest(`File upload error: ${err.message}`));
       }

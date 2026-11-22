@@ -22,6 +22,7 @@ import {
   Server,
   Award,
   UserCheck,
+  ShieldAlert,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import AvatarModal from '../common/AvatarModal';
@@ -93,6 +94,7 @@ export default function Sidebar({
     { label: 'User Directory', path: '/admin/users', icon: Users },
     { label: 'Recruiter Verification', path: '/admin/recruiters', icon: ShieldCheck, badge: 'Queue' },
     { label: 'Interviewer Approvals', path: '/admin/expert-interviewers', icon: UserCheck, badge: 'Queue' },
+    { label: 'Evaluation Review Queue', path: '/admin/review-queue', icon: ShieldAlert, badge: 'Audit' },
     { label: 'Interview Monitoring', path: '/admin/interviews', icon: Video, badge: 'Live' },
     { label: 'Platform Analytics', path: '/admin/analytics', icon: BarChart3 },
     { label: 'Evaluation Reports', path: '/reports', icon: FileText },

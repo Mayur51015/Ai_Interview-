@@ -188,69 +188,207 @@ class LiveInterviewService {
     };
   }
 
-  async completeSession(userId, roomId) {
+  async completeSession(userId, roomId, userContext = {}) {
+    const currentUserId = userContext?.id || userId;
+    const isAdmin = userContext?.role === 'ADMIN' ||
+      (Array.isArray(userContext?.roles) && userContext.roles.some((r) => ['Admin', 'ADMIN', 'Super Admin'].includes(r)));
+
+    // 1. Check MySQL interviewer_bookings (Expert Interviewer mock session)
+    const expertBooking = await mysqlService.queryOne(
+      `SELECT b.id, b.room_id, b.candidate_id, b.interviewer_id, b.status, ip.user_id AS interviewer_user_id
+       FROM interviewer_bookings b
+       JOIN interviewer_profiles ip ON b.interviewer_id = ip.id
+       WHERE b.room_id = ?`,
+      [roomId]
+    );
+
+    if (expertBooking) {
+      const isCandidate = expertBooking.candidate_id === currentUserId;
+      const isInterviewer = expertBooking.interviewer_user_id === currentUserId;
+      if (!isCandidate && !isInterviewer && !isAdmin) {
+        throw ApiError.forbidden('Unauthorized: You are not an assigned participant for this interview');
+      }
+
+      // Explicitly prevent candidates from completing expert interviews
+      if (isCandidate && !isAdmin) {
+        throw ApiError.forbidden('Only the assigned interviewer or an administrator can end this interview');
+      }
+
+      // Idempotent completion: return 200 if already completed without corrupting timestamp
+      if (expertBooking.status === 'completed') {
+        return {
+          message: 'Live interview completed successfully',
+          roomId,
+          bookingId: expertBooking.id,
+          status: 'completed',
+          alreadyCompleted: true,
+        };
+      }
+
+      await mysqlService.query(
+        "UPDATE interviewer_bookings SET status = 'completed', completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+        [expertBooking.id]
+      );
+
+      // Persist durable room lifecycle
+      try {
+        await mysqlService.query(
+          `INSERT INTO live_room_states (room_id, session_type, reference_id, lifecycle_status, completed_at)
+           VALUES (?, 'expert_interview', ?, 'COMPLETED', CURRENT_TIMESTAMP)
+           ON DUPLICATE KEY UPDATE lifecycle_status = 'COMPLETED', completed_at = IF(completed_at IS NULL, CURRENT_TIMESTAMP, completed_at)`,
+          [roomId, expertBooking.id]
+        );
+      } catch (stateErr) {
+        logger.warn(`Failed to update live_room_states for ${roomId}: ${stateErr.message}`);
+      }
+
+      logger.info(`Expert interview booking ${expertBooking.id} completed via room ${roomId}`);
+      return {
+        message: 'Live interview completed successfully',
+        roomId,
+        bookingId: expertBooking.id,
+        status: 'completed',
+        alreadyCompleted: false,
+      };
+    }
+
+    // 2. Check MySQL interview_requests (On-Demand Recruiter session)
+    const liveReq = await mysqlService.queryOne(
+      'SELECT id, room_id, fresher_id, assigned_recruiter_id, status FROM interview_requests WHERE room_id = ?',
+      [roomId]
+    );
+
+    if (liveReq) {
+      const isFresher = liveReq.fresher_id === currentUserId;
+      const isRecruiter = liveReq.assigned_recruiter_id === currentUserId;
+      if (!isFresher && !isRecruiter && !isAdmin) {
+        throw ApiError.forbidden('Unauthorized: You are not an assigned participant for this interview');
+      }
+
+      // Explicitly prevent candidates from completing recruiter live connect sessions
+      if (isFresher && !isAdmin) {
+        throw ApiError.forbidden('Only the assigned recruiter or an administrator can end this interview');
+      }
+
+      // Idempotent completion: return 200 if already completed
+      if (liveReq.status === 'completed') {
+        return {
+          message: 'Live interview completed successfully',
+          roomId,
+          requestId: liveReq.id,
+          status: 'completed',
+          alreadyCompleted: true,
+        };
+      }
+
+      await mysqlService.query(
+        "UPDATE interview_requests SET status = 'completed', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+        [liveReq.id]
+      );
+
+      // Persist durable room lifecycle
+      try {
+        await mysqlService.query(
+          `INSERT INTO live_room_states (room_id, session_type, reference_id, lifecycle_status, completed_at)
+           VALUES (?, 'live_connect', ?, 'COMPLETED', CURRENT_TIMESTAMP)
+           ON DUPLICATE KEY UPDATE lifecycle_status = 'COMPLETED', completed_at = IF(completed_at IS NULL, CURRENT_TIMESTAMP, completed_at)`,
+          [roomId, liveReq.id]
+        );
+      } catch (stateErr) {
+        logger.warn(`Failed to update live_room_states for ${roomId}: ${stateErr.message}`);
+      }
+
+      logger.info(`Live connect request ${liveReq.id} completed via room ${roomId}`);
+      return {
+        message: 'Live interview completed successfully',
+        roomId,
+        requestId: liveReq.id,
+        status: 'completed',
+        alreadyCompleted: false,
+      };
+    }
+
+    // 3. Check MongoDB LiveInterviewSession (AI practice session)
     const session = await LiveInterviewSession.findOne({ roomId });
     if (!session) {
       throw ApiError.notFound('Live interview session not found');
     }
-    if (session.userId.toString() !== userId.toString()) {
+    const userMongoId = userContext?.mongoId?.toString() || userId?.toString();
+    const sessionOwner = session.userId?.toString();
+    if (sessionOwner !== userMongoId && sessionOwner !== userId?.toString() && !isAdmin) {
       throw ApiError.forbidden('You do not have access to this session');
     }
-    if (session.status !== INTERVIEW_STATUS.IN_PROGRESS) {
-      throw ApiError.badRequest('Session must be active to complete it');
+
+    // Idempotent completion for AI session
+    if (session.status === INTERVIEW_STATUS.COMPLETED) {
+      return {
+        message: 'Live interview completed successfully',
+        roomId: session.roomId,
+        status: session.status,
+        alreadyCompleted: true,
+      };
     }
 
     const evaluations = session.transcript
       .filter((item) => item.speaker === 'candidate' && item.metadata?.evaluation)
       .map((item) => item.metadata.evaluation);
 
-    if (evaluations.length === 0) {
-      throw ApiError.badRequest('No candidate answers have been recorded yet.');
+    if (evaluations.length > 0) {
+      const scores = {
+        overall: this._average(evaluations.map((evalItem) => evalItem.score)),
+        relevance: this._average(evaluations.map((evalItem) => evalItem.relevance)),
+        clarity: this._average(evaluations.map((evalItem) => evalItem.clarity)),
+        completeness: this._average(evaluations.map((evalItem) => evalItem.completeness)),
+      };
+
+      const questionSummaries = evaluations.map((evaluation, index) => ({
+        questionNumber: index + 1,
+        score: evaluation.score,
+        feedback: evaluation.feedback,
+        strengths: evaluation.keyTopicsCovered || [],
+        improvements: evaluation.suggestions || [],
+      }));
+
+      const analysis = await aiService.generateOverallAnalysis({
+        category: session.category,
+        role: session.role,
+        difficulty: session.difficulty,
+        questionSummaries,
+      });
+
+      session.evaluation = {
+        score: scores.overall,
+        confidence: Math.round((scores.relevance + scores.clarity + scores.completeness) / 3),
+        feedback: analysis.overallFeedback || 'Your live interview has been completed successfully.',
+      };
     }
-
-    const scores = {
-      overall: this._average(evaluations.map((evalItem) => evalItem.score)),
-      relevance: this._average(evaluations.map((evalItem) => evalItem.relevance)),
-      clarity: this._average(evaluations.map((evalItem) => evalItem.clarity)),
-      completeness: this._average(evaluations.map((evalItem) => evalItem.completeness)),
-    };
-
-    const questionSummaries = evaluations.map((evaluation, index) => ({
-      questionNumber: index + 1,
-      score: evaluation.score,
-      feedback: evaluation.feedback,
-      strengths: evaluation.keyTopicsCovered || [],
-      improvements: evaluation.suggestions || [],
-    }));
-
-    const analysis = await aiService.generateOverallAnalysis({
-      category: session.category,
-      role: session.role,
-      difficulty: session.difficulty,
-      questionSummaries,
-    });
 
     session.status = INTERVIEW_STATUS.COMPLETED;
     session.completedAt = new Date();
-    session.mediaMetadata.duration = Math.round((session.completedAt - session.startedAt) / 1000);
-    session.evaluation = {
-      score: scores.overall,
-      confidence: Math.round((scores.relevance + scores.clarity + scores.completeness) / 3),
-      feedback: analysis.overallFeedback || 'Your live interview has been completed successfully.',
-    };
+    if (session.startedAt) {
+      session.mediaMetadata.duration = Math.round((session.completedAt - session.startedAt) / 1000);
+    }
 
     await session.save();
+
+    // Persist durable room lifecycle
+    try {
+      await mysqlService.query(
+        `INSERT INTO live_room_states (room_id, session_type, reference_id, lifecycle_status, completed_at)
+         VALUES (?, 'ai_practice', ?, 'COMPLETED', CURRENT_TIMESTAMP)
+         ON DUPLICATE KEY UPDATE lifecycle_status = 'COMPLETED', completed_at = IF(completed_at IS NULL, CURRENT_TIMESTAMP, completed_at)`,
+        [roomId, session._id.toString()]
+      );
+    } catch (stateErr) {
+      logger.warn(`Failed to update live_room_states for ${roomId}: ${stateErr.message}`);
+    }
 
     logger.info(`Live interview completed: ${roomId}`);
 
     return {
+      message: 'Live interview completed successfully',
       roomId: session.roomId,
       status: session.status,
-      scores,
-      strengths: analysis.strengths || [],
-      weaknesses: analysis.weaknesses || [],
-      recommendations: analysis.recommendations || [],
-      overallFeedback: analysis.overallFeedback || '',
     };
   }
 
@@ -309,6 +447,7 @@ class LiveInterviewService {
           completedAt: session.completedAt,
           transcript: session.transcript,
           evaluation: session.evaluation,
+          privateNotes: session.privateNotes || '',
           otherParticipant: {
             name: 'MaVi AI Interviewer',
             role: 'AI Simulation',
@@ -391,13 +530,18 @@ class LiveInterviewService {
 
       const canonicalStatus = this._mapMysqlStatus(expertBooking.status);
 
-      return {
+      const expertResult = {
         type: 'expert_interview',
         roomId: expertBooking.room_id,
         bookingId: expertBooking.id,
         interviewType: expertBooking.interview_type,
         targetRole: expertBooking.interview_type,
         difficulty: 'intermediate',
+        durationMinutes: expertBooking.duration_minutes || 45,
+        scheduledDate: expertBooking.scheduled_date ? (expertBooking.scheduled_date.toISOString ? expertBooking.scheduled_date.toISOString().split('T')[0] : String(expertBooking.scheduled_date).split('T')[0]) : null,
+        startTime: expertBooking.start_time,
+        endTime: expertBooking.end_time,
+        preparationNotes: expertBooking.preparation_notes || null,
         status: canonicalStatus,
         rawStatus: expertBooking.status,
         candidate: candidateObj,
@@ -408,6 +552,13 @@ class LiveInterviewService {
         startedAt: expertBooking.started_at || expertBooking.created_at,
         canReenter: ['accepted', 'in_progress'].includes(expertBooking.status),
       };
+
+      // Private live notes are ONLY returned to the assigned interviewer or admin (never to candidate)
+      if (isInterviewer || isAdmin) {
+        expertResult.sessionNotes = expertBooking.session_notes || '';
+      }
+
+      return expertResult;
     }
 
     const isFresher = liveReq.fresher_id === currentUserId;
@@ -439,7 +590,7 @@ class LiveInterviewService {
 
     const canonicalStatus = this._mapMysqlStatus(liveReq.status);
 
-    return {
+    const liveReqResult = {
       type: 'live_connect',
       roomId: liveReq.room_id,
       requestId: liveReq.id,
@@ -455,6 +606,514 @@ class LiveInterviewService {
       startedAt: liveReq.created_at,
       canReenter: ['accepted', 'in_progress'].includes(liveReq.status),
     };
+
+    if (isRecruiter || isAdmin) {
+      liveReqResult.recruiterNotes = liveReq.recruiter_notes || '';
+    }
+
+    return liveReqResult;
+  }
+
+  /**
+   * Save private live notes for an in-progress interview session.
+   * Only the assigned interviewer/recruiter or an admin is authorized to persist private notes.
+   * Authoritative store is updated first. If authoritative store write fails, the operation throws.
+   * Mirror live_room_states is synced with status 'SYNCED' and incremented notes_version.
+   */
+  async saveNotes(userId, roomId, notes, userContext = {}) {
+    const currentUserId = userContext?.id || userId;
+    const isAdmin = userContext?.role === 'ADMIN' ||
+      (Array.isArray(userContext?.roles) && userContext.roles.some((r) => ['Admin', 'ADMIN', 'Super Admin'].includes(r)));
+
+    const noteContent = typeof notes === 'string' ? notes : '';
+
+    // 1. Check interviewer_bookings (Expert Interview)
+    const expertBooking = await mysqlService.queryOne(
+      `SELECT b.id, b.room_id, b.candidate_id, ip.user_id AS interviewer_user_id
+       FROM interviewer_bookings b
+       JOIN interviewer_profiles ip ON b.interviewer_id = ip.id
+       WHERE b.room_id = ?`,
+      [roomId]
+    );
+
+    if (expertBooking) {
+      const isInterviewer = expertBooking.interviewer_user_id === currentUserId;
+      if (!isInterviewer && !isAdmin) {
+        throw ApiError.forbidden('Only the assigned interviewer can record private notes for this session');
+      }
+
+      // Write strictly to authoritative store first
+      await mysqlService.query(
+        'UPDATE interviewer_bookings SET session_notes = ? WHERE id = ?',
+        [noteContent, expertBooking.id]
+      );
+
+      // Sync mirror live_room_states
+      try {
+        await mysqlService.query(
+          `UPDATE live_room_states
+           SET session_notes = ?, notes_sync_status = 'SYNCED', notes_version = notes_version + 1
+           WHERE room_id = ?`,
+          [noteContent, roomId]
+        );
+      } catch (mirrorErr) {
+        logger.warn(`Failed to update mirror live_room_states notes for room ${roomId}: ${mirrorErr.message}`);
+      }
+
+      return {
+        message: 'Private notes saved successfully',
+        notes: noteContent,
+        syncStatus: 'SYNCED',
+        updatedAt: new Date().toISOString(),
+      };
+    }
+
+    // 2. Check interview_requests (On-Demand Recruiter Connect)
+    const liveReq = await mysqlService.queryOne(
+      'SELECT id, room_id, fresher_id, assigned_recruiter_id FROM interview_requests WHERE room_id = ?',
+      [roomId]
+    );
+
+    if (liveReq) {
+      const isRecruiter = liveReq.assigned_recruiter_id === currentUserId;
+      if (!isRecruiter && !isAdmin) {
+        throw ApiError.forbidden('Only the assigned recruiter can record private notes for this session');
+      }
+
+      // Write strictly to authoritative store first
+      await mysqlService.query(
+        'UPDATE interview_requests SET recruiter_notes = ? WHERE id = ?',
+        [noteContent, liveReq.id]
+      );
+
+      // Sync mirror live_room_states
+      try {
+        await mysqlService.query(
+          `UPDATE live_room_states
+           SET session_notes = ?, notes_sync_status = 'SYNCED', notes_version = notes_version + 1
+           WHERE room_id = ?`,
+          [noteContent, roomId]
+        );
+      } catch (mirrorErr) {
+        logger.warn(`Failed to update mirror live_room_states notes for room ${roomId}: ${mirrorErr.message}`);
+      }
+
+      return {
+        message: 'Private notes saved successfully',
+        notes: noteContent,
+        syncStatus: 'SYNCED',
+        updatedAt: new Date().toISOString(),
+      };
+    }
+
+    // 3. Check MongoDB LiveInterviewSession (AI Practice Interview)
+    const session = await LiveInterviewSession.findOne({ roomId });
+    if (session) {
+      const userMongoId = userContext?.mongoId?.toString() || userId?.toString();
+      const sessionOwner = session.userId?.toString();
+      if (sessionOwner !== userMongoId && sessionOwner !== userId?.toString() && !isAdmin) {
+        throw ApiError.forbidden('Only the session participant can record private notes');
+      }
+
+      // Write strictly to authoritative store first
+      session.privateNotes = noteContent;
+      await session.save();
+
+      // Sync mirror live_room_states
+      try {
+        await mysqlService.query(
+          `UPDATE live_room_states
+           SET session_notes = ?, notes_sync_status = 'SYNCED', notes_version = notes_version + 1
+           WHERE room_id = ?`,
+          [noteContent, roomId]
+        );
+      } catch (mirrorErr) {
+        logger.warn(`Failed to update mirror live_room_states notes for room ${roomId}: ${mirrorErr.message}`);
+      }
+
+      return {
+        message: 'Private notes saved successfully',
+        notes: noteContent,
+        syncStatus: 'SYNCED',
+        updatedAt: new Date().toISOString(),
+      };
+    }
+
+    throw ApiError.notFound('Live interview room not found');
+  }
+
+  /**
+   * Reconciles private notes by reading from the authoritative store
+   * and synchronizing the mirror live_room_states.
+   */
+  async reconcileNotes(userId, roomId, userContext = {}) {
+    const currentUserId = userContext?.id || userId;
+    const isAdmin = userContext?.role === 'ADMIN' ||
+      (Array.isArray(userContext?.roles) && userContext.roles.some((r) => ['Admin', 'ADMIN', 'Super Admin'].includes(r)));
+
+    // 1. Expert Interview
+    const expertBooking = await mysqlService.queryOne(
+      `SELECT b.id, b.room_id, b.session_notes, b.candidate_id, ip.user_id AS interviewer_user_id
+       FROM interviewer_bookings b
+       JOIN interviewer_profiles ip ON b.interviewer_id = ip.id
+       WHERE b.room_id = ?`,
+      [roomId]
+    );
+
+    if (expertBooking) {
+      const isInterviewer = expertBooking.interviewer_user_id === currentUserId;
+      if (!isInterviewer && !isAdmin) {
+        throw ApiError.forbidden('Only the assigned interviewer can reconcile notes for this session');
+      }
+
+      const authoritativeNotes = expertBooking.session_notes || '';
+      await mysqlService.query(
+        `UPDATE live_room_states
+         SET session_notes = ?, notes_sync_status = 'SYNCED', notes_version = notes_version + 1
+         WHERE room_id = ?`,
+        [authoritativeNotes, roomId]
+      );
+
+      return {
+        roomId,
+        sessionType: 'expert_interview',
+        notes: authoritativeNotes,
+        syncStatus: 'SYNCED',
+        reconciled: true,
+      };
+    }
+
+    // 2. Live Connect
+    const liveReq = await mysqlService.queryOne(
+      'SELECT id, room_id, recruiter_notes, fresher_id, assigned_recruiter_id FROM interview_requests WHERE room_id = ?',
+      [roomId]
+    );
+
+    if (liveReq) {
+      const isRecruiter = liveReq.assigned_recruiter_id === currentUserId;
+      if (!isRecruiter && !isAdmin) {
+        throw ApiError.forbidden('Only the assigned recruiter can reconcile notes for this session');
+      }
+
+      const authoritativeNotes = liveReq.recruiter_notes || '';
+      await mysqlService.query(
+        `UPDATE live_room_states
+         SET session_notes = ?, notes_sync_status = 'SYNCED', notes_version = notes_version + 1
+         WHERE room_id = ?`,
+        [authoritativeNotes, roomId]
+      );
+
+      return {
+        roomId,
+        sessionType: 'live_connect',
+        notes: authoritativeNotes,
+        syncStatus: 'SYNCED',
+        reconciled: true,
+      };
+    }
+
+    // 3. AI Practice
+    const session = await LiveInterviewSession.findOne({ roomId });
+    if (session) {
+      const userMongoId = userContext?.mongoId?.toString() || userId?.toString();
+      const sessionOwner = session.userId?.toString();
+      if (sessionOwner !== userMongoId && sessionOwner !== userId?.toString() && !isAdmin) {
+        throw ApiError.forbidden('Only the session participant can reconcile notes');
+      }
+
+      const authoritativeNotes = session.privateNotes || '';
+      await mysqlService.query(
+        `UPDATE live_room_states
+         SET session_notes = ?, notes_sync_status = 'SYNCED', notes_version = notes_version + 1
+         WHERE room_id = ?`,
+        [authoritativeNotes, roomId]
+      );
+
+      return {
+        roomId,
+        sessionType: 'ai_practice',
+        notes: authoritativeNotes,
+        syncStatus: 'SYNCED',
+        reconciled: true,
+      };
+    }
+
+    throw ApiError.notFound('Live interview room not found');
+  }
+
+  /**
+   * Retrieve private notes for an in-progress or completed interview session.
+   * Access is strictly forbidden to candidates.
+   */
+  async getNotes(userId, roomId, userContext = {}) {
+    const currentUserId = userContext?.id || userId;
+    const isAdmin = userContext?.role === 'ADMIN' ||
+      (Array.isArray(userContext?.roles) && userContext.roles.some((r) => ['Admin', 'ADMIN', 'Super Admin'].includes(r)));
+
+    // 1. Check interviewer_bookings
+    const expertBooking = await mysqlService.queryOne(
+      `SELECT b.id, b.room_id, b.session_notes, b.candidate_id, ip.user_id AS interviewer_user_id
+       FROM interviewer_bookings b
+       JOIN interviewer_profiles ip ON b.interviewer_id = ip.id
+       WHERE b.room_id = ?`,
+      [roomId]
+    );
+
+    if (expertBooking) {
+      const isInterviewer = expertBooking.interviewer_user_id === currentUserId;
+      if (!isInterviewer && !isAdmin) {
+        throw ApiError.forbidden('Candidates cannot access interviewer private notes');
+      }
+
+      return {
+        notes: expertBooking.session_notes || '',
+        bookingId: expertBooking.id,
+      };
+    }
+
+    // 2. Check interview_requests
+    const liveReq = await mysqlService.queryOne(
+      'SELECT id, room_id, recruiter_notes, fresher_id, assigned_recruiter_id FROM interview_requests WHERE room_id = ?',
+      [roomId]
+    );
+
+    if (liveReq) {
+      const isRecruiter = liveReq.assigned_recruiter_id === currentUserId;
+      if (!isRecruiter && !isAdmin) {
+        throw ApiError.forbidden('Candidates cannot access recruiter private notes');
+      }
+
+      return {
+        notes: liveReq.recruiter_notes || '',
+        requestId: liveReq.id,
+      };
+    }
+
+    // 3. Check MongoDB LiveInterviewSession
+    const session = await LiveInterviewSession.findOne({ roomId });
+    if (session) {
+      const userMongoId = userContext?.mongoId?.toString() || userId?.toString();
+      const sessionOwner = session.userId?.toString();
+      if (sessionOwner !== userMongoId && sessionOwner !== userId?.toString() && !isAdmin) {
+        throw ApiError.forbidden('Access denied to private session notes');
+      }
+
+      return {
+        notes: session.privateNotes || '',
+        roomId: session.roomId,
+      };
+    }
+
+    throw ApiError.notFound('Live interview room not found');
+  }
+
+  /**
+   * Returns curated suggested questions for the In-Room Interviewer Console.
+   */
+  async getSuggestedQuestions(userId, roomId, userContext = {}) {
+    const sessionData = await this.getSession(userId, roomId, userContext);
+    const targetRole = sessionData.targetRole || sessionData.interviewType || 'Software Engineer';
+    const difficulty = sessionData.difficulty || 'intermediate';
+    const type = sessionData.interviewType || sessionData.category || 'General';
+
+    const questions = this._getCuratedQuestionBank(type, targetRole, difficulty);
+
+    return {
+      roomId,
+      targetRole,
+      difficulty,
+      questions,
+    };
+  }
+
+  /**
+   * Curated question bank generator tailored to interview modality and target role.
+   */
+  _getCuratedQuestionBank(type = '', targetRole = '', difficulty = 'intermediate') {
+    const normalizedType = String(type).toLowerCase();
+    const normalizedRole = String(targetRole).toLowerCase();
+
+    // 1. System Design / Architecture
+    if (normalizedType.includes('system') || normalizedType.includes('design') || normalizedRole.includes('architect') || normalizedRole.includes('system')) {
+      return [
+        {
+          id: 'sd-1',
+          questionNumber: 1,
+          questionText: 'How would you design a distributed real-time collaborative document editing platform (like Google Docs) with conflict resolution?',
+          category: 'System Design',
+          topic: 'Operational Transformation / CRDT',
+          difficulty: 'advanced',
+        },
+        {
+          id: 'sd-2',
+          questionNumber: 2,
+          questionText: 'Design a high-throughput, multi-region distributed rate limiter capable of handling 100,000 requests per second with minimal latency.',
+          category: 'System Design',
+          topic: 'Distributed Systems & Caching',
+          difficulty: 'intermediate',
+        },
+        {
+          id: 'sd-3',
+          questionNumber: 3,
+          questionText: 'How would you architect a fault-tolerant notification delivery pipeline supporting push notifications, SMS, and email with strict ordering guarantees?',
+          category: 'System Design',
+          topic: 'Event-Driven Architecture',
+          difficulty: 'intermediate',
+        },
+        {
+          id: 'sd-4',
+          questionNumber: 4,
+          questionText: 'Explain how you would handle data partitioning, active-passive replication, and zero-downtime failover in a financial ledger database.',
+          category: 'System Design',
+          topic: 'Database Reliability & Sharding',
+          difficulty: 'advanced',
+        },
+        {
+          id: 'sd-5',
+          questionNumber: 5,
+          questionText: 'Design an API gateway layer with token bucket rate limiting, JWT validation at the edge, and dynamic circuit breaking.',
+          category: 'System Design',
+          topic: 'API Gateway & Security',
+          difficulty: 'intermediate',
+        },
+      ];
+    }
+
+    // 2. Behavioral / Leadership / HR
+    if (normalizedType.includes('behavioral') || normalizedType.includes('leadership') || normalizedType.includes('hr') || normalizedType.includes('cultural')) {
+      return [
+        {
+          id: 'beh-1',
+          questionNumber: 1,
+          questionText: 'Tell me about a time you strongly disagreed with a critical technical or architectural decision made by leadership. How did you handle the situation and what was the outcome?',
+          category: 'Behavioral',
+          topic: 'Conflict Resolution & Influence',
+          difficulty: 'intermediate',
+        },
+        {
+          id: 'beh-2',
+          questionNumber: 2,
+          questionText: 'Describe a project where requirements shifted drastically midway through implementation. How did you adapt the team timeline and manage stakeholder expectations?',
+          category: 'Behavioral',
+          topic: 'Adaptability & Communication',
+          difficulty: 'intermediate',
+        },
+        {
+          id: 'beh-3',
+          questionNumber: 3,
+          questionText: 'Give an example of a high-severity production incident you owned. How did you coordinate triage, communicate with stakeholders, and prevent recurrence?',
+          category: 'Behavioral',
+          topic: 'Crisis Management & Post-Mortem',
+          difficulty: 'advanced',
+        },
+        {
+          id: 'beh-4',
+          questionNumber: 4,
+          questionText: 'How do you prioritize competing deadlines when multiple key business stakeholders classify their deliverables as P0 priority?',
+          category: 'Behavioral',
+          topic: 'Prioritization & Trade-offs',
+          difficulty: 'intermediate',
+        },
+        {
+          id: 'beh-5',
+          questionNumber: 5,
+          questionText: 'Tell me about a time you coached or mentored a colleague who was struggling with their deliverables. How did you support their growth?',
+          category: 'Behavioral',
+          topic: 'Mentorship & Team Building',
+          difficulty: 'intermediate',
+        },
+      ];
+    }
+
+    // 3. Non-Technical / Product / Sales / Business
+    if (normalizedType.includes('sales') || normalizedType.includes('marketing') || normalizedType.includes('finance') || normalizedType.includes('product') || normalizedType.includes('business')) {
+      return [
+        {
+          id: 'biz-1',
+          questionNumber: 1,
+          questionText: 'How do you establish and prioritize key performance metrics (KPIs/OKRs) for a high-uncertainty product or market initiative?',
+          category: 'Strategy & Execution',
+          topic: 'Metrics & Performance',
+          difficulty: 'intermediate',
+        },
+        {
+          id: 'biz-2',
+          questionNumber: 2,
+          questionText: 'Walk me through how you conduct discovery interviews with enterprise customers to distinguish between superficial feature requests and fundamental pain points.',
+          category: 'Customer Discovery',
+          topic: 'User Research & Needs Analysis',
+          difficulty: 'intermediate',
+        },
+        {
+          id: 'biz-3',
+          questionNumber: 3,
+          questionText: 'Describe a scenario where you had to push back on an executive proposal that lacked sufficient data or customer demand. How did you frame your rationale?',
+          category: 'Stakeholder Management',
+          topic: 'Executive Alignment',
+          difficulty: 'advanced',
+        },
+        {
+          id: 'biz-4',
+          questionNumber: 4,
+          questionText: 'How do you handle cross-functional friction between sales commitments, product roadmaps, and delivery timelines?',
+          category: 'Operations',
+          topic: 'Cross-Functional Collaboration',
+          difficulty: 'intermediate',
+        },
+        {
+          id: 'biz-5',
+          questionNumber: 5,
+          questionText: 'What is your methodology for assessing market risk, customer churn drivers, and unit economics in a growth-stage business unit?',
+          category: 'Business Analysis',
+          topic: 'Financial & Market Modeling',
+          difficulty: 'advanced',
+        },
+      ];
+    }
+
+    // 4. Default Technical / Core Engineering
+    return [
+      {
+        id: 'tech-1',
+        questionNumber: 1,
+        questionText: `Walk me through how you identify and remediate latency bottlenecks in a production ${targetRole} application.`,
+        category: 'Technical Competence',
+        topic: 'Performance Optimization & Profiling',
+        difficulty,
+      },
+      {
+        id: 'tech-2',
+        questionNumber: 2,
+        questionText: 'Explain the fundamental differences between optimistic concurrency control and pessimistic locking in relational database transactions, highlighting when each is appropriate.',
+        category: 'Technical Competence',
+        topic: 'Database Concurrency & Isolation',
+        difficulty,
+      },
+      {
+        id: 'tech-3',
+        questionNumber: 3,
+        questionText: 'How do you maintain data consistency across decoupled services without relying on distributed two-phase commit transactions?',
+        category: 'Technical Competence',
+        topic: 'Eventual Consistency & Saga Pattern',
+        difficulty,
+      },
+      {
+        id: 'tech-4',
+        questionNumber: 4,
+        questionText: 'Describe how you structure automated testing suites (unit, integration, end-to-end) to achieve high deployment confidence while maintaining rapid CI/CD build speeds.',
+        category: 'Engineering Best Practices',
+        topic: 'Testing & Continuous Delivery',
+        difficulty,
+      },
+      {
+        id: 'tech-5',
+        questionNumber: 5,
+        questionText: 'How do you design multi-layered caching with cache-aside and write-through strategies while guarding against cache penetration, avalanche, and stampedes?',
+        category: 'Technical Competence',
+        topic: 'Caching Strategies & Fault Tolerance',
+        difficulty,
+      },
+    ];
   }
 
   /**
