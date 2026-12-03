@@ -512,12 +512,29 @@ export default function ProfilePage() {
           <div className="md:col-span-2 space-y-6">
             {/* Professional Summary */}
             <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-sm">
-              <h2 className="text-base font-bold text-[#172033] mb-3 flex items-center gap-2">
-                <User className="w-4 h-4 text-[#2563EB]" />
-                Professional Summary
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h2 className="text-base font-bold text-[#172033] flex items-center gap-2">
+                  <User className="w-4 h-4 text-[#2563EB]" />
+                  Professional Summary
+                </h2>
+                <div className="flex items-center gap-2">
+                  {profile?.fieldSources?.summary?.source && (
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]">
+                      {profile.fieldSources.summary.source === 'manual'
+                        ? 'Manual'
+                        : `Synced from Resume${profile.resumeSyncState?.lastSyncedVersionNumber ? ` v${profile.resumeSyncState.lastSyncedVersionNumber}` : ''}`}
+                    </span>
+                  )}
+                  <a
+                    href="/resume"
+                    className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#2563EB] text-white hover:bg-[#1D4ED8] transition"
+                  >
+                    Sync from Resume
+                  </a>
+                </div>
+              </div>
               <p className="text-sm text-[#475569] leading-relaxed">
-                {profile?.bio || 'No professional bio added yet. Click "Edit Profile" above to share your background.'}
+                {profile?.professionalSummary || profile?.bio || 'No professional bio added yet. Click "Edit Profile" above or sync from your resume.'}
               </p>
             </div>
 
@@ -633,6 +650,102 @@ export default function ProfilePage() {
                 </div>
               </div>
             )}
+
+            {/* Education History, Certifications & Domain Context */}
+            {((profile?.educationHistory?.length > 0) || profile?.education?.degree) && (
+              <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-sm">
+                <h2 className="text-base font-bold text-[#172033] mb-3">
+                  Education
+                </h2>
+                <div className="space-y-3">
+                  {(profile?.educationHistory?.length > 0
+                    ? profile.educationHistory
+                    : [profile.education]
+                  ).map((edu, idx) => (
+                    <div
+                      key={`${edu.degree}_${idx}`}
+                      className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex flex-wrap items-start justify-between gap-2"
+                    >
+                      <div>
+                        <p className="text-sm font-semibold text-[#172033]">{edu.degree}</p>
+                        <p className="text-xs text-[#64748B]">
+                          {edu.institution}
+                          {(edu.graduationYear || edu.year) ? ` · Class of ${edu.graduationYear || edu.year}` : ''}
+                          {edu.gpaOrScore ? ` · ${edu.gpaOrScore}` : ''}
+                        </p>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-white border border-[#CBD5E1] text-[#475569]">
+                        {edu.source === 'resume_confirmed' ? 'Resume Synced' : 'Manual'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {profile?.certifications?.length > 0 && (
+              <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-sm">
+                <h2 className="text-base font-bold text-[#172033] mb-3">
+                  Certifications ({profile.certifications.length})
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {profile.certifications.map((cert, idx) => (
+                    <div key={`${cert.name}_${idx}`} className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-sm font-semibold text-[#172033]">{cert.name}</p>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-white border border-[#CBD5E1] text-[#475569]">
+                          {cert.source === 'resume_confirmed' ? 'Resume' : 'Manual'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#64748B] mt-0.5">
+                        {cert.issuer}{cert.year ? ` · ${cert.year}` : ''}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {(profile?.achievements?.length > 0 ||
+              profile?.languages?.length > 0 ||
+              profile?.relevantDomains?.length > 0) && (
+              <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-sm space-y-4">
+                {profile.achievements?.length > 0 && (
+                  <div>
+                    <h3 className="text-sm font-bold text-[#172033] mb-2">Achievements</h3>
+                    <ul className="list-disc list-inside text-xs text-[#475569] space-y-1">
+                      {profile.achievements.map((a, i) => (
+                        <li key={i}>{a}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {profile.relevantDomains?.length > 0 && (
+                  <div>
+                    <h3 className="text-sm font-bold text-[#172033] mb-2">Relevant Domains</h3>
+                    <div className="flex flex-wrap gap-1.5">
+                      {profile.relevantDomains.map((d) => (
+                        <span key={d} className="px-2.5 py-1 rounded-full text-xs bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]">
+                          {d}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {profile.languages?.length > 0 && (
+                  <div>
+                    <h3 className="text-sm font-bold text-[#172033] mb-2">Spoken Languages</h3>
+                    <div className="flex flex-wrap gap-1.5">
+                      {profile.languages.map((lang) => (
+                        <span key={lang} className="px-2.5 py-1 rounded-full text-xs bg-[#F1F5F9] text-[#334155] border border-[#E2E8F0]">
+                          {lang}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Quick Stats Sidebar */}
@@ -665,6 +778,21 @@ export default function ProfilePage() {
                     {profile?.onboardingStatus || 'pending'}
                   </span>
                 </div>
+              </div>
+
+              <div className="mt-4 pt-4 border-t border-[#E2E8F0] text-xs space-y-1.5">
+                <p className="font-semibold text-[#172033]">Resume Sync Status</p>
+                {profile?.resumeSyncState?.lastSyncedAt ? (
+                  <p className="text-[#475569]">
+                    Last synced with Resume v{profile.resumeSyncState.lastSyncedVersionNumber || 1} on{' '}
+                    {new Date(profile.resumeSyncState.lastSyncedAt).toLocaleDateString()}.
+                  </p>
+                ) : (
+                  <p className="text-[#64748B]">Not yet synchronized with a resume.</p>
+                )}
+                <p className="text-[11px] text-[#64748B]">
+                  Name, email, phone & location remain strictly account-managed.
+                </p>
               </div>
             </div>
           </div>

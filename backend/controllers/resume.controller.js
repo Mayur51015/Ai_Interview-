@@ -1,4 +1,5 @@
 const resumeService = require('../services/resume.service');
+const resumeSyncService = require('../services/resumeSync.service');
 const ApiResponse = require('../utils/apiResponse');
 
 /**
@@ -18,7 +19,11 @@ class ResumeController {
         options.simulateAiError = req.headers['x-simulate-ai-error'];
       }
       const analysis = await resumeService.analyzeResume(req.user.id, req.file, targetRole, options);
-      return ApiResponse.success(res, 200, 'Resume uploaded and analyzed successfully', { analysis });
+      return ApiResponse.success(res, 200, 'Resume uploaded and analyzed successfully', {
+        analysis,
+        syncPreviewAvailable: Boolean(analysis && !analysis.extractionFailed),
+        profileSyncStatus: analysis?.profileSync?.status || null,
+      });
     } catch (error) {
       next(error);
     }
@@ -151,6 +156,69 @@ class ResumeController {
       const { skills } = req.body;
       const analysis = await resumeService.getSkillGap(req.user.id, skills || [], req.user.mongoId);
       return ApiResponse.success(res, 200, 'Skill gap analysis retrieved', { analysis });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * GET /api/v1/resume/versions/:versionId/extracted
+   * Retrieve sanitized structured extraction payload for a resume version
+   */
+  async getExtractedInfo(req, res, next) {
+    try {
+      const versionId = req.params.versionId || 'latest';
+      const data = await resumeSyncService.getExtractedInformation(req.user, versionId);
+      return ApiResponse.success(res, 200, 'Extracted resume profile data retrieved', data);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * GET /api/v1/resume/versions/:versionId/profile-sync-preview
+   * GET /api/v1/resume/latest/profile-sync-preview
+   * Generate diff & conflict preview between extracted resume data and current profile
+   */
+  async previewProfileSync(req, res, next) {
+    try {
+      const versionId = req.params.versionId || req.query.versionId || 'latest';
+      const data = await resumeSyncService.previewProfileSync(req.user, versionId);
+      return ApiResponse.success(res, 200, 'Resume-to-profile synchronization preview generated', data);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * POST /api/v1/resume/versions/:versionId/profile-sync
+   * POST /api/v1/resume/latest/profile-sync
+   * Confirm, customize, and persist approved resume-to-profile changes safely
+   */
+  async confirmProfileSync(req, res, next) {
+    try {
+      const versionId = req.params.versionId || req.body?.versionId || 'latest';
+      const data = await resumeSyncService.confirmProfileSync(req.user, versionId, req.body || {}, {
+        ipAddress: req.ip,
+      });
+      const message = data.isDuplicate
+        ? 'Resume profile synchronization already applied (idempotent replay)'
+        : 'Resume profile synchronization saved successfully';
+      return ApiResponse.success(res, 200, message, data);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * GET /api/v1/resume/profile-sync/status
+   * Retrieve current sync status, provenance metadata, and recent audit logs
+   */
+  async getSyncStatus(req, res, next) {
+    try {
+      const versionId = req.params.versionId || req.query.versionId || null;
+      const data = await resumeSyncService.getSyncStatus(req.user, versionId);
+      return ApiResponse.success(res, 200, 'Resume-to-profile synchronization status retrieved', data);
     } catch (error) {
       next(error);
     }

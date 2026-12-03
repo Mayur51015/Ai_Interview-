@@ -103,10 +103,6 @@ const resumeAnalysisSchema = new mongoose.Schema(
       default: '',
     },
     candidateInfo: {
-      name: { type: String, default: '' },
-      email: { type: String, default: '' },
-      phone: { type: String, default: '' },
-      location: { type: String, default: '' },
       linkedin: { type: String, default: '' },
       github: { type: String, default: '' },
       portfolio: { type: String, default: '' },
@@ -145,11 +141,14 @@ const resumeAnalysisSchema = new mongoose.Schema(
     },
     workExperience: [
       {
+        title: { type: String, default: '' },
         role: { type: String, default: '' },
         company: { type: String, default: '' },
-        location: { type: String, default: '' },
+        startDate: { type: String, default: '' },
+        endDate: { type: String, default: '' },
         duration: { type: String, default: '' },
         isCurrent: { type: Boolean, default: false },
+        responsibilities: { type: [String], default: [] },
         highlights: { type: [String], default: [] },
       },
     ],
@@ -161,6 +160,7 @@ const resumeAnalysisSchema = new mongoose.Schema(
       {
         title: { type: String, default: '' },
         technologies: { type: [String], default: [] },
+        techStack: { type: [String], default: [] },
         description: { type: String, default: '' },
         highlights: { type: [String], default: [] },
         link: { type: String, default: '' },
@@ -171,6 +171,7 @@ const resumeAnalysisSchema = new mongoose.Schema(
         degree: { type: String, default: '' },
         institution: { type: String, default: '' },
         year: { type: String, default: '' },
+        graduationYear: { type: Number, default: null },
         gpaOrScore: { type: String, default: '' },
       },
     ],
@@ -179,15 +180,41 @@ const resumeAnalysisSchema = new mongoose.Schema(
         name: { type: String, default: '' },
         issuer: { type: String, default: '' },
         year: { type: String, default: '' },
+        credentialUrl: { type: String, default: '' },
       },
     ],
     achievements: {
       type: [String],
       default: [],
     },
+    spokenLanguages: {
+      type: [String],
+      default: [],
+    },
+    relevantDomains: {
+      type: [String],
+      default: [],
+    },
     quantifiableMetrics: {
       type: [String],
       default: [],
+    },
+    extractionMetadata: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    profileSync: {
+      status: {
+        type: String,
+        enum: ['PENDING_REVIEW', 'PARTIALLY_SYNCED', 'SYNCED', 'DISMISSED', 'FAILED'],
+        default: 'PENDING_REVIEW',
+      },
+      lastPreviewedAt: { type: Date, default: null },
+      lastSyncedAt: { type: Date, default: null },
+      lastSyncId: { type: String, default: null },
+      syncCount: { type: Number, default: 0 },
+      lastAppliedSummary: { type: mongoose.Schema.Types.Mixed, default: null },
+      lastError: { type: String, default: null },
     },
     atsFeedback: {
       strengths: { type: [String], default: [] },

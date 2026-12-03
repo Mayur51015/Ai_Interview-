@@ -23,6 +23,12 @@ import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import { Tabs, TabList, TabTrigger, TabContent } from '../components/ui/Tabs';
 import LoadingSpinner from '../components/common/LoadingSpinner';
+import ResumeProfileSyncPanel from '../components/resume/ResumeProfileSyncPanel';
+import {
+  ShieldCheck as SyncShieldIcon,
+  ArrowRight as SyncArrowIcon,
+  AlertTriangle as SyncAlertIcon,
+} from 'lucide-react';
 
 export default function ResumePage() {
   const navigate = useNavigate();
@@ -462,8 +468,19 @@ export default function ResumePage() {
               className="space-y-4"
             >
               {uploading ? (
-                <div className="py-8">
-                  <LoadingSpinner size="lg" text="Extracting selectable text, uploading to secure vault, and auditing ATS metrics..." />
+                <div className="py-8 max-w-md mx-auto space-y-4">
+                  <LoadingSpinner size="lg" text="Uploading, parsing text & extracting structured career data..." />
+                  <div className="grid grid-cols-3 gap-2 text-[11px] text-center text-surface-600 dark:text-surface-400">
+                    <div className="p-2 rounded-lg bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 font-medium text-primary-700 dark:text-primary-300">
+                      1. Parse File
+                    </div>
+                    <div className="p-2 rounded-lg bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700">
+                      2. Strip PII
+                    </div>
+                    <div className="p-2 rounded-lg bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700">
+                      3. Diff Profile
+                    </div>
+                  </div>
                 </div>
               ) : (
                 <>
@@ -629,7 +646,7 @@ export default function ResumePage() {
                   <div>
                     <div className="flex items-center gap-2">
                       <h2 className="text-lg font-bold text-surface-900 dark:text-white">
-                        {analysis?.candidateInfo?.name || currentFileName}
+                        {currentFileName}
                       </h2>
                       <Badge variant="primary" size="sm">
                         Version {currentVersionNumber}
@@ -637,23 +654,33 @@ export default function ResumePage() {
                       <Badge variant="neutral" size="sm">
                         {analysis?.targetRole || targetRole}
                       </Badge>
+                      {analysis?.profileSync?.status && (
+                        <Badge
+                          variant={analysis.profileSync.status === 'SYNCED' ? 'success' : 'warning'}
+                          size="sm"
+                        >
+                          Profile: {analysis.profileSync.status === 'SYNCED' ? 'Synced' : 'Ready for Review'}
+                        </Badge>
+                      )}
                     </div>
                     <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">
                       {currentFileName} · {currentWordCount} words · {analysis?.updatedAt ? `Audited ${new Date(analysis.updatedAt).toLocaleDateString()}` : 'Audited recently'}
                     </p>
-                    {analysis?.candidateInfo && (
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-surface-600 dark:text-surface-400 mt-1.5">
-                        {analysis.candidateInfo.email && analysis.candidateInfo.email !== 'Not specified' && (
-                          <span>✉ {analysis.candidateInfo.email}</span>
-                        )}
-                        {analysis.candidateInfo.phone && analysis.candidateInfo.phone !== 'Not specified' && (
-                          <span>☎ {analysis.candidateInfo.phone}</span>
-                        )}
-                        {analysis.candidateInfo.location && analysis.candidateInfo.location !== 'Not specified' && (
-                          <span>📍 {analysis.candidateInfo.location}</span>
-                        )}
-                      </div>
-                    )}
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-surface-600 dark:text-surface-400 mt-1.5">
+                      <span className="inline-flex items-center gap-1 text-primary-700 dark:text-primary-300 font-medium">
+                        <SyncShieldIcon className="w-3.5 h-3.5" />
+                        Personal Name, Email, Phone & Location excluded
+                      </span>
+                      {analysis?.candidateInfo?.linkedin && analysis.candidateInfo.linkedin !== 'Not specified' && (
+                        <span>LinkedIn: {analysis.candidateInfo.linkedin}</span>
+                      )}
+                      {analysis?.candidateInfo?.github && analysis.candidateInfo.github !== 'Not specified' && (
+                        <span>GitHub: {analysis.candidateInfo.github}</span>
+                      )}
+                      {analysis?.candidateInfo?.portfolio && analysis.candidateInfo.portfolio !== 'Not specified' && (
+                        <span>Portfolio: {analysis.candidateInfo.portfolio}</span>
+                      )}
+                    </div>
                     {analysis?.fileUrl && (
                       <div className="mt-2.5">
                         <a
@@ -741,13 +768,67 @@ export default function ResumePage() {
           </Card>
 
           {/* Navigation Tabs */}
+          {/* Profile Synchronization Callout Banner */}
+          {!analysis?.extractionFailed && (
+            <div className="mb-4 p-4 rounded-2xl border border-primary-200 dark:border-primary-800/60 bg-primary-50/50 dark:bg-primary-950/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                {analysis?.isPartial ? (
+                  <SyncAlertIcon className="w-5 h-5 text-warning-600 flex-shrink-0 mt-0.5" />
+                ) : (
+                  <SyncShieldIcon className="w-5 h-5 text-primary-600 flex-shrink-0 mt-0.5" />
+                )}
+                <div>
+                  <p className="text-sm font-semibold text-surface-900 dark:text-white">
+                    {analysis?.isPartial
+                      ? 'Partial resume extraction ready for manual review & profile sync'
+                      : 'Synchronize extracted skills, experience, projects & education to your Profile'}
+                  </p>
+                  <p className="text-xs text-surface-600 dark:text-surface-400">
+                    Review conflicts, approve or edit items, and save safely without overwriting manual entries or contact details.
+                  </p>
+                </div>
+              </div>
+              <Button
+                size="sm"
+                variant={activeTab === 'profile-sync' ? 'secondary' : 'primary'}
+                onClick={() => setActiveTab('profile-sync')}
+                className="gap-1.5 flex-shrink-0"
+              >
+                Review & Sync to Profile
+                <SyncArrowIcon className="w-4 h-4" />
+              </Button>
+            </div>
+          )}
+
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabList>
               <TabTrigger value="overview">Overview & ATS Audit</TabTrigger>
+              <TabTrigger value="profile-sync">Sync to Profile</TabTrigger>
               <TabTrigger value="structured">Structured Profile Content</TabTrigger>
               <TabTrigger value="matcher">Job Description Matcher</TabTrigger>
               <TabTrigger value="questions">Resume-Tailored Questions ({questions.length})</TabTrigger>
             </TabList>
+            <TabContent value="profile-sync">
+              <ResumeProfileSyncPanel
+                key={selectedVersionId || analysis?.versionId || analysis?._id || 'latest'}
+                versionId={selectedVersionId || analysis?.versionId || analysis?._id || 'latest'}
+                onSynced={(syncData) => {
+                  setAnalysis((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          profileSync: {
+                            ...(prev.profileSync || {}),
+                            status: 'SYNCED',
+                            lastSyncId: syncData?.syncId,
+                            lastAppliedSummary: syncData?.appliedSummary,
+                          },
+                        }
+                      : prev
+                  );
+                }}
+              />
+            </TabContent>
 
             {/* TAB 1: OVERVIEW & ATS AUDIT */}
             <TabContent value="overview" className="space-y-6">

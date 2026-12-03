@@ -18,6 +18,13 @@ const workExperienceSchema = new mongoose.Schema(
     achievements: { type: [String], default: [] },
     teamSize: { type: Number, default: null }, // Leadership & management scale
     leadershipScope: { type: String, default: '', trim: true }, // e.g. "Lead 8 engineers & 2 PMs"
+    source: {
+      type: String,
+      enum: ['manual', 'resume_extracted', 'resume_confirmed'],
+      default: 'manual',
+    },
+    sourceResumeVersionId: { type: String, default: null },
+    confirmedAt: { type: Date, default: null },
   },
   { _id: true }
 );
@@ -32,6 +39,34 @@ const certificationSchema = new mongoose.Schema(
     year: { type: String, default: '' },
     issueDate: { type: String, default: '' },
     credentialUrl: { type: String, default: '', trim: true },
+    source: {
+      type: String,
+      enum: ['manual', 'resume_extracted', 'resume_confirmed'],
+      default: 'manual',
+    },
+    sourceResumeVersionId: { type: String, default: null },
+    confirmedAt: { type: Date, default: null },
+  },
+  { _id: true }
+);
+
+/**
+ * Education History Sub-schema (supports multi-degree sync alongside legacy education object)
+ */
+const educationEntrySchema = new mongoose.Schema(
+  {
+    degree: { type: String, required: true, trim: true },
+    institution: { type: String, required: true, trim: true },
+    graduationYear: { type: Number, default: null },
+    year: { type: String, default: '' },
+    gpaOrScore: { type: String, default: '' },
+    source: {
+      type: String,
+      enum: ['manual', 'resume_extracted', 'resume_confirmed'],
+      default: 'manual',
+    },
+    sourceResumeVersionId: { type: String, default: null },
+    confirmedAt: { type: Date, default: null },
   },
   { _id: true }
 );
@@ -50,6 +85,13 @@ const projectSchema = new mongoose.Schema(
     toolsUsed: { type: [String], default: [] }, // Universal / non-technical tools (Salesforce, Excel, Jira, etc.)
     deliverables: { type: [String], default: [] }, // Quantifiable outcomes, campaign metrics, or audit findings
     link: { type: String, default: '', trim: true },
+    source: {
+      type: String,
+      enum: ['manual', 'resume_extracted', 'resume_confirmed'],
+      default: 'manual',
+    },
+    sourceResumeVersionId: { type: String, default: null },
+    confirmedAt: { type: Date, default: null },
   },
   { _id: true }
 );
@@ -139,6 +181,18 @@ const profileSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    skillCategories: {
+      technical: { type: [String], default: [] },
+      soft: { type: [String], default: [] },
+      programmingLanguages: { type: [String], default: [] },
+      frameworks: { type: [String], default: [] },
+      tools: { type: [String], default: [] },
+    },
+    professionalSummary: {
+      type: String,
+      maxlength: [1500, 'Professional summary cannot exceed 1500 characters'],
+      default: '',
+    },
     // Work History & Credentials
     workExperience: {
       type: [workExperienceSchema],
@@ -153,8 +207,24 @@ const profileSchema = new mongoose.Schema(
       institution: { type: String, default: '' },
       graduationYear: { type: Number },
     },
+    educationHistory: {
+      type: [educationEntrySchema],
+      default: [],
+    },
     projects: {
       type: [projectSchema],
+      default: [],
+    },
+    achievements: {
+      type: [String],
+      default: [],
+    },
+    languages: {
+      type: [String],
+      default: [],
+    },
+    relevantDomains: {
+      type: [String],
       default: [],
     },
     location: {
@@ -177,6 +247,20 @@ const profileSchema = new mongoose.Schema(
       totalInterviews: { type: Number, default: 0 },
       averageScore: { type: Number, default: 0 },
       totalPosts: { type: Number, default: 0 },
+    },
+    // Field provenance distinguishing manual, extracted, and user-confirmed inputs
+    fieldSources: {
+      type: mongoose.Schema.Types.Mixed,
+      default: () => ({}),
+    },
+    // Resume-to-profile synchronization state & bounded audit log
+    resumeSyncState: {
+      lastSyncedResumeId: { type: String, default: null },
+      lastSyncedVersionNumber: { type: Number, default: null },
+      lastSyncedAt: { type: Date, default: null },
+      pendingReviewVersionId: { type: String, default: null },
+      appliedSyncIds: { type: [String], default: [] },
+      auditHistory: { type: [mongoose.Schema.Types.Mixed], default: [] },
     },
     // Relational synchronization tracking & reconciliation state
     syncStatus: {

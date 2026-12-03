@@ -103,6 +103,22 @@ export const resumeAPI = {
   getTailoredQuestions: (data) => api.post('/resume/tailored-questions', data),
   generateQuestions: (payload) => api.post('/resume/questions', payload),
   getSkillGap: (skills) => api.post('/resume/gap-analysis', { skills }),
+  getExtracted: (versionId = 'latest') => api.get(`/resume/versions/${encodeURIComponent(versionId)}/extracted`),
+  previewProfileSync: (versionId = 'latest') =>
+    api.get(
+      versionId && versionId !== 'latest'
+        ? `/resume/versions/${encodeURIComponent(versionId)}/profile-sync-preview`
+        : '/resume/latest/profile-sync-preview'
+    ),
+  confirmProfileSync: (versionId = 'latest', data = {}) =>
+    api.post(
+      versionId && versionId !== 'latest'
+        ? `/resume/versions/${encodeURIComponent(versionId)}/profile-sync`
+        : '/resume/latest/profile-sync',
+      data
+    ),
+  getSyncStatus: (versionId = null) =>
+    api.get('/resume/profile-sync/status', versionId ? { params: { versionId } } : undefined),
 };
 
 export const filesAPI = {

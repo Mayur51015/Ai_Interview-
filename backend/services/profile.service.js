@@ -183,10 +183,13 @@ class ProfileService {
     // 2. Whitelist allowed fields
     const allowedFields = [
       'bio',
+      'professionalSummary',
       'headline',
       'education',
+      'educationHistory',
       'skills',
       'professionalSkills',
+      'skillCategories',
       'projects',
       'socialLinks',
       'targetRole',
@@ -199,6 +202,9 @@ class ProfileService {
       'functionalDomain',
       'workExperience',
       'certifications',
+      'achievements',
+      'languages',
+      'relevantDomains',
       'onboardingStatus',
       'location',
     ];
@@ -210,6 +216,41 @@ class ProfileService {
         sanitized[key] = updates[key];
       }
     }
+
+    // Track explicit manual provenance for user-edited fields so future resume syncs preserve them safely
+    const existingProfileForProvenance = await Profile.findOne({ userId }).select('fieldSources').lean();
+    const updatedFieldSources = { ...(existingProfileForProvenance?.fieldSources || {}) };
+    if (updates.bio !== undefined || updates.professionalSummary !== undefined) {
+      updatedFieldSources.summary = { source: 'manual', updatedAt: new Date() };
+    }
+    if (updates.headline !== undefined) {
+      updatedFieldSources.headline = { source: 'manual', updatedAt: new Date() };
+    }
+    if (updates.skills !== undefined || updates.professionalSkills !== undefined) {
+      updatedFieldSources.skills = { source: 'manual', updatedAt: new Date() };
+    }
+    if (updates.education !== undefined || updates.educationHistory !== undefined) {
+      updatedFieldSources.education = { source: 'manual', updatedAt: new Date() };
+    }
+    if (updates.workExperience !== undefined && Array.isArray(sanitized.workExperience)) {
+      sanitized.workExperience = sanitized.workExperience.map((item) => ({
+        ...item,
+        source: item?.source || 'manual',
+      }));
+    }
+    if (updates.projects !== undefined && Array.isArray(sanitized.projects)) {
+      sanitized.projects = sanitized.projects.map((item) => ({
+        ...item,
+        source: item?.source || 'manual',
+      }));
+    }
+    if (updates.certifications !== undefined && Array.isArray(sanitized.certifications)) {
+      sanitized.certifications = sanitized.certifications.map((item) => ({
+        ...item,
+        source: item?.source || 'manual',
+      }));
+    }
+    sanitized.fieldSources = updatedFieldSources;
 
     // 3. Reconcile matched canonical role vs custom role
     if (validation.isCustomRole) {

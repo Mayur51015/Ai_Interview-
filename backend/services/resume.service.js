@@ -7,6 +7,10 @@ const mammoth = require('mammoth');
 const ResumeAnalysis = require('../models/ResumeAnalysis');
 const PerformanceMetrics = require('../models/PerformanceMetrics');
 const resumeAnalyzer = require('../src/ai/resumeAnalyzer');
+const {
+  validateAndNormalizeExtraction,
+  deduplicateSkills,
+} = require('../utils/resumeExtractionValidator');
 const storageService = require('./storage.service');
 const env = require('../config/env');
 const ApiError = require('../utils/apiError');
@@ -173,7 +177,13 @@ class ResumeService {
           education: partialData.education,
           certifications: partialData.certifications,
           achievements: partialData.achievements,
+          spokenLanguages: partialData.spokenLanguages || [],
+          relevantDomains: partialData.relevantDomains || [],
           quantifiableMetrics: partialData.quantifiableMetrics,
+          extractionMetadata: partialData.extractionMetadata,
+          profileSync: {
+            status: 'PENDING_REVIEW',
+          },
           atsFeedback: partialData.atsFeedback,
           tailoredQuestions: partialData.tailoredQuestions,
           extractedSkillDetails: [],
@@ -280,7 +290,13 @@ class ResumeService {
             education: partialData.education,
             certifications: partialData.certifications,
             achievements: partialData.achievements,
+            spokenLanguages: partialData.spokenLanguages || [],
+            relevantDomains: partialData.relevantDomains || [],
             quantifiableMetrics: partialData.quantifiableMetrics,
+            extractionMetadata: partialData.extractionMetadata,
+            profileSync: {
+              status: 'PENDING_REVIEW',
+            },
             atsFeedback: partialData.atsFeedback,
             tailoredQuestions: partialData.tailoredQuestions,
             extractedSkillDetails: mlSkills,
@@ -300,12 +316,22 @@ class ResumeService {
     }
 
     // 9. AI Analysis Succeeded:
-    // Consolidate Python ML skills into technical skills
+    // Reconcile Python ML skills AND run strict backend schema & PII exclusion guard
+    // so mocked or raw outputs can never persist excluded PII fields.
     if (mlSkills && mlSkills.length > 0) {
       const mlSkillNames = mlSkills.map((s) => s.canonical_name || s.skill_id);
       const existingTech = Array.isArray(aiAnalysis.skills?.technical) ? aiAnalysis.skills.technical : [];
-      aiAnalysis.skills.technical = Array.from(new Set([...existingTech, ...mlSkillNames]));
+      aiAnalysis.skills = {
+        ...(aiAnalysis.skills || {}),
+        technical: deduplicateSkills([...existingTech, ...mlSkillNames], 75),
+      };
     }
+
+    const sanitizedAi = validateAndNormalizeExtraction(aiAnalysis, { rawText: cleanText });
+    aiAnalysis = {
+      ...aiAnalysis,
+      ...sanitizedAi,
+    };
 
     // Check if a newer version has already completed successfully
     const newerCompleted = await ResumeAnalysis.findOne({
@@ -365,7 +391,13 @@ class ResumeService {
           education: aiAnalysis.education || partialData.education,
           certifications: aiAnalysis.certifications || partialData.certifications,
           achievements: aiAnalysis.achievements || partialData.achievements,
+          spokenLanguages: aiAnalysis.spokenLanguages || partialData.spokenLanguages || [],
+          relevantDomains: aiAnalysis.relevantDomains || partialData.relevantDomains || [],
           quantifiableMetrics: aiAnalysis.quantifiableMetrics || partialData.quantifiableMetrics,
+          extractionMetadata: aiAnalysis.extractionMetadata || partialData.extractionMetadata,
+          profileSync: {
+            status: 'PENDING_REVIEW',
+          },
           atsFeedback: aiAnalysis.atsFeedback || partialData.atsFeedback,
           tailoredQuestions: Array.isArray(aiAnalysis.tailoredQuestions) ? aiAnalysis.tailoredQuestions : [],
           extractedSkillDetails: mlSkills,
@@ -709,7 +741,7 @@ class ResumeService {
     }
 
     try {
-      const aiAnalysis = await resumeAnalyzer.analyzeResumeStructured({
+      let aiAnalysis = await resumeAnalyzer.analyzeResumeStructured({
         resumeText: textToAnalyze,
         targetRole: lockedDoc.targetRole || 'Software Engineer',
       });
@@ -717,8 +749,14 @@ class ResumeService {
       if (mlSkills && mlSkills.length > 0) {
         const mlSkillNames = mlSkills.map((s) => s.canonical_name || s.skill_id);
         const existingTech = Array.isArray(aiAnalysis.skills?.technical) ? aiAnalysis.skills.technical : [];
-        aiAnalysis.skills.technical = Array.from(new Set([...existingTech, ...mlSkillNames]));
+        aiAnalysis.skills = {
+          ...(aiAnalysis.skills || {}),
+          technical: deduplicateSkills([...existingTech, ...mlSkillNames], 75),
+        };
       }
+
+      const sanitizedRetryAi = validateAndNormalizeExtraction(aiAnalysis, { rawText: textToAnalyze });
+      aiAnalysis = { ...aiAnalysis, ...sanitizedRetryAi };
 
       // Check if a newer version has already completed successfully
       const newerCompleted = await ResumeAnalysis.findOne({
@@ -770,7 +808,11 @@ class ResumeService {
       lockedDoc.education = aiAnalysis.education;
       lockedDoc.certifications = aiAnalysis.certifications;
       lockedDoc.achievements = aiAnalysis.achievements;
+      lockedDoc.spokenLanguages = aiAnalysis.spokenLanguages || [];
+      lockedDoc.relevantDomains = aiAnalysis.relevantDomains || [];
       lockedDoc.quantifiableMetrics = aiAnalysis.quantifiableMetrics;
+      lockedDoc.extractionMetadata = aiAnalysis.extractionMetadata;
+      lockedDoc.profileSync = lockedDoc.profileSync || { status: 'PENDING_REVIEW' };
       lockedDoc.atsFeedback = aiAnalysis.atsFeedback;
       lockedDoc.tailoredQuestions = Array.isArray(aiAnalysis.tailoredQuestions) ? aiAnalysis.tailoredQuestions : [];
       lockedDoc.extractedSkillDetails = mlSkills;
@@ -1058,27 +1100,20 @@ class ResumeService {
   }
 
   _buildPartialAnalysisData(cleanText, mlSkills = [], targetRole = 'Software Engineer') {
-    // 1. Basic regex-based contact info extraction
-    const emailMatch = cleanText.match(/([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9._-]+)/i);
-    const phoneMatch = cleanText.match(/(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
+    // 1. Non-PII links and boolean format checks (NEVER extract full name, email, phone, or location)
+    const hasEmailPattern = /([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9._-]+)/i.test(cleanText);
+    const hasPhonePattern = /(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/.test(cleanText);
     const linkedinMatch = cleanText.match(/(https?:\/\/(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9_-]+)/i);
     const githubMatch = cleanText.match(/(https?:\/\/(?:www\.)?github\.com\/[a-zA-Z0-9_-]+)/i);
-    const firstLine = cleanText.split('\n')[0]?.trim() || '';
-    const nameCandidate =
-      firstLine.length > 2 && firstLine.length < 50 && !firstLine.includes('@') ? firstLine : 'Candidate';
 
     const candidateInfo = {
-      name: nameCandidate,
-      email: emailMatch ? emailMatch[1] : 'Not specified',
-      phone: phoneMatch ? phoneMatch[0] : 'Not specified',
-      location: 'Not specified',
-      linkedin: linkedinMatch ? linkedinMatch[1] : 'Not specified',
-      github: githubMatch ? githubMatch[1] : 'Not specified',
+      linkedin: linkedinMatch ? linkedinMatch[1] : '',
+      github: githubMatch ? githubMatch[1] : '',
       portfolio: '',
     };
 
     // 2. Section presence
-    const hasContact = Boolean(emailMatch || phoneMatch || linkedinMatch);
+    const hasContact = Boolean(hasEmailPattern || hasPhonePattern || linkedinMatch);
     const hasExperience = /\b(experience|employment|work history)\b/i.test(cleanText);
     const hasSkills = /\b(skills|technical skills|competencies)\b/i.test(cleanText) || mlSkills.length > 0;
     const hasEducation = /\b(education|bachelor|master|degree|university|college|b\.tech|m\.tech|b\.s\.|m\.s\.)\b/i.test(
@@ -1097,9 +1132,9 @@ class ResumeService {
       hasCertifications: /\b(certifications|certified|certificates)\b/i.test(cleanText),
     };
 
-    // 3. Technical competencies from ML taxonomy + heuristic keywords
-    const detectedSkills = mlSkills.map((s) => s.canonical_name || s.skill_id);
-    const commonTech = [
+    // 3. Technical & domain competencies from ML taxonomy + fallback keywords
+    const rawDetectedSkills = mlSkills.map((s) => s.canonical_name || s.skill_id);
+    const fallbackPool = [
       'JavaScript',
       'TypeScript',
       'React',
@@ -1117,14 +1152,25 @@ class ResumeService {
       'CSS',
       'Redux',
       'Express',
-      'Tailwind',
+      'Tailwind CSS',
+      'Salesforce CRM',
+      'HubSpot',
+      'Financial Modeling',
+      'Project Management',
+      'Tableau',
+      'Power BI',
+      'Microsoft Excel',
+      'SEO',
+      'Talent Acquisition',
     ];
-    commonTech.forEach((tech) => {
-      const regex = new RegExp(`\\b${tech.replace('+', '\\+')}\\b`, 'i');
-      if (regex.test(cleanText) && !detectedSkills.some((s) => s.toLowerCase() === tech.toLowerCase())) {
-        detectedSkills.push(tech);
+    fallbackPool.forEach((skillLabel) => {
+      const escaped = skillLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(`\\b${escaped}\\b`, 'i');
+      if (regex.test(cleanText)) {
+        rawDetectedSkills.push(skillLabel);
       }
     });
+    const detectedSkills = deduplicateSkills(rawDetectedSkills, 50);
 
     const skills = {
       languages: [],
@@ -1136,19 +1182,19 @@ class ResumeService {
       technical: detectedSkills,
     };
 
-    // 4. Calculate ATS score using deterministic scoring engine
+    // 4. Calculate ATS score using deterministic scoring engine (non-PII presence)
     const scoreResult = resumeAnalyzer.calculateAtsScore({
       extractedData: {
         candidateInfo,
         sections,
         skills,
         workExperience: hasExperience
-          ? [{ role: 'Professional Experience', company: 'Extracted from resume', duration: '', highlights: [] }]
+          ? [{ title: 'Experience Section Present', company: 'Pending Full Parse', duration: '', highlights: [] }]
           : [],
         projects: hasProjects
-          ? [{ title: 'Projects Portfolio', technologies: [], description: 'Extracted from resume', highlights: [] }]
+          ? [{ title: 'Projects Section Present', technologies: [], description: 'Pending full AI parse', highlights: [] }]
           : [],
-        education: hasEducation ? [{ degree: 'Degree', institution: 'University/College', year: '' }] : [],
+        education: hasEducation ? [{ degree: 'Education Section Present', institution: 'Pending Full Parse', year: '' }] : [],
       },
       rawText: cleanText,
       targetRole,
@@ -1160,13 +1206,29 @@ class ResumeService {
       skills,
       atsScore: scoreResult.atsScore,
       scoreBreakdown: scoreResult.scoreBreakdown,
-      summary: `Extracted profile for ${candidateInfo.name}. (AI narrative generation queued).`,
+      summary: `Selectable resume text parsed cleanly (${detectedSkills.length} competencies matched). AI narrative synthesis pending retry.`,
       workExperience: [],
       workExperienceHighlights: [],
       projects: [],
       education: [],
       certifications: [],
       achievements: [],
+      spokenLanguages: [],
+      relevantDomains: [],
+      extractionMetadata: {
+        schemaVersion: '2.0',
+        excludedFieldsEnforced: { name: true, email: true, phone: true, location: true },
+        excludedFieldsStrippedCount: 0,
+        uncertainFields: [
+          {
+            path: 'fullExtraction',
+            field: 'Partial Fallback Mode',
+            value: 'AI structuring unavailable',
+            reason: 'Only selectable text and core skills were parsed; retry analysis before syncing work experience or education.',
+          },
+        ],
+        extractedAt: new Date(),
+      },
       quantifiableMetrics: scoreResult.quantifiableMetricsDetected || [],
       atsFeedback: {
         strengths: ['Selectable text successfully extracted', `${detectedSkills.length} competencies identified`],

@@ -6,6 +6,7 @@ import NotificationBell from './NotificationBell';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import MaViLogo from './MaViLogo';
+import { NAV_ITEMS } from '../landing/landingData';
 
 export default function Navbar() {
   const { user, isAuthenticated, roles, logout } = useAuth();
@@ -13,12 +14,13 @@ export default function Navbar() {
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  const isLandingRoute = location.pathname === '/';
+
   const userRoles = (roles || []).map((r) => (typeof r === 'string' ? r.toLowerCase() : ''));
   const isAdmin = userRoles.includes('admin') || userRoles.includes('super admin');
   const isRecruiter = userRoles.includes('recruiter') || userRoles.includes('interviewer');
 
-  // Build role-tailored navigation items
-  const navLinks = isAdmin
+  const roleNavLinks = isAdmin
     ? [
         { path: '/admin/dashboard', label: 'Admin Hub' },
         { path: '/admin/recruiters', label: 'Recruiter Queue' },
@@ -44,8 +46,22 @@ export default function Navbar() {
 
   const primaryRole = roles?.[0] || 'Candidate';
   const roleVariant = isAdmin ? 'error' : isRecruiter ? 'info' : 'primary';
+  const showMarketingNav = !isAuthenticated || isLandingRoute;
+
+  const handleMarketingNavClick = (item) => (e) => {
+    setMobileOpen(false);
+    if (isLandingRoute) {
+      const target = document.getElementById(item.targetId);
+      if (target) {
+        e.preventDefault();
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        window.history.replaceState(null, '', item.href);
+      }
+    }
+  };
 
   const handleLogout = async () => {
+    setMobileOpen(false);
     await logout();
     navigate('/');
   };
@@ -59,23 +75,40 @@ export default function Navbar() {
 
           {/* Desktop Navigation Links */}
           <div className="hidden md:flex items-center gap-1">
-            {isAuthenticated &&
-              navLinks.map(({ path, label }) => {
-                const isActive = location.pathname === path;
-                return (
-                  <Link
-                    key={path}
-                    to={path}
-                    className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                      isActive
-                        ? 'bg-surface-100 dark:bg-surface-800 text-primary-600 dark:text-primary-400 font-semibold'
-                        : 'text-surface-600 dark:text-surface-300 hover:text-surface-900 dark:hover:text-white hover:bg-surface-50 dark:hover:bg-surface-800/50'
-                    }`}
-                  >
-                    {label}
-                  </Link>
-                );
-              })}
+            {showMarketingNav
+              ? NAV_ITEMS.map((item) => {
+                  const isActiveHash = location.hash === `#${item.targetId}`;
+                  return (
+                    <Link
+                      key={item.targetId}
+                      to={item.href}
+                      onClick={handleMarketingNavClick(item)}
+                      className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/30 ${
+                        isActiveHash
+                          ? 'bg-[#F5F7FA] text-[#1E3A5F] font-semibold'
+                          : 'text-[#475569] hover:text-[#172033] hover:bg-[#F5F7FA]'
+                      }`}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })
+              : roleNavLinks.map(({ path, label }) => {
+                  const isActive = location.pathname === path;
+                  return (
+                    <Link
+                      key={path}
+                      to={path}
+                      className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                        isActive
+                          ? 'bg-surface-100 dark:bg-surface-800 text-primary-600 dark:text-primary-400 font-semibold'
+                          : 'text-surface-600 dark:text-surface-300 hover:text-surface-900 dark:hover:text-white hover:bg-surface-50 dark:hover:bg-surface-800/50'
+                      }`}
+                    >
+                      {label}
+                    </Link>
+                  );
+                })}
           </div>
 
           {/* Right Header Area */}
@@ -83,6 +116,11 @@ export default function Navbar() {
             {isAuthenticated && <NotificationBell />}
             {isAuthenticated ? (
               <div className="flex items-center gap-3 pl-2 border-l border-surface-200 dark:border-surface-800">
+                <Link to="/dashboard">
+                  <Button variant="secondary" size="sm">
+                    Workspace
+                  </Button>
+                </Link>
                 <Link
                   to="/profile"
                   className="flex items-center gap-2.5 p-1 rounded-lg hover:bg-surface-50 dark:hover:bg-surface-800/60 transition-colors"
@@ -112,7 +150,7 @@ export default function Navbar() {
                 </Button>
               </div>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <Link to="/login">
                   <Button variant="ghost" size="sm">
                     Sign In
@@ -131,9 +169,11 @@ export default function Navbar() {
           <div className="flex items-center gap-2 md:hidden">
             {isAuthenticated && <NotificationBell />}
             <button
+              type="button"
               onClick={() => setMobileOpen(!mobileOpen)}
               className="p-2 rounded-lg text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800"
               aria-label="Toggle Navigation Menu"
+              aria-expanded={mobileOpen}
             >
               {mobileOpen ? <HiOutlineX className="w-5 h-5" /> : <HiOutlineMenu className="w-5 h-5" />}
             </button>
@@ -144,9 +184,24 @@ export default function Navbar() {
         {mobileOpen && (
           <div className="md:hidden pb-4 border-t border-surface-200 dark:border-surface-800 animate-slide-down">
             <div className="flex flex-col gap-1 pt-3">
+              {showMarketingNav && (
+                <div className="flex flex-col gap-1 pb-2 border-b border-surface-100">
+                  {NAV_ITEMS.map((item) => (
+                    <Link
+                      key={item.targetId}
+                      to={item.href}
+                      onClick={handleMarketingNavClick(item)}
+                      className="px-3 py-2 rounded-lg text-sm font-medium text-[#475569] hover:text-[#172033] hover:bg-[#F5F7FA]"
+                    >
+                      {item.label}
+                    </Link>
+                  ))}
+                </div>
+              )}
+
               {isAuthenticated ? (
                 <>
-                  <div className="px-3 py-2 flex items-center justify-between bg-surface-50 dark:bg-surface-800/40 rounded-lg mb-2">
+                  <div className="px-3 py-2 flex items-center justify-between bg-surface-50 dark:bg-surface-800/40 rounded-lg my-1">
                     <div>
                       <p className="text-sm font-semibold text-surface-900 dark:text-white">{user?.name}</p>
                       <p className="text-xs text-surface-500">{user?.email}</p>
@@ -155,7 +210,7 @@ export default function Navbar() {
                       {primaryRole}
                     </Badge>
                   </div>
-                  {navLinks.map(({ path, label }) => (
+                  {roleNavLinks.map(({ path, label }) => (
                     <Link
                       key={path}
                       to={path}
@@ -177,6 +232,7 @@ export default function Navbar() {
                     Profile
                   </Link>
                   <button
+                    type="button"
                     onClick={handleLogout}
                     className="px-3 py-2 text-left rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
                   >

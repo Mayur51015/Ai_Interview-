@@ -95,6 +95,56 @@ router.post(
   resumeController.compareVersions
 );
 
+// 4c. Resume-to-Profile Synchronization Routes
+const validate = require('../middleware/validate');
+const {
+  syncVersionParamRule,
+  confirmProfileSyncRules,
+  enforceSyncSecurityGuard,
+} = require('../validators/resume.validator');
+
+router.get(
+  '/versions/:versionId/extracted',
+  requirePermission('resume.upload'),
+  syncVersionParamRule,
+  validate,
+  resumeController.getExtractedInfo
+);
+router.get(
+  '/versions/:versionId/profile-sync-preview',
+  requirePermission('profile.read'),
+  syncVersionParamRule,
+  validate,
+  resumeController.previewProfileSync
+);
+router.get(
+  '/latest/profile-sync-preview',
+  requirePermission('profile.read'),
+  resumeController.previewProfileSync
+);
+router.post(
+  '/versions/:versionId/profile-sync',
+  requirePermission('profile.update'),
+  syncVersionParamRule,
+  enforceSyncSecurityGuard,
+  confirmProfileSyncRules,
+  validate,
+  resumeController.confirmProfileSync
+);
+router.post(
+  '/latest/profile-sync',
+  requirePermission('profile.update'),
+  enforceSyncSecurityGuard,
+  confirmProfileSyncRules,
+  validate,
+  resumeController.confirmProfileSync
+);
+router.get(
+  '/profile-sync/status',
+  requirePermission('profile.read'),
+  resumeController.getSyncStatus
+);
+
 // 5. Skill gap analysis
 router.post(
   '/gap-analysis',
