@@ -6,8 +6,13 @@ import NotificationBell from './NotificationBell';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import MaViLogo from './MaViLogo';
+import ThemeToggle from './ThemeToggle';
 import { NAV_ITEMS } from '../landing/landingData';
 
+/**
+ * Obsidian Glass Floating Navigation Bar
+ * Floating rounded glass pill on public/landing routes with integrated Dark/Light switcher.
+ */
 export default function Navbar() {
   const { user, isAuthenticated, roles, logout } = useAuth();
   const location = useLocation();
@@ -45,7 +50,6 @@ export default function Navbar() {
       ];
 
   const primaryRole = roles?.[0] || 'Candidate';
-  const roleVariant = isAdmin ? 'error' : isRecruiter ? 'info' : 'primary';
   const showMarketingNav = !isAuthenticated || isLandingRoute;
 
   const handleMarketingNavClick = (item) => (e) => {
@@ -67,9 +71,9 @@ export default function Navbar() {
   };
 
   return (
-    <nav className="sticky top-0 z-50 bg-white/95 dark:bg-surface-950/95 backdrop-blur-md border-b border-surface-200 dark:border-surface-800 transition-colors duration-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
+    <header className="sticky top-3 z-50 px-3 sm:px-6 pointer-events-none">
+      <nav className="max-w-6xl mx-auto rounded-2xl glass-surface-strong px-4 sm:px-6 pointer-events-auto transition-all duration-200">
+        <div className="flex items-center justify-between h-15 py-2.5">
           {/* Brand Logo */}
           <MaViLogo to="/" size="sm" showWordmark subtitle="AI Interview" />
 
@@ -83,10 +87,10 @@ export default function Navbar() {
                       key={item.targetId}
                       to={item.href}
                       onClick={handleMarketingNavClick(item)}
-                      className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/30 ${
+                      className={`px-3.5 py-1.5 rounded-xl text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500/30 ${
                         isActiveHash
-                          ? 'bg-[#F5F7FA] text-[#1E3A5F] font-semibold'
-                          : 'text-[#475569] hover:text-[#172033] hover:bg-[#F5F7FA]'
+                          ? 'bg-[var(--glass-hover)] text-[var(--text-primary)] font-semibold'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-hover)]'
                       }`}
                     >
                       {item.label}
@@ -99,10 +103,10 @@ export default function Navbar() {
                     <Link
                       key={path}
                       to={path}
-                      className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                      className={`px-3.5 py-1.5 rounded-xl text-sm font-medium transition-colors ${
                         isActive
-                          ? 'bg-surface-100 dark:bg-surface-800 text-primary-600 dark:text-primary-400 font-semibold'
-                          : 'text-surface-600 dark:text-surface-300 hover:text-surface-900 dark:hover:text-white hover:bg-surface-50 dark:hover:bg-surface-800/50'
+                          ? 'bg-[var(--glass-hover)] text-[var(--text-primary)] font-semibold'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-hover)]'
                       }`}
                     >
                       {label}
@@ -112,10 +116,11 @@ export default function Navbar() {
           </div>
 
           {/* Right Header Area */}
-          <div className="hidden md:flex items-center gap-3">
+          <div className="hidden md:flex items-center gap-2.5">
+            <ThemeToggle variant="icon" />
             {isAuthenticated && <NotificationBell />}
             {isAuthenticated ? (
-              <div className="flex items-center gap-3 pl-2 border-l border-surface-200 dark:border-surface-800">
+              <div className="flex items-center gap-2.5 pl-2.5 border-l border-[var(--glass-border)]">
                 <Link to="/dashboard">
                   <Button variant="secondary" size="sm">
                     Workspace
@@ -123,24 +128,24 @@ export default function Navbar() {
                 </Link>
                 <Link
                   to="/profile"
-                  className="flex items-center gap-2.5 p-1 rounded-lg hover:bg-surface-50 dark:hover:bg-surface-800/60 transition-colors"
+                  className="flex items-center gap-2 p-1 rounded-xl hover:bg-[var(--glass-hover)] transition-colors"
                 >
                   {user?.avatar || user?.avatarUrl ? (
                     <img
                       src={user.avatar || user.avatarUrl}
                       alt={user?.name || 'User'}
-                      className="w-8 h-8 rounded-full object-cover border border-surface-200 shadow-sm"
+                      className="w-8 h-8 rounded-full object-cover border border-[var(--glass-border)]"
                     />
                   ) : (
-                    <div className="w-8 h-8 rounded-full bg-primary-600 text-white flex items-center justify-center text-xs font-bold shadow-sm">
+                    <div className="w-8 h-8 rounded-full bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] flex items-center justify-center text-xs font-bold">
                       {user?.name?.charAt(0)?.toUpperCase() || 'U'}
                     </div>
                   )}
                   <div className="text-left hidden lg:block">
-                    <span className="text-xs font-semibold text-surface-900 dark:text-white block leading-tight">
+                    <span className="text-xs font-semibold text-[var(--text-primary)] block leading-tight">
                       {user?.name?.split(' ')[0] || 'User'}
                     </span>
-                    <Badge variant={roleVariant} size="sm" className="mt-0.5">
+                    <Badge variant="neutral" size="sm" className="mt-0.5">
                       {primaryRole}
                     </Badge>
                   </div>
@@ -150,7 +155,7 @@ export default function Navbar() {
                 </Button>
               </div>
             ) : (
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 <Link to="/login">
                   <Button variant="ghost" size="sm">
                     Sign In
@@ -167,11 +172,12 @@ export default function Navbar() {
 
           {/* Mobile Menu Trigger */}
           <div className="flex items-center gap-2 md:hidden">
+            <ThemeToggle variant="icon" />
             {isAuthenticated && <NotificationBell />}
             <button
               type="button"
               onClick={() => setMobileOpen(!mobileOpen)}
-              className="p-2 rounded-lg text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800"
+              className="p-2 rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-hover)] transition-colors"
               aria-label="Toggle Navigation Menu"
               aria-expanded={mobileOpen}
             >
@@ -182,16 +188,16 @@ export default function Navbar() {
 
         {/* Mobile Navigation Dropdown */}
         {mobileOpen && (
-          <div className="md:hidden pb-4 border-t border-surface-200 dark:border-surface-800 animate-slide-down">
+          <div className="md:hidden pb-4 border-t border-[var(--glass-border)] animate-slide-down">
             <div className="flex flex-col gap-1 pt-3">
               {showMarketingNav && (
-                <div className="flex flex-col gap-1 pb-2 border-b border-surface-100">
+                <div className="flex flex-col gap-1 pb-2 border-b border-[var(--glass-border)]">
                   {NAV_ITEMS.map((item) => (
                     <Link
                       key={item.targetId}
                       to={item.href}
                       onClick={handleMarketingNavClick(item)}
-                      className="px-3 py-2 rounded-lg text-sm font-medium text-[#475569] hover:text-[#172033] hover:bg-[#F5F7FA]"
+                      className="px-3 py-2 rounded-xl text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-hover)]"
                     >
                       {item.label}
                     </Link>
@@ -201,12 +207,12 @@ export default function Navbar() {
 
               {isAuthenticated ? (
                 <>
-                  <div className="px-3 py-2 flex items-center justify-between bg-surface-50 dark:bg-surface-800/40 rounded-lg my-1">
+                  <div className="px-3 py-2 flex items-center justify-between glass-surface-subtle rounded-xl my-1">
                     <div>
-                      <p className="text-sm font-semibold text-surface-900 dark:text-white">{user?.name}</p>
-                      <p className="text-xs text-surface-500">{user?.email}</p>
+                      <p className="text-sm font-semibold text-[var(--text-primary)]">{user?.name}</p>
+                      <p className="text-xs text-[var(--text-muted)]">{user?.email}</p>
                     </div>
-                    <Badge variant={roleVariant} size="sm">
+                    <Badge variant="neutral" size="sm">
                       {primaryRole}
                     </Badge>
                   </div>
@@ -215,10 +221,10 @@ export default function Navbar() {
                       key={path}
                       to={path}
                       onClick={() => setMobileOpen(false)}
-                      className={`px-3 py-2 rounded-lg text-sm font-medium ${
+                      className={`px-3 py-2 rounded-xl text-sm font-medium ${
                         location.pathname === path
-                          ? 'bg-surface-100 dark:bg-surface-800 text-primary-600 font-semibold'
-                          : 'text-surface-600 dark:text-surface-300 hover:bg-surface-50 dark:hover:bg-surface-800/60'
+                          ? 'bg-[var(--glass-hover)] text-[var(--text-primary)] font-semibold'
+                          : 'text-[var(--text-secondary)] hover:bg-[var(--glass-hover)]'
                       }`}
                     >
                       {label}
@@ -227,14 +233,14 @@ export default function Navbar() {
                   <Link
                     to="/profile"
                     onClick={() => setMobileOpen(false)}
-                    className="px-3 py-2 rounded-lg text-sm text-surface-600 dark:text-surface-300 hover:bg-surface-50"
+                    className="px-3 py-2 rounded-xl text-sm text-[var(--text-secondary)] hover:bg-[var(--glass-hover)]"
                   >
                     Profile
                   </Link>
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="px-3 py-2 text-left rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                    className="px-3 py-2 text-left rounded-xl text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10"
                   >
                     Sign Out
                   </button>
@@ -256,7 +262,7 @@ export default function Navbar() {
             </div>
           </div>
         )}
-      </div>
-    </nav>
+      </nav>
+    </header>
   );
 }

@@ -179,25 +179,25 @@ export default function AdminReviewQueuePage() {
         );
       case 'SCORE_DIVERGENCE':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-500/10 text-purple-400 border border-purple-500/30">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--glass-surface-strong)] text-[var(--text-primary)] border border-[var(--glass-border-strong)]">
             <Scale className="w-3 h-3" /> Score Divergence
           </span>
         );
       case 'LOW_CONFIDENCE':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/30">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
             <AlertTriangle className="w-3 h-3" /> Low Confidence
           </span>
         );
       case 'FACTUAL_ERROR':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/30">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border)]">
             <Sliders className="w-3 h-3" /> Factual Discrepancy
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-500/10 text-gray-300 border border-gray-500/30">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--glass-surface)] text-[var(--text-secondary)] border border-[var(--glass-border)]">
             <Clock className="w-3 h-3" /> Review Flagged
           </span>
         );
@@ -209,11 +209,11 @@ export default function AdminReviewQueuePage() {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-            <ShieldCheck className="w-7 h-7 text-emerald-400" />
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] flex items-center gap-2">
+            <ShieldCheck className="w-7 h-7 text-emerald-500" />
             Evaluation Review Queue
           </h1>
-          <p className="text-sm text-gray-400 mt-1">
+          <p className="text-sm text-[var(--text-secondary)] mt-1">
             Audit flagged AI evaluations, resolve adversarial input detections, and arbitrate score disputes.
           </p>
         </div>
@@ -235,50 +235,50 @@ export default function AdminReviewQueuePage() {
 
       {/* KPI Stats Bar */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        <Card className="bg-gray-900/60 border-amber-500/20">
+        <Card className="glass-card border-amber-500/25">
           <CardContent className="p-4">
-            <p className="text-xs font-medium text-amber-400 uppercase tracking-wider">Pending Audit</p>
-            <p className="text-2xl font-bold text-white mt-1">{stats.pendingCount}</p>
+            <p className="text-xs font-medium text-amber-600 dark:text-amber-400 uppercase tracking-wider">Pending Audit</p>
+            <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{stats.pendingCount}</p>
           </CardContent>
         </Card>
-        <Card className="bg-gray-900/60 border-emerald-500/20">
+        <Card className="glass-card border-emerald-500/25">
           <CardContent className="p-4">
-            <p className="text-xs font-medium text-emerald-400 uppercase tracking-wider">Resolved</p>
-            <p className="text-2xl font-bold text-white mt-1">{stats.resolvedCount}</p>
+            <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Resolved</p>
+            <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{stats.resolvedCount}</p>
           </CardContent>
         </Card>
-        <Card className="bg-gray-900/60 border-rose-500/20">
+        <Card className="glass-card border-rose-500/25">
           <CardContent className="p-4">
-            <p className="text-xs font-medium text-rose-400 uppercase tracking-wider">Adversarial</p>
-            <p className="text-2xl font-bold text-white mt-1">{stats.adversarialCount}</p>
+            <p className="text-xs font-medium text-rose-600 dark:text-rose-400 uppercase tracking-wider">Adversarial</p>
+            <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{stats.adversarialCount}</p>
           </CardContent>
         </Card>
-        <Card className="bg-gray-900/60 border-blue-500/20">
+        <Card className="glass-card border-[var(--glass-border-strong)]">
           <CardContent className="p-4">
-            <p className="text-xs font-medium text-blue-400 uppercase tracking-wider">Overridden</p>
-            <p className="text-2xl font-bold text-white mt-1">{stats.overrideCount}</p>
+            <p className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wider">Overridden</p>
+            <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{stats.overrideCount}</p>
           </CardContent>
         </Card>
-        <Card className="bg-gray-900/60 border-gray-500/20">
+        <Card className="glass-card">
           <CardContent className="p-4">
-            <p className="text-xs font-medium text-gray-400 uppercase tracking-wider">Dismissed</p>
-            <p className="text-2xl font-bold text-white mt-1">{stats.dismissedCount}</p>
+            <p className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">Dismissed</p>
+            <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{stats.dismissedCount}</p>
           </CardContent>
         </Card>
-        <Card className="bg-gray-900/60 border-purple-500/20">
+        <Card className="glass-card border-[var(--glass-border-strong)]">
           <CardContent className="p-4">
-            <p className="text-xs font-medium text-purple-400 uppercase tracking-wider">Divergent Duals</p>
-            <p className="text-2xl font-bold text-white mt-1">{stats.divergentCount}</p>
+            <p className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wider">Divergent Duals</p>
+            <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{stats.divergentCount}</p>
           </CardContent>
         </Card>
       </div>
 
       {/* Main Table Card with Controls */}
-      <Card className="border-gray-800 bg-gray-900/80">
-        <CardHeader className="border-b border-gray-800 pb-4">
+      <Card className="glass-card">
+        <CardHeader className="border-b border-[var(--glass-border)] pb-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             {/* Status Tabs */}
-            <div className="flex items-center space-x-1 bg-gray-950/60 p-1 rounded-lg border border-gray-800">
+            <div className="flex items-center space-x-1 glass-surface p-1 rounded-lg border border-[var(--glass-border)]">
               <button
                 onClick={() => {
                   setActiveTab('pending');
@@ -286,8 +286,8 @@ export default function AdminReviewQueuePage() {
                 }}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
                   activeTab === 'pending'
-                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                    : 'text-gray-400 hover:text-white'
+                    ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 Pending Review ({stats.pendingCount})
@@ -299,8 +299,8 @@ export default function AdminReviewQueuePage() {
                 }}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
                   activeTab === 'resolved'
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                    : 'text-gray-400 hover:text-white'
+                    ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 Resolved ({stats.resolvedCount})
@@ -312,8 +312,8 @@ export default function AdminReviewQueuePage() {
                 }}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
                   activeTab === 'all'
-                    ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
-                    : 'text-gray-400 hover:text-white'
+                    ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-xs'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 All Flagged
@@ -322,15 +322,15 @@ export default function AdminReviewQueuePage() {
 
             {/* Filter & Search Bar */}
             <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-1.5 bg-gray-950/60 border border-gray-800 rounded-lg px-2.5 py-1">
-                <Filter className="w-3.5 h-3.5 text-gray-400" />
+              <div className="flex items-center gap-1.5 glass-surface border border-[var(--glass-border)] rounded-lg px-2.5 py-1">
+                <Filter className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                 <select
                   value={filterType}
                   onChange={(e) => {
                     setFilterType(e.target.value);
                     setPage(1);
                   }}
-                  className="bg-transparent text-xs text-gray-200 border-none focus:outline-none cursor-pointer"
+                  className="bg-transparent text-xs text-[var(--text-primary)] border-none focus:outline-none cursor-pointer"
                 >
                   <option value="all">All Flag Types</option>
                   <option value="adversarial">Adversarial / Cheating</option>
@@ -340,7 +340,7 @@ export default function AdminReviewQueuePage() {
               </div>
 
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-2.5" />
+                <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-2.5" />
                 <input
                   type="text"
                   placeholder="Search role or category..."
@@ -349,7 +349,7 @@ export default function AdminReviewQueuePage() {
                     setSearch(e.target.value);
                     setPage(1);
                   }}
-                  className="bg-gray-950/60 border border-gray-800 rounded-lg pl-8 pr-3 py-1 text-xs text-gray-200 focus:border-emerald-500 focus:outline-none w-48"
+                  className="glass-surface border border-[var(--glass-border)] rounded-lg pl-8 pr-3 py-1 text-xs text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none w-48"
                 />
               </div>
             </div>
@@ -358,20 +358,20 @@ export default function AdminReviewQueuePage() {
 
         <CardContent className="p-0">
           {loading ? (
-            <div className="p-12 text-center text-gray-400">
-              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-400" />
+            <div className="p-12 text-center text-[var(--text-muted)]">
+              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-500" />
               Loading review queue sessions...
             </div>
           ) : queueItems.length === 0 ? (
-            <div className="p-12 text-center text-gray-400">
-              <CheckCircle className="w-10 h-10 text-emerald-400/50 mx-auto mb-2" />
-              <p className="text-sm font-medium text-gray-300">No sessions currently in this review queue</p>
-              <p className="text-xs text-gray-500 mt-1">All flagged sessions have been arbitrated and resolved.</p>
+            <div className="p-12 text-center text-[var(--text-muted)]">
+              <CheckCircle className="w-10 h-10 text-emerald-500/60 mx-auto mb-2" />
+              <p className="text-sm font-medium text-[var(--text-primary)]">No sessions currently in this review queue</p>
+              <p className="text-xs text-[var(--text-secondary)] mt-1">All flagged sessions have been arbitrated and resolved.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-gray-300">
-                <thead className="bg-gray-950/40 text-gray-400 uppercase tracking-wider text-[11px] border-b border-gray-800">
+              <table className="w-full text-left text-xs text-[var(--text-secondary)]">
+                <thead className="glass-surface-subtle text-[var(--text-muted)] uppercase tracking-wider text-[11px] border-b border-[var(--glass-border)]">
                   <tr>
                     <th className="py-3 px-4">Candidate</th>
                     <th className="py-3 px-4">Role & Track</th>
@@ -381,51 +381,51 @@ export default function AdminReviewQueuePage() {
                     <th className="py-3 px-4 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-800/60">
+                <tbody className="divide-y divide-[var(--glass-border)]">
                   {queueItems.map((item) => (
-                    <tr key={item.interviewId} className="hover:bg-gray-800/30 transition-colors">
+                    <tr key={item.interviewId} className="hover:bg-[var(--glass-hover)] transition-colors">
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-full bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold text-xs border border-emerald-500/20">
+                          <div className="w-7 h-7 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs border border-emerald-500/25">
                             {item.candidate.name?.charAt(0) || 'C'}
                           </div>
                           <div>
-                            <p className="font-semibold text-white">{item.candidate.name}</p>
-                            <p className="text-[11px] text-gray-400">{item.candidate.email}</p>
+                            <p className="font-semibold text-[var(--text-primary)]">{item.candidate.name}</p>
+                            <p className="text-[11px] text-[var(--text-muted)]">{item.candidate.email}</p>
                           </div>
                         </div>
                       </td>
                       <td className="py-3 px-4">
-                        <p className="font-medium text-gray-200">{item.role}</p>
-                        <p className="text-[11px] text-gray-400">
+                        <p className="font-medium text-[var(--text-primary)]">{item.role}</p>
+                        <p className="text-[11px] text-[var(--text-muted)]">
                           {item.category} • <span className="uppercase">{item.experienceLevel}</span>
                         </p>
                       </td>
                       <td className="py-3 px-4">
                         <div className="space-y-1">
                           {renderFlagBadge(item.flagType)}
-                          <p className="text-[11px] text-gray-400 line-clamp-1 max-w-xs">{item.flagReason}</p>
+                          <p className="text-[11px] text-[var(--text-muted)] line-clamp-1 max-w-xs">{item.flagReason}</p>
                         </div>
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex items-baseline gap-1">
-                          <span className="text-sm font-bold text-white">
+                          <span className="text-sm font-bold text-[var(--text-primary)]">
                             {item.overallScore !== null ? Number(item.overallScore).toFixed(1) : '—'}
                           </span>
-                          <span className="text-gray-500 text-[10px]">/ 10</span>
+                          <span className="text-[var(--text-muted)] text-[10px]">/ 10</span>
                         </div>
                         {item.hasDualEvaluation && item.dualAgreementLevel && (
-                          <p className="text-[10px] text-purple-400 mt-0.5">Dual: {item.dualAgreementLevel}</p>
+                          <p className="text-[10px] text-[var(--text-secondary)] mt-0.5">Dual: {item.dualAgreementLevel}</p>
                         )}
                       </td>
                       <td className="py-3 px-4">
                         {item.isResolved ? (
-                          <span className="inline-flex items-center gap-1 text-emerald-400 text-xs">
+                          <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 text-xs">
                             <CheckCircle className="w-3.5 h-3.5" />
                             {item.auditResolution?.actionTaken || 'Resolved'}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-amber-400 text-xs">
+                          <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 text-xs">
                             <AlertTriangle className="w-3.5 h-3.5" /> Pending Audit
                           </span>
                         )}
@@ -450,7 +450,7 @@ export default function AdminReviewQueuePage() {
 
           {/* Pagination */}
           {pagination.totalPages > 1 && (
-            <div className="flex items-center justify-between px-4 py-3 border-t border-gray-800 text-xs text-gray-400">
+            <div className="flex items-center justify-between px-4 py-3 border-t border-[var(--glass-border)] text-xs text-[var(--text-muted)]">
               <div>
                 Showing page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
               </div>
@@ -485,42 +485,42 @@ export default function AdminReviewQueuePage() {
         className="max-w-4xl"
       >
         {detailLoading || !sessionDetail ? (
-          <div className="p-8 text-center text-gray-400">
-            <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-400" />
+          <div className="p-8 text-center text-[var(--text-muted)]">
+            <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-500" />
             Loading session details and audit trail...
           </div>
         ) : (
           <div className="space-y-6">
             {/* Session Top Card */}
-            <div className="bg-gray-950/80 rounded-lg p-4 border border-gray-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="glass-surface-strong rounded-lg p-4 border border-[var(--glass-border)] flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
-                <p className="text-xs text-gray-400 uppercase tracking-wider">Candidate Session</p>
-                <h3 className="text-lg font-bold text-white">
+                <p className="text-xs text-[var(--text-muted)] uppercase tracking-wider">Candidate Session</p>
+                <h3 className="text-lg font-bold text-[var(--text-primary)]">
                   {sessionDetail.candidate.name} ({sessionDetail.candidate.email})
                 </h3>
-                <p className="text-xs text-gray-400 mt-1">
-                  Track: <span className="text-gray-200">{sessionDetail.interview.category}</span> • Role:{' '}
-                  <span className="text-gray-200">{sessionDetail.interview.role}</span> • Level:{' '}
-                  <span className="text-gray-200 uppercase">{sessionDetail.interview.experienceLevel}</span>
+                <p className="text-xs text-[var(--text-muted)] mt-1">
+                  Track: <span className="text-[var(--text-primary)]">{sessionDetail.interview.category}</span> • Role:{' '}
+                  <span className="text-[var(--text-primary)]">{sessionDetail.interview.role}</span> • Level:{' '}
+                  <span className="text-[var(--text-primary)] uppercase">{sessionDetail.interview.experienceLevel}</span>
                 </p>
               </div>
               <div className="flex items-center gap-3">
                 <div className="text-right">
-                  <p className="text-xs text-gray-400">Current AI Score</p>
-                  <p className="text-2xl font-bold text-emerald-400">
+                  <p className="text-xs text-[var(--text-muted)]">Current AI Score</p>
+                  <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
                     {sessionDetail.report?.overallScore !== undefined ? Number(sessionDetail.report.overallScore).toFixed(1) : '—'}
-                    <span className="text-xs text-gray-500 font-normal"> / 10</span>
+                    <span className="text-xs text-[var(--text-muted)] font-normal"> / 10</span>
                   </p>
                 </div>
               </div>
             </div>
 
             {/* Flag Trigger Details */}
-            <div className="bg-rose-950/20 border border-rose-500/20 rounded-lg p-3">
-              <p className="text-xs font-semibold text-rose-400 flex items-center gap-1.5 uppercase tracking-wide">
+            <div className="bg-rose-500/10 border border-rose-500/25 rounded-lg p-3">
+              <p className="text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1.5 uppercase tracking-wide">
                 <ShieldAlert className="w-4 h-4" /> Trigger Rationale:
               </p>
-              <p className="text-xs text-gray-200 mt-1">
+              <p className="text-xs text-[var(--text-primary)] mt-1">
                 {sessionDetail.interview.reviewReason || sessionDetail.report?.reviewReason || 'Flagged for human reviewer assessment.'}
               </p>
             </div>
@@ -528,22 +528,22 @@ export default function AdminReviewQueuePage() {
             {/* Flagged Questions List */}
             {sessionDetail.flaggedQuestions && sessionDetail.flaggedQuestions.length > 0 && (
               <div className="space-y-2">
-                <h4 className="text-xs font-semibold text-gray-300 uppercase tracking-wider flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5 text-blue-400" />
+                <h4 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5 text-[var(--text-primary)]" />
                   Flagged Candidate Answers ({sessionDetail.flaggedQuestions.length})
                 </h4>
                 <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
                   {sessionDetail.flaggedQuestions.map((q) => (
-                    <div key={q.questionNumber} className="bg-gray-950/60 p-3 rounded-lg border border-gray-800 text-xs">
+                    <div key={q.questionNumber} className="glass-surface-subtle p-3 rounded-lg border border-[var(--glass-border)] text-xs">
                       <div className="flex items-center justify-between mb-1">
-                        <span className="font-semibold text-white">Question {q.questionNumber}: {q.questionText}</span>
-                        <span className="font-bold text-amber-400">{q.score}/10</span>
+                        <span className="font-semibold text-[var(--text-primary)]">Question {q.questionNumber}: {q.questionText}</span>
+                        <span className="font-bold text-amber-600 dark:text-amber-400">{q.score}/10</span>
                       </div>
-                      <p className="text-gray-300 bg-gray-900/60 p-2 rounded border border-gray-800/80 italic font-mono text-[11px] line-clamp-3">
+                      <p className="text-[var(--text-secondary)] bg-[var(--glass-surface)] p-2 rounded border border-[var(--glass-border)] italic font-mono text-[11px] line-clamp-3">
                         "{q.answerText || 'No answer recorded'}"
                       </p>
                       {q.evaluationLimitations && q.evaluationLimitations.length > 0 && (
-                        <div className="mt-1 text-[11px] text-amber-400">
+                        <div className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
                           <strong>Limitations:</strong> {q.evaluationLimitations.join('; ')}
                         </div>
                       )}
@@ -555,23 +555,23 @@ export default function AdminReviewQueuePage() {
 
             {/* Dual Scorecard Divergence Comparison (if applicable) */}
             {sessionDetail.dualScorecard && sessionDetail.dualScorecard.hasDualEvaluation && (
-              <div className="bg-purple-950/20 border border-purple-500/20 rounded-lg p-3 space-y-2">
+              <div className="glass-surface-strong border border-[var(--glass-border-strong)] rounded-lg p-3 space-y-2">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-purple-300 flex items-center gap-1.5 uppercase tracking-wide">
+                  <p className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5 uppercase tracking-wide">
                     <Scale className="w-4 h-4" /> Dual Evaluation Variance
                   </p>
-                  <span className="text-xs px-2 py-0.5 rounded font-bold bg-purple-500/20 text-purple-300">
+                  <span className="text-xs px-2 py-0.5 rounded font-bold bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]">
                     {sessionDetail.dualScorecard.overallComparison.agreementLevel} (Δ {sessionDetail.dualScorecard.overallComparison.variance})
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-4 text-xs">
                   <div>
-                    <span className="text-gray-400">AI Overall Score:</span>{' '}
-                    <span className="font-bold text-white">{sessionDetail.dualScorecard.overallComparison.aiOverallScore}/10</span>
+                    <span className="text-[var(--text-muted)]">AI Overall Score:</span>{' '}
+                    <span className="font-bold text-[var(--text-primary)]">{sessionDetail.dualScorecard.overallComparison.aiOverallScore}/10</span>
                   </div>
                   <div>
-                    <span className="text-gray-400">Human Expert Score:</span>{' '}
-                    <span className="font-bold text-white">{sessionDetail.dualScorecard.overallComparison.humanOverallScore}/10</span>
+                    <span className="text-[var(--text-muted)]">Human Expert Score:</span>{' '}
+                    <span className="font-bold text-[var(--text-primary)]">{sessionDetail.dualScorecard.overallComparison.humanOverallScore}/10</span>
                   </div>
                 </div>
               </div>
@@ -580,26 +580,26 @@ export default function AdminReviewQueuePage() {
             {/* Audit History Log */}
             {sessionDetail.auditLogs && sessionDetail.auditLogs.length > 0 && (
               <div className="space-y-2">
-                <h4 className="text-xs font-semibold text-gray-300 uppercase tracking-wider flex items-center gap-1.5">
-                  <History className="w-3.5 h-3.5 text-gray-400" />
+                <h4 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider flex items-center gap-1.5">
+                  <History className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                   Audit Trail & Decision History ({sessionDetail.auditLogs.length})
                 </h4>
                 <div className="space-y-1.5 max-h-36 overflow-y-auto">
                   {sessionDetail.auditLogs.map((log) => (
-                    <div key={log.id} className="bg-gray-950/40 p-2.5 rounded border border-gray-800 text-xs flex items-start justify-between">
+                    <div key={log.id} className="glass-surface-subtle p-2.5 rounded border border-[var(--glass-border)] text-xs flex items-start justify-between">
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-emerald-400">{log.action}</span>
-                          <span className="text-[10px] text-gray-500 font-mono">[{log.reason_code}]</span>
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400">{log.action}</span>
+                          <span className="text-[10px] text-[var(--text-muted)] font-mono">[{log.reason_code}]</span>
                           {log.adjusted_score !== null && (
-                            <span className="text-[11px] text-gray-300">
-                              (Score: {log.original_score ?? '—'} → <strong className="text-white">{log.adjusted_score}</strong>)
+                            <span className="text-[11px] text-[var(--text-secondary)]">
+                              (Score: {log.original_score ?? '—'} → <strong className="text-[var(--text-primary)]">{log.adjusted_score}</strong>)
                             </span>
                           )}
                         </div>
-                        <p className="text-gray-300 text-[11px] mt-0.5">{log.reviewer_notes}</p>
+                        <p className="text-[var(--text-secondary)] text-[11px] mt-0.5">{log.reviewer_notes}</p>
                       </div>
-                      <div className="text-right text-[10px] text-gray-500 shrink-0 ml-2">
+                      <div className="text-right text-[10px] text-[var(--text-muted)] shrink-0 ml-2">
                         <p>{log.reviewer_email || 'Admin'}</p>
                         <p>{new Date(log.created_at).toLocaleDateString()}</p>
                       </div>
@@ -610,22 +610,22 @@ export default function AdminReviewQueuePage() {
             )}
 
             {/* Resolution Action Form */}
-            <form onSubmit={handleSubmitResolution} className="border-t border-gray-800 pt-4 space-y-4">
-              <h4 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                <Edit3 className="w-3.5 h-3.5 text-emerald-400" />
+            <form onSubmit={handleSubmitResolution} className="border-t border-[var(--glass-border)] pt-4 space-y-4">
+              <h4 className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-1.5">
+                <Edit3 className="w-3.5 h-3.5 text-emerald-500" />
                 Submit Audit Determination
               </h4>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Decision Action Selector */}
                 <div>
-                  <label className="block text-xs font-medium text-gray-300 mb-1">
+                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                     Audit Decision Action *
                   </label>
                   <select
                     value={resolveAction}
                     onChange={(e) => setResolveAction(e.target.value)}
-                    className="w-full bg-gray-950 border border-gray-800 rounded-lg p-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                    className="input-field !p-2 !text-xs"
                   >
                     <option value="OVERRIDE_SCORE">OVERRIDE_SCORE — Calibrate & Adjust Score</option>
                     <option value="CONFIRM_ADVERSARIAL">CONFIRM_ADVERSARIAL — Confirm Cheating / Injection</option>
@@ -636,13 +636,13 @@ export default function AdminReviewQueuePage() {
 
                 {/* Reason Code */}
                 <div>
-                  <label className="block text-xs font-medium text-gray-300 mb-1">
+                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                     Reason Code *
                   </label>
                   <select
                     value={reasonCode}
                     onChange={(e) => setReasonCode(e.target.value)}
-                    className="w-full bg-gray-950 border border-gray-800 rounded-lg p-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                    className="input-field !p-2 !text-xs"
                   >
                     <option value="SCORING_CALIBRATION">SCORING_CALIBRATION — AI Score Too Lenient/Harsh</option>
                     <option value="PROMPT_INJECTION_CONFIRMED">PROMPT_INJECTION_CONFIRMED — Malicious Answer Pattern</option>
@@ -656,9 +656,9 @@ export default function AdminReviewQueuePage() {
 
               {/* Dynamic Adjusted Score & Question Number when OVERRIDE_SCORE */}
               {resolveAction === 'OVERRIDE_SCORE' && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-950/60 p-3 rounded-lg border border-gray-800">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 glass-surface-subtle p-3 rounded-lg border border-[var(--glass-border)]">
                   <div>
-                    <label className="block text-xs font-medium text-gray-300 mb-1">
+                    <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                       Adjusted Score (0.0 – 10.0) *
                     </label>
                     <input
@@ -669,11 +669,11 @@ export default function AdminReviewQueuePage() {
                       value={adjustedScore}
                       onChange={(e) => setAdjustedScore(e.target.value)}
                       placeholder="e.g. 7.5"
-                      className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                      className="input-field !p-2 !text-xs"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-300 mb-1">
+                    <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                       Target Question Number (Optional)
                     </label>
                     <input
@@ -682,7 +682,7 @@ export default function AdminReviewQueuePage() {
                       value={targetQuestionNumber}
                       onChange={(e) => setTargetQuestionNumber(e.target.value)}
                       placeholder="Leave blank for entire session"
-                      className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                      className="input-field !p-2 !text-xs"
                     />
                   </div>
                 </div>
@@ -690,7 +690,7 @@ export default function AdminReviewQueuePage() {
 
               {/* Reviewer Notes (Mandatory) */}
               <div>
-                <label className="block text-xs font-medium text-gray-300 mb-1">
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Reviewer Audit Rationale Notes (Mandatory, min 10 chars) *
                 </label>
                 <textarea
@@ -698,7 +698,7 @@ export default function AdminReviewQueuePage() {
                   value={reviewerNotes}
                   onChange={(e) => setReviewerNotes(e.target.value)}
                   placeholder="Detail the technical rationale for this determination. This record is immutable and stored in the security audit trail."
-                  className="w-full bg-gray-950 border border-gray-800 rounded-lg p-2.5 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                  className="input-field !p-2.5 !text-xs"
                 />
               </div>
 

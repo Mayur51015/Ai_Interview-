@@ -157,9 +157,9 @@ export default function AdminUsersPage() {
   const headerActions = (
     <Link
       to="/admin/dashboard"
-      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-[#172033] dark:text-white hover:bg-surface-50 transition-colors shadow-2xs"
+      className="glass-button px-3.5 py-2 text-xs font-semibold"
     >
-      <LayoutDashboard className="w-3.5 h-3.5 text-[#2563EB]" />
+      <LayoutDashboard className="w-3.5 h-3.5 text-[var(--text-primary)]" />
       <span>Control Center</span>
     </Link>
   );
@@ -173,30 +173,30 @@ export default function AdminUsersPage() {
       />
 
       {/* Filter and Search Bar */}
-      <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-5 shadow-2xs space-y-4">
+      <div className="glass-card p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
             <input
               type="text"
               placeholder="Search by email, name, or ID..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 rounded-xl border border-surface-200 dark:border-surface-700 text-xs text-[#172033] dark:text-white bg-surface-50 dark:bg-surface-800 focus:outline-none focus:border-[#2563EB]"
+              className="input-field !pl-9 !pr-3 !py-2 !text-xs"
             />
           </div>
 
           <div className="flex items-center gap-2 overflow-x-auto">
             {/* Canonical Role Filter */}
-            <div className="flex items-center gap-1 bg-surface-100 dark:bg-surface-800 p-1 rounded-xl text-xs font-medium border border-surface-200 dark:border-surface-700">
+            <div className="flex items-center gap-1 glass-surface p-1 rounded-xl text-xs font-medium border border-[var(--glass-border)]">
               {['ALL', 'Candidate', 'Recruiter', 'Admin'].map((r) => (
                 <button
                   key={r}
                   onClick={() => setRoleFilter(r)}
                   className={`px-3 py-1.5 rounded-lg transition-colors ${
                     roleFilter === r
-                      ? 'bg-white dark:bg-surface-700 text-[#172033] dark:text-white shadow-2xs font-bold'
-                      : 'text-[#64748B] hover:text-[#172033] dark:hover:text-surface-200'
+                      ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-2xs font-bold'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {r}
@@ -208,7 +208,7 @@ export default function AdminUsersPage() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 text-xs font-semibold text-[#172033] dark:text-white focus:outline-none"
+              className="input-field !w-auto !px-3 !py-2 !text-xs font-semibold"
             >
               <option value="ALL">All Statuses</option>
               <option value="active">Active</option>
@@ -218,10 +218,10 @@ export default function AdminUsersPage() {
         </div>
 
         {/* Users Table */}
-        <div className="overflow-x-auto border border-surface-200 dark:border-surface-800 rounded-xl">
+        <div className="overflow-x-auto border border-[var(--glass-border)] rounded-xl">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-surface-50/70 dark:bg-surface-800/60 border-b border-surface-200 dark:border-surface-800 text-[11px] font-semibold text-[#64748B] dark:text-surface-400">
+              <tr className="glass-surface-subtle border-b border-[var(--glass-border)] text-[11px] font-semibold text-[var(--text-muted)]">
                 <th className="py-3 px-4">User Identity</th>
                 <th className="py-3 px-4">Canonical Roles</th>
                 <th className="py-3 px-4">Account Status</th>
@@ -259,13 +259,13 @@ export default function AdminUsersPage() {
                           <img
                             src={
                               u.avatar_url ||
-                              `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=2563EB&color=fff&bold=true`
+                              `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=171717&color=fff&bold=true`
                             }
                             alt={displayName}
                             className="w-8 h-8 rounded-full object-cover border border-surface-200 dark:border-surface-700"
                           />
                           <div>
-                            <span className="font-bold text-[#172033] dark:text-white block">
+                            <span className="font-bold text-[var(--text-primary)] block">
                               {displayName}
                             </span>
                             <span className="text-[11px] text-slate-400 block font-mono">
@@ -282,10 +282,10 @@ export default function AdminUsersPage() {
                               key={i}
                               className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
                                 r === 'Admin' || r === 'Super Admin'
-                                  ? 'bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200/50'
+                                  ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border border-[var(--glass-border-strong)]'
                                   : r === 'Recruiter'
-                                  ? 'bg-blue-50 text-[#1E3A5F] dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/50'
-                                  : 'bg-surface-100 text-[#64748B] dark:bg-surface-800 dark:text-surface-300 border border-surface-200'
+                                  ? 'bg-[var(--glass-surface-strong)] text-[var(--text-primary)] border border-[var(--glass-border-strong)]'
+                                  : 'bg-[var(--glass-surface)] text-[var(--text-muted)] border border-[var(--glass-border)]'
                               }`}
                             >
                               {r}
@@ -298,8 +298,8 @@ export default function AdminUsersPage() {
                         <span
                           className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                             u.status === 'active'
-                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/50'
-                              : 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/50'
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
+                              : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30'
                           }`}
                         >
                           <span
@@ -314,20 +314,20 @@ export default function AdminUsersPage() {
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
                               u.recruiter_status === 'verified'
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/50'
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
                                 : u.recruiter_status === 'pending'
-                                ? 'bg-amber-50 text-amber-700 border border-amber-200/50'
-                                : 'bg-slate-100 text-slate-600'
+                                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'
+                                : 'bg-[var(--glass-surface)] text-[var(--text-muted)] border border-[var(--glass-border)]'
                             }`}
                           >
                             {u.recruiter_status}
                           </span>
                         ) : (
-                          <span className="text-slate-400">—</span>
+                          <span className="text-[var(--text-muted)]">—</span>
                         )}
                       </td>
 
-                      <td className="py-3.5 px-4 text-[#64748B] dark:text-surface-400 whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-[var(--text-muted)] whitespace-nowrap">
                         {new Date(u.created_at).toLocaleDateString('en-US', {
                           month: 'short',
                           day: 'numeric',
@@ -340,7 +340,7 @@ export default function AdminUsersPage() {
                           <button
                             type="button"
                             onClick={() => setInspectUser(u)}
-                            className="p-1.5 rounded-lg border border-surface-200 dark:border-surface-700 text-[#64748B] hover:text-[#2563EB] hover:bg-surface-50 transition-colors"
+                            className="glass-button p-1.5"
                             title="Inspect User Dossier"
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -396,13 +396,13 @@ export default function AdminUsersPage() {
         </div>
 
         {/* Pagination Footer */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 text-xs text-[#64748B]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 text-xs text-[var(--text-muted)]">
           <div className="flex items-center gap-2">
             <span>Showing</span>
             <select
               value={rowsPerPage}
               onChange={(e) => setRowsPerPage(Number(e.target.value))}
-              className="border border-surface-200 dark:border-surface-700 rounded px-1.5 py-0.5 text-xs bg-white dark:bg-surface-800 text-[#172033] dark:text-white"
+              className="border border-[var(--glass-border)] rounded px-1.5 py-0.5 text-xs bg-[var(--glass-surface)] text-[var(--text-primary)]"
             >
               <option value={10}>10</option>
               <option value={20}>20</option>
@@ -421,7 +421,7 @@ export default function AdminUsersPage() {
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
-            <span className="w-6 h-6 rounded bg-[#2563EB] text-white flex items-center justify-center font-semibold text-xs">
+            <span className="w-6 h-6 rounded bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] flex items-center justify-center font-semibold text-xs">
               {currentPage}
             </span>
             <button
@@ -439,76 +439,76 @@ export default function AdminUsersPage() {
       {/* User Dossier Drawer */}
       {inspectUser && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-end p-0">
-          <div className="w-full max-w-lg h-full bg-white dark:bg-surface-900 shadow-2xl p-6 flex flex-col justify-between overflow-y-auto animate-slide-left border-l border-surface-200 dark:border-surface-800 space-y-5">
+          <div className="w-full max-w-lg h-full glass-surface-strong shadow-2xl p-6 flex flex-col justify-between overflow-y-auto animate-slide-left border-l border-[var(--glass-border)] space-y-5">
             <div>
-              <div className="flex items-start justify-between pb-4 border-b border-surface-200 dark:border-surface-800">
+              <div className="flex items-start justify-between pb-4 border-b border-[var(--glass-border)]">
                 <div className="flex items-center gap-3">
                   <img
                     src={
                       inspectUser.avatar_url ||
-                      `https://ui-avatars.com/api/?name=${encodeURIComponent(inspectUser.first_name || inspectUser.email)}&background=2563EB&color=fff&bold=true`
+                      `https://ui-avatars.com/api/?name=${encodeURIComponent(inspectUser.first_name || inspectUser.email)}&background=171717&color=fff&bold=true`
                     }
                     alt={inspectUser.email}
-                    className="w-12 h-12 rounded-2xl object-cover border border-surface-200"
+                    className="w-12 h-12 rounded-2xl object-cover border border-[var(--glass-border)]"
                   />
                   <div>
-                    <h2 className="text-base font-bold text-[#172033] dark:text-white">
+                    <h2 className="text-base font-bold text-[var(--text-primary)]">
                       {inspectUser.first_name} {inspectUser.last_name}
                     </h2>
-                    <p className="text-xs text-[#64748B] dark:text-surface-400 font-mono">
+                    <p className="text-xs text-[var(--text-muted)] font-mono">
                       {inspectUser.email}
                     </p>
                   </div>
                 </div>
                 <button
                   onClick={() => setInspectUser(null)}
-                  className="p-1.5 rounded-lg hover:bg-surface-100 text-slate-400"
+                  className="p-1.5 rounded-lg hover:bg-[var(--glass-hover)] text-[var(--text-muted)]"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               <div className="my-4 space-y-3 text-xs">
-                <div className="p-3 bg-surface-50 dark:bg-surface-800/60 rounded-xl space-y-1">
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                <div className="p-3 glass-surface-subtle rounded-xl space-y-1">
+                  <p className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
                     UUID Identifier
                   </p>
-                  <p className="font-mono text-xs text-[#172033] dark:text-white break-all">
+                  <p className="font-mono text-xs text-[var(--text-primary)] break-all">
                     {inspectUser.id}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
-                  <div className="p-3 bg-surface-50 dark:bg-surface-800/60 rounded-xl">
-                    <p className="text-[11px] font-semibold text-slate-500">Status</p>
-                    <p className="text-sm font-bold text-[#172033] dark:text-white capitalize mt-0.5">
+                  <div className="p-3 glass-surface-subtle rounded-xl">
+                    <p className="text-[11px] font-semibold text-[var(--text-muted)]">Status</p>
+                    <p className="text-sm font-bold text-[var(--text-primary)] capitalize mt-0.5">
                       {inspectUser.status}
                     </p>
                   </div>
-                  <div className="p-3 bg-surface-50 dark:bg-surface-800/60 rounded-xl">
-                    <p className="text-[11px] font-semibold text-slate-500">Recruiter Status</p>
-                    <p className="text-sm font-bold text-[#172033] dark:text-white capitalize mt-0.5">
+                  <div className="p-3 glass-surface-subtle rounded-xl">
+                    <p className="text-[11px] font-semibold text-[var(--text-muted)]">Recruiter Status</p>
+                    <p className="text-sm font-bold text-[var(--text-primary)] capitalize mt-0.5">
                       {inspectUser.recruiter_status || 'None'}
                     </p>
                   </div>
                 </div>
 
-                <div className="p-3 bg-surface-50 dark:bg-surface-800/60 rounded-xl space-y-1">
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                <div className="p-3 glass-surface-subtle rounded-xl space-y-1">
+                  <p className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
                     Headline / Bio
                   </p>
-                  <p className="text-slate-700 dark:text-surface-300">
+                  <p className="text-[var(--text-secondary)]">
                     {inspectUser.headline || 'No professional headline specified.'}
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="pt-4 border-t border-surface-200 dark:border-surface-800 flex items-center justify-end">
+            <div className="pt-4 border-t border-[var(--glass-border)] flex items-center justify-end">
               <button
                 type="button"
                 onClick={() => setInspectUser(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold border border-surface-200 text-[#64748B] hover:bg-surface-50"
+                className="glass-button px-4 py-2 text-xs font-semibold"
               >
                 Close Dossier
               </button>
@@ -520,23 +520,23 @@ export default function AdminUsersPage() {
       {/* Strongly Guarded Permanent User Deletion Modal */}
       {deleteModalUser && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-surface-900 rounded-2xl p-6 w-full max-w-lg shadow-2xl border border-rose-200 dark:border-rose-900/60 space-y-4 animate-scale-in">
+          <div className="glass-surface-strong rounded-2xl p-6 w-full max-w-lg shadow-2xl border border-rose-500/30 space-y-4 animate-scale-in">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-2.5 text-rose-600">
                 <AlertTriangle className="w-5 h-5 shrink-0" />
-                <h3 className="text-base font-bold text-[#172033] dark:text-white">
+                <h3 className="text-base font-bold text-[var(--text-primary)]">
                   Permanent Account Deletion Workflow
                 </h3>
               </div>
               <button
                 onClick={() => setDeleteModalUser(null)}
-                className="p-1 rounded-lg text-slate-400 hover:bg-surface-100"
+                className="p-1 rounded-lg text-[var(--text-muted)] hover:bg-[var(--glass-hover)]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-3.5 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 rounded-xl text-xs text-rose-900 dark:text-rose-200 space-y-1">
+            <div className="p-3.5 bg-rose-500/10 border border-rose-500/25 rounded-xl text-xs text-rose-700 dark:text-rose-200 space-y-1">
               <p className="font-bold">CAUTION: This operation cannot be undone.</p>
               <p>
                 Deleting <strong>{deleteModalUser.email}</strong> will permanently remove all associated relational records in MySQL, MongoDB interview documents, Supabase Auth identity, and stored resumes.
@@ -544,13 +544,13 @@ export default function AdminUsersPage() {
             </div>
 
             {loadingPreview ? (
-              <div className="p-6 text-center text-xs text-[#64748B] flex items-center justify-center gap-2">
-                <Loader2 className="w-4 h-4 animate-spin text-[#2563EB]" />
+              <div className="p-6 text-center text-xs text-[var(--text-muted)] flex items-center justify-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin text-[var(--text-primary)]" />
                 <span>Calculating dependency footprint across databases...</span>
               </div>
             ) : deletePreview ? (
-              <div className="p-3 rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-50 text-xs space-y-1 text-[#64748B]">
-                <p className="font-bold text-[#172033] dark:text-white">Calculated Records Footprint:</p>
+              <div className="p-3 rounded-xl border border-[var(--glass-border)] glass-surface-subtle text-xs space-y-1 text-[var(--text-muted)]">
+                <p className="font-bold text-[var(--text-primary)]">Calculated Records Footprint:</p>
                 <div className="grid grid-cols-2 gap-2 text-[11px] pt-1">
                   <div>MySQL Profile & Files: {deletePreview.mysqlRecordsCount || 0}</div>
                   <div>MongoDB Interview Logs: {deletePreview.mongoRecordsCount || 0}</div>
@@ -562,7 +562,7 @@ export default function AdminUsersPage() {
 
             <div className="space-y-3 pt-2 text-xs">
               <div>
-                <label className="block text-xs font-semibold text-[#172033] dark:text-white mb-1">
+                <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1">
                   Type <strong>DELETE USER PERMANENTLY</strong> to confirm:
                 </label>
                 <input
@@ -570,16 +570,16 @@ export default function AdminUsersPage() {
                   placeholder="DELETE USER PERMANENTLY"
                   value={confirmPhrase}
                   onChange={(e) => setConfirmPhrase(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-rose-300 font-mono text-xs text-rose-600 focus:outline-none focus:ring-1 focus:ring-rose-500"
+                  className="input-field !border-rose-500/40 font-mono !text-xs text-rose-600 focus:!border-rose-500"
                 />
               </div>
 
-              <label className="flex items-start gap-2 cursor-pointer text-[#64748B]">
+              <label className="flex items-start gap-2 cursor-pointer text-[var(--text-muted)]">
                 <input
                   type="checkbox"
                   checked={deleteAcknowledged}
                   onChange={(e) => setDeleteAcknowledged(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-300 text-rose-600 focus:ring-0 cursor-pointer"
+                  className="mt-0.5 rounded border-[var(--glass-border-strong)] accent-rose-600 focus:ring-0 cursor-pointer"
                 />
                 <span>
                   I understand that this user and all linked data will be wiped permanently, an immutable audit event will be logged with my administrator identity, and this action is irreversible.
@@ -587,11 +587,11 @@ export default function AdminUsersPage() {
               </label>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-surface-200">
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--glass-border)]">
               <button
                 type="button"
                 onClick={() => setDeleteModalUser(null)}
-                className="px-4 py-2 rounded-xl text-xs font-medium text-[#64748B] hover:bg-surface-100"
+                className="glass-button px-4 py-2 text-xs font-medium"
               >
                 Cancel
               </button>

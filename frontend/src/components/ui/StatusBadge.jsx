@@ -1,13 +1,14 @@
 /**
- * Standardized Enterprise Status Badge Component
+ * Standardized Obsidian Glass Status Badge Component
+ * Preserves semantic status hues (success/warning/error) while rendering role/draft badges monolithically.
  */
 export default function StatusBadge({ status, size = 'sm', className = '' }) {
   const norm = String(status || '').toLowerCase().trim();
 
   let config = {
     label: status || 'Unknown',
-    bg: 'bg-surface-100 text-[#64748B] border-surface-200 dark:bg-surface-800 dark:text-surface-300 dark:border-surface-700',
-    dot: 'bg-surface-400',
+    bg: 'bg-[var(--glass-surface-subtle)] text-[var(--text-secondary)] border-[var(--glass-border)]',
+    dot: 'bg-[var(--text-muted)]',
   };
 
   switch (norm) {
@@ -20,8 +21,8 @@ export default function StatusBadge({ status, size = 'sm', className = '' }) {
     case 'success':
       config = {
         label: norm === 'verified' ? 'Verified' : norm === 'online' ? 'Online' : norm.charAt(0).toUpperCase() + norm.slice(1),
-        bg: 'bg-emerald-50 text-[#16A34A] border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800',
-        dot: 'bg-[#16A34A]',
+        bg: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/25 dark:text-emerald-300',
+        dot: 'bg-emerald-500',
       };
       break;
 
@@ -33,8 +34,8 @@ export default function StatusBadge({ status, size = 'sm', className = '' }) {
     case 'reviewing':
       config = {
         label: norm === 'pending_verification' ? 'Pending Review' : norm.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
-        bg: 'bg-amber-50 text-[#D97706] border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800',
-        dot: 'bg-[#D97706]',
+        bg: 'bg-amber-500/10 text-amber-700 border-amber-500/25 dark:text-amber-300',
+        dot: 'bg-amber-500',
       };
       break;
 
@@ -45,8 +46,8 @@ export default function StatusBadge({ status, size = 'sm', className = '' }) {
     case 'error':
       config = {
         label: norm.charAt(0).toUpperCase() + norm.slice(1),
-        bg: 'bg-red-50 text-[#DC2626] border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800',
-        dot: 'bg-[#DC2626]',
+        bg: 'bg-red-500/10 text-red-700 border-red-500/25 dark:text-red-300',
+        dot: 'bg-red-500',
       };
       break;
 
@@ -55,8 +56,8 @@ export default function StatusBadge({ status, size = 'sm', className = '' }) {
     case 'draft':
       config = {
         label: norm.charAt(0).toUpperCase() + norm.slice(1),
-        bg: 'bg-surface-100 text-[#64748B] border-surface-200 dark:bg-surface-800 dark:text-surface-300 dark:border-surface-700',
-        dot: 'bg-surface-400',
+        bg: 'bg-[var(--glass-surface-subtle)] text-[var(--text-muted)] border-[var(--glass-border)]',
+        dot: 'bg-[var(--text-muted)]',
       };
       break;
 
@@ -64,25 +65,25 @@ export default function StatusBadge({ status, size = 'sm', className = '' }) {
     case 'super admin':
       config = {
         label: norm.toUpperCase(),
-        bg: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800',
-        dot: 'bg-purple-500',
+        bg: 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent',
+        dot: 'bg-current',
       };
       break;
 
     case 'recruiter':
       config = {
         label: 'RECRUITER',
-        bg: 'bg-blue-50 text-[#2563EB] border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800',
-        dot: 'bg-[#2563EB]',
+        bg: 'bg-[var(--glass-hover)] text-[var(--text-primary)] border-[var(--glass-border-strong)]',
+        dot: 'bg-[var(--text-primary)]',
       };
       break;
 
     case 'fresher':
     case 'candidate':
       config = {
-        label: 'FRESHER',
-        bg: 'bg-[#1E3A5F]/10 text-[#1E3A5F] border-[#1E3A5F]/20 dark:bg-primary-950/50 dark:text-primary-300 dark:border-primary-800',
-        dot: 'bg-[#1E3A5F]',
+        label: 'CANDIDATE',
+        bg: 'bg-[var(--glass-surface)] text-[var(--text-secondary)] border-[var(--glass-border)]',
+        dot: 'bg-[var(--text-secondary)]',
       };
       break;
 
@@ -95,11 +96,10 @@ export default function StatusBadge({ status, size = 'sm', className = '' }) {
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 font-medium rounded-md border tracking-wide ${config.bg} ${sizeClasses} ${className}`}
+      className={`inline-flex items-center gap-1.5 font-medium rounded-full border tracking-wide ${config.bg} ${sizeClasses} ${className}`}
     >
       <span className={`w-1.5 h-1.5 rounded-full ${config.dot}`} />
-      {config.label}
+      <span>{config.label}</span>
     </span>
   );
 }
-

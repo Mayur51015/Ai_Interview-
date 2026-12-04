@@ -39,34 +39,34 @@ export default function ForgotPasswordPage() {
           <div className="flex items-center justify-between mb-6">
             <Link
               to="/login"
-              className="inline-flex items-center text-sm text-surface-400 hover:text-white transition-colors"
+              className="inline-flex items-center text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
             >
               <HiOutlineArrowLeft className="mr-1.5" /> Back to Login
             </Link>
             <MaViLogo size="sm" showWordmark to="/" />
           </div>
 
-          <h2 className="text-2xl font-display font-bold text-white mb-2">Reset Password</h2>
-          <p className="text-sm text-surface-400 mb-6">
+          <h2 className="text-2xl font-display font-bold text-[var(--text-primary)] mb-2">Reset Password</h2>
+          <p className="text-sm text-[var(--text-secondary)] mb-6">
             Enter your account email to receive a secure password reset link.
           </p>
 
           {sent ? (
-            <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-center">
-              <HiOutlineMail className="text-3xl text-emerald-400 mx-auto mb-2" />
-              <p className="text-sm text-emerald-300 font-medium">Check your inbox</p>
-              <p className="text-xs text-surface-400 mt-1">
-                We sent instructions to <span className="text-white font-medium">{email}</span>.
+            <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-center">
+              <HiOutlineMail className="text-3xl text-emerald-600 dark:text-emerald-400 mx-auto mb-2" />
+              <p className="text-sm text-emerald-700 dark:text-emerald-300 font-medium">Check your inbox</p>
+              <p className="text-xs text-[var(--text-secondary)] mt-1">
+                We sent instructions to <span className="text-[var(--text-primary)] font-medium">{email}</span>.
               </p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-surface-300 mb-1.5">
+                <label className="block text-sm font-medium text-[var(--text-secondary)] mb-1.5">
                   Email Address
                 </label>
                 <div className="relative">
-                  <HiOutlineMail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-surface-500 text-lg" />
+                  <HiOutlineMail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] text-lg" />
                   <input
                     type="email"
                     required

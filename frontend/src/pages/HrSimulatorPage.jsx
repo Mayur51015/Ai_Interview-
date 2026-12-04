@@ -343,7 +343,7 @@ export default function HrSimulatorPage() {
   const renderSetup = () => (
     <div className="max-w-6xl mx-auto space-y-8 animate-fade-in pb-16">
       {/* Top Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-surface-200 dark:border-surface-800 pb-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--glass-border)] pb-6">
         <div>
           <div className="flex items-center gap-2 mb-2">
             <Badge variant="primary" size="sm">
@@ -363,12 +363,12 @@ export default function HrSimulatorPage() {
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex bg-surface-100 dark:bg-surface-800 p-1 rounded-xl self-start">
+        <div className="flex glass-surface p-1 rounded-xl self-start">
           <button
             onClick={() => setActiveTab('new_session')}
             className={`px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all ${
               activeTab === 'new_session'
-                ? 'bg-white dark:bg-surface-900 text-surface-900 dark:text-white shadow-sm'
+                ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-sm'
                 : 'text-surface-600 dark:text-surface-400 hover:text-surface-900'
             }`}
           >
@@ -381,7 +381,7 @@ export default function HrSimulatorPage() {
             }}
             className={`flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all ${
               activeTab === 'history'
-                ? 'bg-white dark:bg-surface-900 text-surface-900 dark:text-white shadow-sm'
+                ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-sm'
                 : 'text-surface-600 dark:text-surface-400 hover:text-surface-900'
             }`}
           >
@@ -413,7 +413,7 @@ export default function HrSimulatorPage() {
                     value={role}
                     onChange={(e) => setRole(e.target.value)}
                     placeholder="e.g. Full Stack Engineer, Product Manager"
-                    className="w-full px-4 py-2.5 rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-surface-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    className="input-field"
                   />
                   {/* Preset Pills */}
                   <div className="flex flex-wrap gap-2 mt-2">
@@ -489,7 +489,7 @@ export default function HrSimulatorPage() {
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-surface-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    className="input-field"
                   >
                     {COMPETENCY_OPTIONS.map((opt) => (
                       <option key={opt.id} value={opt.id}>
@@ -500,13 +500,13 @@ export default function HrSimulatorPage() {
                 </div>
 
                 {/* Resume Context Integration Checkbox */}
-                <div className="flex items-start gap-3 p-4 rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-50 dark:bg-surface-900/50">
+                <div className="flex items-start gap-3 p-4 rounded-xl border border-[var(--glass-border)] glass-surface-subtle">
                   <input
                     type="checkbox"
                     id="useResumeCheck"
                     checked={useResume}
                     onChange={(e) => setUseResume(e.target.checked)}
-                    className="mt-1 h-4 w-4 rounded border-surface-300 text-primary-600 focus:ring-primary-500 cursor-pointer"
+                    className="mt-1 h-4 w-4 rounded border-[var(--glass-border-strong)] accent-[var(--btn-primary-bg)] focus:ring-neutral-500/40 cursor-pointer"
                   />
                   <div>
                     <label
@@ -550,7 +550,7 @@ export default function HrSimulatorPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="p-3 rounded-lg bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700">
+                <div className="p-3 rounded-lg glass-surface-subtle border border-[var(--glass-border)]">
                   <div className="flex items-center gap-2 font-semibold text-xs text-surface-900 dark:text-white">
                     <span className="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-900/60 text-primary-700 dark:text-primary-300 flex items-center justify-center text-xs">
                       S
@@ -562,7 +562,7 @@ export default function HrSimulatorPage() {
                   </p>
                 </div>
 
-                <div className="p-3 rounded-lg bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700">
+                <div className="p-3 rounded-lg glass-surface-subtle border border-[var(--glass-border)]">
                   <div className="flex items-center gap-2 font-semibold text-xs text-surface-900 dark:text-white">
                     <span className="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-900/60 text-primary-700 dark:text-primary-300 flex items-center justify-center text-xs">
                       T
@@ -574,7 +574,7 @@ export default function HrSimulatorPage() {
                   </p>
                 </div>
 
-                <div className="p-3 rounded-lg bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700">
+                <div className="p-3 rounded-lg glass-surface-subtle border border-[var(--glass-border)]">
                   <div className="flex items-center gap-2 font-semibold text-xs text-surface-900 dark:text-white">
                     <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-xs">
                       A
@@ -586,9 +586,9 @@ export default function HrSimulatorPage() {
                   </p>
                 </div>
 
-                <div className="p-3 rounded-lg bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700">
+                <div className="p-3 rounded-lg glass-surface-subtle border border-[var(--glass-border)]">
                   <div className="flex items-center gap-2 font-semibold text-xs text-surface-900 dark:text-white">
-                    <span className="w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 flex items-center justify-center text-xs">
+                    <span className="w-5 h-5 rounded-full bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border)] flex items-center justify-center text-xs">
                       R
                     </span>
                     Result (20%)
@@ -722,7 +722,7 @@ export default function HrSimulatorPage() {
   const renderActive = () => (
     <div className="max-w-6xl mx-auto space-y-6 animate-fade-in pb-16">
       {/* Active Room Top Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 shadow-sm">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl glass-card">
         <div className="flex items-center gap-3">
           <Badge variant="primary" dot size="sm">
             Live HR Simulator
@@ -819,7 +819,7 @@ export default function HrSimulatorPage() {
                 value={answerText}
                 onChange={(e) => setAnswerText(e.target.value)}
                 placeholder="In my previous project at..., the situation was... I personally took action by... As a result, we achieved..."
-                className="w-full p-4 rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/80 text-surface-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 transition-all font-sans"
+                className="input-field !p-4 transition-all font-sans"
               />
 
               {/* Action Buttons */}
@@ -905,8 +905,8 @@ export default function HrSimulatorPage() {
                 </div>
 
                 {/* Coaching Note */}
-                <div className="p-3 rounded-lg bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 text-xs text-surface-700 dark:text-surface-300">
-                  <p className="font-semibold text-surface-900 dark:text-white mb-1">
+                <div className="p-3 rounded-lg glass-surface-subtle border border-[var(--glass-border)] text-xs text-[var(--text-secondary)]">
+                  <p className="font-semibold text-[var(--text-primary)] mb-1">
                     AI Coach Observation:
                   </p>
                   <p>{lastEvaluation.feedback}</p>
@@ -1011,7 +1011,7 @@ export default function HrSimulatorPage() {
     return (
       <div className="max-w-5xl mx-auto space-y-8 animate-fade-in pb-20">
         {/* Header Banner */}
-        <div className="p-8 rounded-2xl border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 shadow-sm text-center relative overflow-hidden">
+        <div className="p-8 rounded-2xl glass-card-strong text-center relative overflow-hidden">
           <div className="inline-flex items-center gap-2 mb-3">
             <Badge variant={badgeInfo.variant} size="md">
               {badgeInfo.label}
@@ -1122,7 +1122,7 @@ export default function HrSimulatorPage() {
                 </div>
                 <div className="w-full h-2 bg-surface-100 dark:bg-surface-800 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-indigo-600 rounded-full transition-all duration-500"
+                    className="h-full bg-[var(--btn-primary-bg)] rounded-full transition-all duration-500"
                     style={{ width: `${comp.score}%` }}
                   />
                 </div>
@@ -1227,7 +1227,7 @@ export default function HrSimulatorPage() {
   };
 
   return (
-    <div className="min-h-screen bg-surface-50 dark:bg-surface-950 p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-[var(--bg-primary)] p-4 sm:p-6 lg:p-8">
       {state === STATES.SETUP && renderSetup()}
       {state === STATES.ACTIVE && renderActive()}
       {state === STATES.COMPLETE && renderComplete()}

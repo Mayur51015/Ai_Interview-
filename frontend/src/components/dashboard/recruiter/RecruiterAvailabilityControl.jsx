@@ -39,22 +39,22 @@ export default function RecruiterAvailabilityControl({
   };
 
   return (
-    <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-5 shadow-2xs space-y-3">
+    <div className="glass-card p-5 space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#172033] dark:text-white">
+          <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
             Interviewer Status
           </span>
-          {loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2563EB]" />}
+          {loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--text-primary)]" />}
         </div>
 
         <span
           className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
             currentStatus === 'ONLINE'
-              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/50'
+              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
               : currentStatus === 'BUSY'
-              ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/50'
-              : 'bg-surface-100 text-[#64748B] dark:bg-surface-800 dark:text-surface-400 border border-surface-200'
+              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'
+              : 'bg-[var(--glass-surface)] text-[var(--text-muted)] border border-[var(--glass-border)]'
           }`}
         >
           <span
@@ -79,10 +79,10 @@ export default function RecruiterAvailabilityControl({
           onClick={() => handleUpdate('ONLINE')}
           className={`py-2 px-2.5 rounded-xl font-semibold border transition-all text-center flex flex-col items-center gap-1 ${
             currentStatus === 'ONLINE'
-              ? 'bg-emerald-50 border-emerald-300 text-emerald-800 dark:bg-emerald-950/50 dark:border-emerald-700 shadow-2xs ring-1 ring-emerald-400'
+              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 shadow-2xs ring-1 ring-emerald-500/40'
               : !isVerified
-              ? 'bg-surface-50 text-slate-300 border-surface-200 cursor-not-allowed opacity-60'
-              : 'bg-white dark:bg-surface-800 border-surface-200 dark:border-surface-700 text-[#172033] hover:border-emerald-300'
+              ? 'bg-[var(--glass-surface)] text-[var(--text-muted)] border-[var(--glass-border)] cursor-not-allowed opacity-60'
+              : 'glass-surface border-[var(--glass-border)] text-[var(--text-primary)] hover:border-emerald-500/40'
           }`}
           title={!isVerified ? 'Verification required to accept live matches' : 'Available for live candidate matching'}
         >
@@ -97,8 +97,8 @@ export default function RecruiterAvailabilityControl({
           onClick={() => handleUpdate('BUSY')}
           className={`py-2 px-2.5 rounded-xl font-semibold border transition-all text-center flex flex-col items-center gap-1 ${
             currentStatus === 'BUSY'
-              ? 'bg-amber-50 border-amber-300 text-amber-800 dark:bg-amber-950/50 dark:border-amber-700 shadow-2xs ring-1 ring-amber-400'
-              : 'bg-white dark:bg-surface-800 border-surface-200 dark:border-surface-700 text-[#172033] hover:border-amber-300'
+              ? 'bg-amber-500/15 border-amber-500/40 text-amber-700 dark:text-amber-300 shadow-2xs ring-1 ring-amber-500/40'
+              : 'glass-surface border-[var(--glass-border)] text-[var(--text-primary)] hover:border-amber-500/40'
           }`}
           title="In an interview or reviewing evaluations"
         >
@@ -113,8 +113,8 @@ export default function RecruiterAvailabilityControl({
           onClick={() => handleUpdate('OFFLINE')}
           className={`py-2 px-2.5 rounded-xl font-semibold border transition-all text-center flex flex-col items-center gap-1 ${
             currentStatus === 'OFFLINE'
-              ? 'bg-slate-100 border-slate-300 text-slate-800 dark:bg-surface-800 dark:border-slate-600 shadow-2xs ring-1 ring-slate-400'
-              : 'bg-white dark:bg-surface-800 border-surface-200 dark:border-surface-700 text-[#172033] hover:border-slate-300'
+              ? 'glass-surface-strong border-[var(--glass-border-strong)] text-[var(--text-primary)] shadow-2xs ring-1 ring-[var(--glass-border-strong)]'
+              : 'glass-surface border-[var(--glass-border)] text-[var(--text-primary)] hover:border-[var(--glass-border-strong)]'
           }`}
           title="Not accepting new interview sessions"
         >
@@ -123,7 +123,7 @@ export default function RecruiterAvailabilityControl({
         </button>
       </div>
 
-      <p className="text-[11px] text-[#64748B] dark:text-surface-400">
+      <p className="text-[11px] text-[var(--text-muted)]">
         {currentStatus === 'ONLINE'
           ? 'You are active in the live connect pool and can receive candidate mock requests.'
           : currentStatus === 'BUSY'

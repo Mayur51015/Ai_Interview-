@@ -98,13 +98,13 @@ export default function AdminExpertInterviewersPage() {
   return (
     <div className="space-y-6 pb-12">
       {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-2xl bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 shadow-sm">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-2xl glass-card">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-extrabold text-surface-900 dark:text-white">
               Expert Interviewer Verification Queue
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] text-[var(--text-primary)]">
               Admin Governance
             </span>
           </div>
@@ -149,12 +149,12 @@ export default function AdminExpertInterviewersPage() {
           value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1); }}
           placeholder="Search by name, email, designation, or company..."
-          className="w-full pl-10 pr-4 py-2 text-xs bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-none"
+          className="input-field !pl-10 !pr-4 !py-2 !text-xs"
         />
       </div>
 
       {/* Queue Table */}
-      <Card className="border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 rounded-2xl overflow-hidden shadow-sm">
+      <Card className="glass-card rounded-2xl overflow-hidden">
         <CardContent className="p-0">
           {loading ? (
             <div className="p-8 space-y-3">
@@ -280,7 +280,7 @@ export default function AdminExpertInterviewersPage() {
                     href={selectedInterviewer.linkedinUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-xs font-semibold text-blue-600 hover:underline inline-flex items-center gap-1 pt-1"
+                    className="text-xs font-semibold text-[var(--text-primary)] hover:underline inline-flex items-center gap-1 pt-1"
                   >
                     <ExternalLink className="w-3 h-3" /> View LinkedIn Profile
                   </a>
@@ -296,7 +296,7 @@ export default function AdminExpertInterviewersPage() {
                 </span>
                 <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
                   selectedInterviewer.careerTrack === 'TECHNICAL'
-                    ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300'
+                    ? 'bg-[var(--glass-surface-strong)] text-[var(--text-primary)] border border-[var(--glass-border)]'
                     : 'bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300'
                 }`}>
                   {selectedInterviewer.careerTrack || 'TECHNICAL'}
@@ -320,7 +320,7 @@ export default function AdminExpertInterviewersPage() {
                   {selectedInterviewer.modalities.map((mod) => (
                     <span
                       key={mod}
-                      className="px-2 py-0.5 rounded text-xs bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 font-semibold border border-purple-200 dark:border-purple-800"
+                      className="px-2 py-0.5 rounded text-xs bg-[var(--glass-hover)] text-[var(--text-primary)] font-semibold border border-[var(--glass-border)]"
                     >
                       {mod.replace(/_/g, ' ')}
                     </span>
@@ -393,7 +393,7 @@ export default function AdminExpertInterviewersPage() {
                 value={adminNotes}
                 onChange={(e) => setAdminNotes(e.target.value)}
                 placeholder="Notes on verification checks, company email verification, or reason if rejecting/suspending..."
-                className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                className="input-field !px-3 !py-2 !text-xs"
               />
             </div>
 

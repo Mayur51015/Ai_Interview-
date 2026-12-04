@@ -33,17 +33,17 @@ function formatTimeAgo(dateString) {
 function getNotificationIcon(type) {
   switch (type) {
     case 'interview_offer':
-      return <HiOutlineSparkles className="w-5 h-5 text-indigo-500" />;
+      return <HiOutlineSparkles className="w-5 h-5 text-[var(--text-primary)]" />;
     case 'interview_accepted':
       return <HiOutlineVideoCamera className="w-5 h-5 text-emerald-500" />;
     case 'recruiter_verified':
       return <HiOutlineCheckCircle className="w-5 h-5 text-emerald-500" />;
     case 'recruiter_rejected':
-      return <HiOutlineExclamationCircle className="w-5 h-5 text-rose-500" />;
+      return <HiOutlineExclamationCircle className="w-5 h-5 text-red-500" />;
     case 'evaluation_ready':
-      return <HiOutlineDocumentText className="w-5 h-5 text-primary-500" />;
+      return <HiOutlineDocumentText className="w-5 h-5 text-[var(--text-primary)]" />;
     default:
-      return <HiOutlineBell className="w-5 h-5 text-surface-400" />;
+      return <HiOutlineBell className="w-5 h-5 text-[var(--text-muted)]" />;
   }
 }
 
@@ -120,7 +120,7 @@ export default function NotificationBell() {
           <div
             className={`${
               t.visible ? 'animate-enter' : 'animate-leave'
-            } max-w-md w-full bg-white dark:bg-surface-900 shadow-xl rounded-xl pointer-events-auto flex ring-1 ring-black/5 dark:ring-white/10 p-4 border border-surface-200 dark:border-surface-800`}
+            } max-w-md w-full glass-surface-strong rounded-2xl pointer-events-auto flex p-4`}
             onClick={() => {
               toast.dismiss(t.id);
               if (newNotif.link) navigate(newNotif.link);
@@ -130,10 +130,10 @@ export default function NotificationBell() {
               {getNotificationIcon(newNotif.type)}
             </div>
             <div className="ml-3 flex-1">
-              <p className="text-sm font-semibold text-surface-900 dark:text-white">
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
                 {newNotif.title}
               </p>
-              <p className="mt-1 text-xs text-surface-500 dark:text-surface-400">
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
                 {newNotif.message}
               </p>
             </div>
@@ -212,13 +212,14 @@ export default function NotificationBell() {
     <div className="relative" ref={dropdownRef}>
       {/* Bell Trigger Button */}
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 rounded-lg text-surface-600 dark:text-surface-300 hover:text-surface-900 dark:hover:text-white hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors focus:outline-none"
+        className="relative p-2 rounded-xl glass-surface text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-hover)] transition-colors focus:outline-none"
         aria-label="View Notifications"
       >
         <HiOutlineBell className="w-5 h-5" />
         {unreadCount > 0 && (
-          <span className="absolute top-1 right-1 flex items-center justify-center min-w-[1.125rem] h-[1.125rem] px-1 text-[10px] font-bold text-white bg-accent-600 rounded-full ring-2 ring-white dark:ring-surface-950 animate-pulse">
+          <span className="absolute -top-1 -right-1 flex items-center justify-center min-w-[1.125rem] h-[1.125rem] px-1 text-[10px] font-bold bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] rounded-full">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
@@ -226,23 +227,24 @@ export default function NotificationBell() {
 
       {/* Dropdown Card */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-surface-900 rounded-2xl shadow-2xl border border-surface-200 dark:border-surface-800 overflow-hidden z-50 animate-scale-in">
+        <div className="absolute right-0 mt-2 w-80 sm:w-96 glass-surface-strong rounded-2xl overflow-hidden z-50 animate-scale-in">
           {/* Header */}
-          <div className="p-4 border-b border-surface-200 dark:border-surface-800 flex items-center justify-between">
+          <div className="p-4 border-b border-[var(--glass-border)] flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <h3 className="font-semibold text-surface-900 dark:text-white text-sm">
+              <h3 className="font-semibold text-[var(--text-primary)] text-sm">
                 Notifications
               </h3>
               {unreadCount > 0 && (
-                <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-accent-100 text-accent-700 dark:bg-accent-950/60 dark:text-accent-300">
+                <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border)]">
                   {unreadCount} new
                 </span>
               )}
             </div>
             {unreadCount > 0 && (
               <button
+                type="button"
                 onClick={handleMarkAllAsRead}
-                className="text-xs font-medium text-accent-600 dark:text-accent-400 hover:underline"
+                className="text-xs font-medium text-[var(--text-primary)] hover:underline"
               >
                 Mark all read
               </button>
@@ -250,23 +252,25 @@ export default function NotificationBell() {
           </div>
 
           {/* Filter Bar */}
-          <div className="px-4 py-2 bg-surface-50 dark:bg-surface-800/50 border-b border-surface-200 dark:border-surface-800 flex gap-2">
+          <div className="px-4 py-2 glass-surface-subtle border-b border-[var(--glass-border)] flex gap-2">
             <button
+              type="button"
               onClick={() => setFilterUnread(false)}
               className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-colors ${
                 !filterUnread
-                  ? 'bg-white dark:bg-surface-800 text-surface-900 dark:text-white shadow-xs font-semibold'
-                  : 'text-surface-500 hover:text-surface-700 dark:hover:text-surface-300'
+                  ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] font-semibold'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               All ({notifications.length})
             </button>
             <button
+              type="button"
               onClick={() => setFilterUnread(true)}
               className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-colors ${
                 filterUnread
-                  ? 'bg-white dark:bg-surface-800 text-surface-900 dark:text-white shadow-xs font-semibold'
-                  : 'text-surface-500 hover:text-surface-700 dark:hover:text-surface-300'
+                  ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] font-semibold'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               Unread ({unreadCount})
@@ -274,13 +278,13 @@ export default function NotificationBell() {
           </div>
 
           {/* Notifications List */}
-          <div className="max-h-96 overflow-y-auto divide-y divide-surface-100 dark:divide-surface-800/60">
+          <div className="max-h-96 overflow-y-auto divide-y divide-[var(--glass-border)]">
             {loading && notifications.length === 0 ? (
-              <div className="p-8 text-center text-xs text-surface-400">
+              <div className="p-8 text-center text-xs text-[var(--text-muted)]">
                 Loading notifications...
               </div>
             ) : displayedNotifications.length === 0 ? (
-              <div className="p-8 text-center text-surface-400 text-xs">
+              <div className="p-8 text-center text-[var(--text-muted)] text-xs">
                 {filterUnread ? 'No unread notifications' : 'No notifications yet'}
               </div>
             ) : (
@@ -290,23 +294,23 @@ export default function NotificationBell() {
                   onClick={() => handleMarkAsRead(notif.id, notif.link)}
                   className={`p-3.5 flex items-start gap-3 cursor-pointer transition-colors relative group ${
                     notif.isRead
-                      ? 'bg-white dark:bg-surface-900 hover:bg-surface-50 dark:hover:bg-surface-800/40 opacity-80'
-                      : 'bg-primary-50/40 dark:bg-primary-950/20 hover:bg-primary-50/70 dark:hover:bg-primary-950/40'
+                      ? 'hover:bg-[var(--glass-hover)] opacity-75'
+                      : 'bg-[var(--glass-surface-subtle)] hover:bg-[var(--glass-hover)]'
                   }`}
                 >
-                  <div className="flex-shrink-0 mt-0.5 p-2 rounded-xl bg-surface-100 dark:bg-surface-800">
+                  <div className="flex-shrink-0 mt-0.5 p-2 rounded-xl glass-surface-subtle">
                     {getNotificationIcon(notif.type)}
                   </div>
                   <div className="flex-1 min-w-0 pr-4">
                     <div className="flex items-center justify-between gap-1">
-                      <p className={`text-xs ${notif.isRead ? 'font-medium text-surface-800 dark:text-surface-200' : 'font-bold text-surface-900 dark:text-white'}`}>
+                      <p className={`text-xs ${notif.isRead ? 'font-medium text-[var(--text-secondary)]' : 'font-bold text-[var(--text-primary)]'}`}>
                         {notif.title}
                       </p>
-                      <span className="text-[10px] text-surface-400 flex-shrink-0">
+                      <span className="text-[10px] text-[var(--text-muted)] flex-shrink-0">
                         {formatTimeAgo(notif.createdAt)}
                       </span>
                     </div>
-                    <p className="text-xs text-surface-500 dark:text-surface-400 mt-0.5 line-clamp-2">
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5 line-clamp-2">
                       {notif.message}
                     </p>
                   </div>
@@ -314,11 +318,12 @@ export default function NotificationBell() {
                   {/* Actions */}
                   <div className="flex items-center gap-1.5 self-center">
                     {!notif.isRead && (
-                      <span className="w-2 h-2 rounded-full bg-accent-600 dark:bg-accent-400" />
+                      <span className="w-2 h-2 rounded-full bg-[var(--text-primary)]" />
                     )}
                     <button
+                      type="button"
                       onClick={(e) => handleDelete(e, notif.id)}
-                      className="opacity-0 group-hover:opacity-100 p-1 text-surface-400 hover:text-rose-500 rounded transition-opacity"
+                      className="opacity-0 group-hover:opacity-100 p-1 text-[var(--text-muted)] hover:text-red-500 rounded transition-opacity"
                       aria-label="Delete notification"
                     >
                       <HiOutlineX className="w-3.5 h-3.5" />

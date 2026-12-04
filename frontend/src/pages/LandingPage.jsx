@@ -36,7 +36,7 @@ export default function LandingPage() {
   }, [location.hash]);
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] text-[#172033]">
+    <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
       {/* 2. Hero Section + Workspace Preview */}
       <HeroSection
         isAuthenticated={isAuthenticated}

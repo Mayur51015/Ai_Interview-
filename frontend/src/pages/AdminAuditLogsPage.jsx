@@ -129,7 +129,7 @@ export default function AdminAuditLogsPage() {
     }
     if (a.includes('STATUS') || a.includes('UPDATE') || a.includes('ROLE')) {
       return (
-        <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
+        <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-[var(--glass-surface-strong)] text-[var(--text-primary)] border border-[var(--glass-border-strong)]">
           {action}
         </span>
       );
@@ -163,7 +163,7 @@ export default function AdminAuditLogsPage() {
             </button>
             <button
               onClick={handleExportCSV}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-100 dark:bg-surface-800 hover:bg-surface-200 dark:hover:bg-surface-700 text-surface-800 dark:text-surface-200 text-xs font-medium border border-surface-200 dark:border-surface-700 transition shadow-xs"
+              className="glass-button px-3 py-1.5 text-xs font-medium"
             >
               <Download className="w-3.5 h-3.5" />
               Export CSV
@@ -173,7 +173,7 @@ export default function AdminAuditLogsPage() {
       />
 
       {/* Filter and Search Bar */}
-      <div className="bg-white dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 p-4 shadow-sm">
+      <div className="glass-card p-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           {/* Action Filter Selector */}
           <div className="flex items-center gap-2">
@@ -184,7 +184,7 @@ export default function AdminAuditLogsPage() {
                 setActionFilter(e.target.value);
                 setCurrentPage(1);
               }}
-              className="px-3 py-1.5 text-xs rounded-lg border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 text-surface-900 dark:text-surface-100 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+              className="input-field !w-auto !px-3 !py-1.5 !text-xs"
             >
               <option value="">All Administrative Actions</option>
               <option value="USER_STATUS_CHANGE">User Status Updates</option>
@@ -204,14 +204,14 @@ export default function AdminAuditLogsPage() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search actor email, action, resource, or IP address..."
-              className="w-full pl-9 pr-4 py-1.5 text-xs rounded-lg border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/60 text-surface-900 dark:text-surface-100 placeholder-surface-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition"
+              className="input-field !pl-9 !pr-4 !py-1.5 !text-xs"
             />
           </form>
         </div>
       </div>
 
       {/* Audit Logs Table */}
-      <div className="bg-white dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 shadow-sm overflow-hidden">
+      <div className="glass-card overflow-hidden">
         {loading ? (
           <div className="p-12 text-center">
             <RefreshCw className="w-8 h-8 text-primary-500 animate-spin mx-auto mb-3" />
@@ -349,7 +349,7 @@ export default function AdminAuditLogsPage() {
       {/* Audit Log JSON Inspection Modal */}
       {selectedLog && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-surface-900 rounded-2xl border border-surface-200 dark:border-surface-800 max-w-xl w-full shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[85vh]">
+          <div className="glass-surface-strong rounded-2xl border border-[var(--glass-border-strong)] max-w-xl w-full shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[85vh]">
             {/* Modal Header */}
             <div className="px-6 py-4 border-b border-surface-200 dark:border-surface-800 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">

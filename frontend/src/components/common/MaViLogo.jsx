@@ -80,17 +80,17 @@ export default function MaViLogo({
         <div className="flex flex-col min-w-0 leading-tight">
           <div className="flex items-baseline gap-1">
             <span
-              className={`font-display tracking-tight text-surface-900 dark:text-white ${currentSize.title}`}
+              className={`font-display tracking-tight text-[var(--text-primary)] ${currentSize.title}`}
             >
               MaVi
             </span>
-            <span className="font-display font-extrabold text-primary-600 dark:text-primary-400">
+            <span className="font-display font-extrabold text-[var(--text-secondary)]">
               AI
             </span>
           </div>
           {subtitle && (
             <span
-              className={`uppercase text-surface-500 dark:text-surface-400 truncate ${currentSize.sub}`}
+              className={`uppercase text-[var(--text-muted)] truncate ${currentSize.sub}`}
             >
               {subtitle}
             </span>

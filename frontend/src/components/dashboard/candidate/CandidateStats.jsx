@@ -12,11 +12,11 @@ export default function CandidateStats({ overview = {}, loading = false }) {
         {[1, 2, 3, 4].map((i) => (
           <div
             key={i}
-            className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-5 shadow-2xs animate-pulse"
+            className="glass-card p-5 animate-pulse"
           >
-            <div className="w-8 h-8 rounded-xl bg-surface-200 dark:bg-surface-800 mb-3" />
-            <div className="w-24 h-4 bg-surface-200 dark:bg-surface-800 rounded mb-2" />
-            <div className="w-16 h-7 bg-surface-200 dark:bg-surface-800 rounded" />
+            <div className="w-8 h-8 rounded-xl bg-[var(--glass-hover)] mb-3" />
+            <div className="w-24 h-4 bg-[var(--glass-hover)] rounded mb-2" />
+            <div className="w-16 h-7 bg-[var(--glass-hover)] rounded" />
           </div>
         ))}
       </div>
@@ -35,8 +35,8 @@ export default function CandidateStats({ overview = {}, loading = false }) {
       label: 'Completed AI Mocks',
       value: completedAiMocks,
       icon: BrainCircuit,
-      color: 'text-[#2563EB]',
-      bg: 'bg-blue-50 dark:bg-blue-950/50',
+      color: 'text-[var(--text-primary)]',
+      bg: 'bg-[var(--glass-hover)] border border-[var(--glass-border)]',
       hint: completedAiMocks === 0 ? 'Establish your baseline' : 'Evaluated sessions',
     },
     {
@@ -44,15 +44,15 @@ export default function CandidateStats({ overview = {}, loading = false }) {
       value: hasScore ? `${averageScore}%` : '—',
       icon: Award,
       color: 'text-emerald-600 dark:text-emerald-400',
-      bg: 'bg-emerald-50 dark:bg-emerald-950/50',
+      bg: 'bg-emerald-500/10 border border-emerald-500/20',
       hint: hasScore ? 'Authentic evaluation score' : 'No scored sessions yet',
     },
     {
       label: 'Practice Time',
       value: durationFormatted,
       icon: Clock,
-      color: 'text-indigo-600 dark:text-indigo-400',
-      bg: 'bg-indigo-50 dark:bg-indigo-950/50',
+      color: 'text-[var(--text-primary)]',
+      bg: 'bg-[var(--glass-hover)] border border-[var(--glass-border)]',
       hint: 'Recorded session duration',
     },
     {
@@ -60,7 +60,7 @@ export default function CandidateStats({ overview = {}, loading = false }) {
       value: `${currentStreak} ${currentStreak === 1 ? 'Day' : 'Days'}`,
       icon: Flame,
       color: 'text-amber-600 dark:text-amber-400',
-      bg: 'bg-amber-50 dark:bg-amber-950/50',
+      bg: 'bg-amber-500/10 border border-amber-500/20',
       hint: currentStreak > 0 ? 'Consistent practice' : 'Practice today to start',
     },
   ];
@@ -72,16 +72,16 @@ export default function CandidateStats({ overview = {}, loading = false }) {
         return (
           <div
             key={stat.label}
-            className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-5 shadow-2xs hover:border-surface-300 dark:hover:border-surface-700 transition-colors flex items-center justify-between"
+            className="glass-card-hover p-5 flex items-center justify-between"
           >
             <div>
-              <p className="text-xs font-medium text-[#64748B] dark:text-surface-400">
+              <p className="text-xs font-medium text-[var(--text-muted)]">
                 {stat.label}
               </p>
-              <p className="text-2xl font-bold text-[#172033] dark:text-white mt-1 tracking-tight">
+              <p className="text-2xl font-bold text-[var(--text-primary)] mt-1 tracking-tight">
                 {stat.value}
               </p>
-              <p className="text-[11px] text-[#94A3B8] dark:text-surface-500 mt-0.5">
+              <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
                 {stat.hint}
               </p>
             </div>

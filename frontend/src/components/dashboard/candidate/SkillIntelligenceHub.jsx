@@ -26,30 +26,30 @@ import toast from 'react-hot-toast';
 const STATUS_CONFIG = {
   MET: {
     label: 'Requirement Met',
-    bg: 'bg-emerald-50 dark:bg-emerald-950/30',
-    border: 'border-emerald-200 dark:border-emerald-800/40',
+    bg: 'bg-emerald-500/10',
+    border: 'border-emerald-500/25',
     text: 'text-emerald-700 dark:text-emerald-300',
     icon: CheckCircle2,
   },
   PARTIALLY_MET: {
     label: 'Partially Met',
-    bg: 'bg-amber-50 dark:bg-amber-950/30',
-    border: 'border-amber-200 dark:border-amber-800/40',
+    bg: 'bg-amber-500/10',
+    border: 'border-amber-500/25',
     text: 'text-amber-700 dark:text-amber-300',
     icon: Clock,
   },
   CRITICAL_GAP: {
     label: 'Critical Gap',
-    bg: 'bg-rose-50 dark:bg-rose-950/30',
-    border: 'border-rose-200 dark:border-rose-800/40',
+    bg: 'bg-rose-500/10',
+    border: 'border-rose-500/25',
     text: 'text-rose-700 dark:text-rose-300',
     icon: AlertTriangle,
   },
   UNASSESSED: {
     label: 'Unassessed',
-    bg: 'bg-slate-50 dark:bg-slate-800/40',
-    border: 'border-slate-200 dark:border-slate-700',
-    text: 'text-slate-600 dark:text-slate-400',
+    bg: 'bg-[var(--glass-surface-subtle)]',
+    border: 'border-[var(--glass-border)]',
+    text: 'text-[var(--text-muted)]',
     icon: Info,
   },
 };
@@ -59,25 +59,25 @@ const MODULE_ROUTING = {
     label: 'Launch Technical Mock',
     to: '/interview',
     icon: Video,
-    color: 'bg-blue-600 hover:bg-blue-700 text-white',
+    color: 'btn-primary',
   },
   technical_interview: {
     label: 'Launch Technical Mock',
     to: '/interview',
     icon: Video,
-    color: 'bg-indigo-600 hover:bg-indigo-700 text-white',
+    color: 'btn-primary',
   },
   hr_simulator: {
     label: 'Behavioral HR Simulator',
     to: '/hr-coach',
     icon: UserCheck,
-    color: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+    color: 'btn-primary',
   },
   resume_builder: {
     label: 'Optimize Resume ATS',
     to: '/resume',
     icon: FileText,
-    color: 'bg-purple-600 hover:bg-purple-700 text-white',
+    color: 'btn-primary',
   },
 };
 
@@ -220,17 +220,17 @@ export default function SkillIntelligenceHub() {
 
   if (loading && !profileData && !gapData && !error) {
     return (
-      <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 shadow-2xs space-y-4 animate-pulse">
+      <div className="glass-card p-6 space-y-4 animate-pulse">
         <div className="flex items-center justify-between">
-          <div className="w-56 h-6 bg-surface-200 dark:bg-surface-800 rounded-lg" />
-          <div className="w-32 h-8 bg-surface-200 dark:bg-surface-800 rounded-xl" />
+          <div className="w-56 h-6 bg-[var(--glass-hover)] rounded-lg" />
+          <div className="w-32 h-8 bg-[var(--glass-hover)] rounded-xl" />
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-20 bg-surface-100 dark:bg-surface-800/60 rounded-xl" />
+            <div key={i} className="h-20 bg-[var(--glass-surface-subtle)] rounded-xl" />
           ))}
         </div>
-        <div className="h-64 bg-surface-100 dark:bg-surface-800/40 rounded-xl" />
+        <div className="h-64 bg-[var(--glass-surface-subtle)] rounded-xl" />
       </div>
     );
   }
@@ -238,28 +238,28 @@ export default function SkillIntelligenceHub() {
   // Full-card Error State when no cached data exists
   if (!loading && !profileData && !gapData && error) {
     return (
-      <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-surface-200 dark:border-surface-800 pb-5">
+      <div className="glass-card p-5 sm:p-6 space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--glass-border)] pb-5">
           <div>
             <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
+              <div className="p-1.5 rounded-lg bg-[var(--glass-hover)] border border-[var(--glass-border)] text-[var(--text-primary)]">
                 <Sparkles className="w-5 h-5" />
               </div>
-              <h2 className="text-lg font-bold text-[#172033] dark:text-white tracking-tight">
+              <h2 className="text-lg font-bold text-[var(--text-primary)] tracking-tight">
                 ML-01 Skill Intelligence & Competency Engine
               </h2>
             </div>
-            <p className="text-xs text-[#64748B] dark:text-surface-400 mt-1 max-w-xl">
+            <p className="text-xs text-[var(--text-muted)] mt-1 max-w-xl">
               Multi-source evidence synthesis across your coding submissions, AI mock interviews, and resume ATS records.
             </p>
           </div>
           <div className="flex items-center gap-2.5">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Target Role:</span>
+            <span className="text-xs font-semibold text-[var(--text-muted)]">Target Role:</span>
             <select
               value={selectedRole}
               onChange={handleRoleChange}
               disabled={analyzing || loading}
-              className="text-xs font-semibold px-3 py-2 bg-surface-50 dark:bg-surface-800 border border-surface-300 dark:border-surface-700 rounded-xl text-[#172033] dark:text-white cursor-pointer shadow-2xs disabled:opacity-50"
+              className="input-field !w-auto text-xs font-semibold px-3 py-2 cursor-pointer"
             >
               {availableRoles.length > 0 ? (
                 availableRoles.map((r) => (
@@ -276,14 +276,14 @@ export default function SkillIntelligenceHub() {
 
         <div className={`p-6 sm:p-8 rounded-2xl border ${
           error.type === 'service_unavailable'
-            ? 'border-amber-200 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-950/20'
-            : 'border-rose-200 dark:border-rose-900/50 bg-rose-50/60 dark:bg-rose-950/20'
+            ? 'border-amber-500/30 bg-amber-500/10'
+            : 'border-rose-500/30 bg-rose-500/10'
         } text-center space-y-4`}>
           <div className="flex justify-center">
             <div className={`p-3 rounded-2xl ${
               error.type === 'service_unavailable'
-                ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400'
-                : 'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-400'
+                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
             }`}>
               {error.type === 'service_unavailable' ? (
                 <AlertTriangle className="w-8 h-8" />
@@ -293,16 +293,16 @@ export default function SkillIntelligenceHub() {
             </div>
           </div>
           <div className="max-w-md mx-auto space-y-1.5">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            <h3 className="text-base font-bold text-[var(--text-primary)]">
               {error.type === 'service_unavailable'
                 ? 'Skill Intelligence Engine Warming Up'
                 : 'Unable to Complete Skill Analysis'}
             </h3>
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               {error.message}
             </p>
             {error.type === 'service_unavailable' && (
-              <p className="text-2xs text-slate-500 dark:text-slate-400">
+              <p className="text-2xs text-[var(--text-muted)]">
                 The ML model embedding service is currently initializing or offline. Your mock interviews, coding assessments, and ATS records are safe and intact.
               </p>
             )}
@@ -311,14 +311,14 @@ export default function SkillIntelligenceHub() {
             <button
               onClick={handleReanalyze}
               disabled={analyzing}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 transition-colors shadow-2xs cursor-pointer"
+              className="btn-primary px-4 py-2.5 rounded-xl text-xs font-semibold cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${analyzing ? 'animate-spin' : ''}`} />
               <span>{analyzing ? 'Retrying Analysis...' : 'Retry Analysis Now'}</span>
             </button>
             <Link
               to="/interview"
-              className="inline-flex items-center gap-1 px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 bg-surface-100 dark:bg-surface-800 hover:bg-surface-200 dark:hover:bg-surface-700 transition-colors shadow-2xs"
+              className="glass-button px-4 py-2.5 rounded-xl text-xs font-semibold"
             >
               <span>Practice Mock Interview</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -347,31 +347,31 @@ export default function SkillIntelligenceHub() {
   });
 
   return (
-    <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-6">
+    <div className="glass-card p-5 sm:p-6 space-y-6">
       {/* 1. Header with Role Selection & Action Controls */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-surface-200 dark:border-surface-800 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--glass-border)] pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
+            <div className="p-1.5 rounded-lg bg-[var(--glass-hover)] border border-[var(--glass-border)] text-[var(--text-primary)]">
               <Sparkles className="w-5 h-5" />
             </div>
-            <h2 className="text-lg font-bold text-[#172033] dark:text-white tracking-tight">
+            <h2 className="text-lg font-bold text-[var(--text-primary)] tracking-tight">
               ML-01 Skill Intelligence & Competency Engine
             </h2>
           </div>
-          <p className="text-xs text-[#64748B] dark:text-surface-400 mt-1 max-w-xl">
+          <p className="text-xs text-[var(--text-muted)] mt-1 max-w-xl">
             Multi-source evidence synthesis across your coding submissions, AI mock interviews, and resume ATS records.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Target Role:</span>
+            <span className="text-xs font-semibold text-[var(--text-muted)]">Target Role:</span>
             <select
               value={selectedRole}
               onChange={handleRoleChange}
               disabled={analyzing || loading}
-              className="text-xs font-semibold px-3 py-2 bg-surface-50 dark:bg-surface-800 border border-surface-300 dark:border-surface-700 rounded-xl text-[#172033] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-2xs disabled:opacity-50"
+              className="input-field !w-auto text-xs font-semibold px-3 py-2 cursor-pointer"
             >
               {availableRoles.length > 0 ? (
                 availableRoles.map((r) => (
@@ -396,7 +396,7 @@ export default function SkillIntelligenceHub() {
           <button
             onClick={handleReanalyze}
             disabled={analyzing || loading}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 transition-colors shadow-2xs cursor-pointer disabled:cursor-not-allowed"
+            className="btn-primary px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:cursor-not-allowed"
             title="Recalculate competencies from latest platform records"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${analyzing ? 'animate-spin' : ''}`} />
@@ -407,7 +407,7 @@ export default function SkillIntelligenceHub() {
 
       {/* Inline Warning Banner if refresh failed while displaying cached data */}
       {error && (
-        <div className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-800/40 bg-amber-50 dark:bg-amber-950/30 flex items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-200">
+        <div className="p-3.5 rounded-xl border border-amber-500/25 bg-amber-500/10 flex items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-200">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
             <span>
@@ -424,7 +424,7 @@ export default function SkillIntelligenceHub() {
             </button>
             <button
               onClick={() => setError(null)}
-              className="text-2xs text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
+              className="text-2xs text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
             >
               Dismiss
             </button>
@@ -435,23 +435,23 @@ export default function SkillIntelligenceHub() {
       {/* 2. Top Metric Cards & Alignment Gauge */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         {/* Role Alignment Gauge Card */}
-        <div className="p-4 rounded-xl border border-blue-200 dark:border-blue-900/40 bg-gradient-to-br from-blue-50/60 to-indigo-50/30 dark:from-blue-950/20 dark:to-indigo-950/10 shadow-2xs space-y-2">
+        <div className="p-4 rounded-xl glass-surface-strong space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-blue-900 dark:text-blue-200">Role Alignment</span>
-            <Target className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <span className="text-xs font-semibold text-[var(--text-primary)]">Role Alignment</span>
+            <Target className="w-4 h-4 text-[var(--text-primary)]" />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black tracking-tight text-blue-700 dark:text-blue-300 font-mono">
+            <span className="text-2xl font-black tracking-tight text-[var(--text-primary)] font-mono">
               {roleAlignmentScore}%
             </span>
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <span className="text-[11px] font-semibold text-[var(--text-muted)]">
               {roleAlignmentScore >= 75 ? 'Role Ready' : roleAlignmentScore >= 50 ? 'Strong Foundation' : 'Growth Focus'}
             </span>
           </div>
-          <div className="w-full h-2 bg-blue-100 dark:bg-blue-950/60 rounded-full overflow-hidden">
+          <div className="w-full h-2 bg-[var(--glass-hover)] border border-[var(--glass-border)] rounded-full overflow-hidden">
             <div
               className={`h-full rounded-full transition-all duration-700 ${
-                roleAlignmentScore >= 75 ? 'bg-emerald-500' : roleAlignmentScore >= 50 ? 'bg-blue-600' : 'bg-amber-500'
+                roleAlignmentScore >= 75 ? 'bg-emerald-500' : roleAlignmentScore >= 50 ? 'bg-[var(--btn-primary-bg)]' : 'bg-amber-500'
               }`}
               style={{ width: `${Math.min(100, Math.max(5, roleAlignmentScore))}%` }}
             />
@@ -459,81 +459,81 @@ export default function SkillIntelligenceHub() {
         </div>
 
         {/* Demonstrated Competencies */}
-        <div className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-900/40 bg-emerald-50/40 dark:bg-emerald-950/20 shadow-2xs space-y-1">
+        <div className="p-4 rounded-xl border border-emerald-500/25 bg-emerald-500/10 shadow-2xs space-y-1">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-emerald-900 dark:text-emerald-200">Demonstrated</span>
+            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Demonstrated</span>
             <Award className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           </div>
           <p className="text-2xl font-black tracking-tight text-emerald-700 dark:text-emerald-300 font-mono">
             {profileData?.demonstratedCount ?? 0}
           </p>
-          <p className="text-[11px] text-emerald-800/80 dark:text-emerald-300/70">
+          <p className="text-[11px] text-emerald-700/80 dark:text-emerald-300/75">
             Backed by verified multi-source tests
           </p>
         </div>
 
         {/* Developing Skills */}
-        <div className="p-4 rounded-xl border border-indigo-200 dark:border-indigo-900/40 bg-indigo-50/40 dark:bg-indigo-950/20 shadow-2xs space-y-1">
+        <div className="p-4 rounded-xl glass-surface-subtle space-y-1">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-indigo-900 dark:text-indigo-200">Developing</span>
-            <TrendingUp className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <span className="text-xs font-semibold text-[var(--text-primary)]">Developing</span>
+            <TrendingUp className="w-4 h-4 text-[var(--text-secondary)]" />
           </div>
-          <p className="text-2xl font-black tracking-tight text-indigo-700 dark:text-indigo-300 font-mono">
+          <p className="text-2xl font-black tracking-tight text-[var(--text-primary)] font-mono">
             {profileData?.developingCount ?? 0}
           </p>
-          <p className="text-[11px] text-indigo-800/80 dark:text-indigo-300/70">
+          <p className="text-[11px] text-[var(--text-secondary)]">
             In progress across platform assessments & mocks
           </p>
         </div>
 
         {/* Critical Role Gaps */}
-        <div className="p-4 rounded-xl border border-rose-200 dark:border-rose-900/40 bg-rose-50/40 dark:bg-rose-950/20 shadow-2xs space-y-1">
+        <div className="p-4 rounded-xl border border-rose-500/25 bg-rose-500/10 shadow-2xs space-y-1">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-rose-900 dark:text-rose-200">Priority Gaps</span>
+            <span className="text-xs font-semibold text-rose-700 dark:text-rose-300">Priority Gaps</span>
             <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
           </div>
           <p className="text-2xl font-black tracking-tight text-rose-700 dark:text-rose-300 font-mono">
             {gapData?.gapBreakdown?.criticalGapsCount ?? 0}
           </p>
-          <p className="text-[11px] text-rose-800/80 dark:text-rose-300/70">
+          <p className="text-[11px] text-rose-700/80 dark:text-rose-300/75">
             Target role requirements to bridge
           </p>
         </div>
       </div>
 
       {/* 3. Evidence Sources Provenance Strip */}
-      <div className="p-3 bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700/60 rounded-xl flex flex-wrap items-center justify-between text-xs gap-3">
+      <div className="p-3 glass-surface-subtle rounded-xl flex flex-wrap items-center justify-between text-xs gap-3">
         <div className="flex items-center gap-4 flex-wrap">
-          <span className="font-semibold text-slate-700 dark:text-slate-300">Evidence Provenance:</span>
-          <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
-            <Code className="w-3.5 h-3.5 text-blue-500" />
+          <span className="font-semibold text-[var(--text-primary)]">Evidence Provenance:</span>
+          <div className="flex items-center gap-1.5 text-[var(--text-secondary)]">
+            <Code className="w-3.5 h-3.5 text-[var(--text-primary)]" />
             <span>{evidenceSummary.codingSubmissionsCount ?? 0} Code Submissions</span>
           </div>
-          <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
-            <Video className="w-3.5 h-3.5 text-indigo-500" />
+          <div className="flex items-center gap-1.5 text-[var(--text-secondary)]">
+            <Video className="w-3.5 h-3.5 text-[var(--text-primary)]" />
             <span>{evidenceSummary.interviewsCount ?? 0} Mock Interviews</span>
           </div>
-          <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
-            <FileText className="w-3.5 h-3.5 text-purple-500" />
+          <div className="flex items-center gap-1.5 text-[var(--text-secondary)]">
+            <FileText className="w-3.5 h-3.5 text-[var(--text-primary)]" />
             <span>{evidenceSummary.hasResume ? 'ATS Resume Parsed' : 'No Resume Uploaded'}</span>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
           <span>Overall Confidence:</span>
-          <span className="font-bold text-slate-700 dark:text-slate-300 font-mono">
+          <span className="font-bold text-[var(--text-primary)] font-mono">
             {Math.round((profileData?.overallConfidence || 0.8) * 100)}%
           </span>
         </div>
       </div>
 
       {/* 4. Tab Navigation */}
-      <div className="border-b border-surface-200 dark:border-surface-800 flex items-center gap-1 overflow-x-auto pb-px">
+      <div className="border-b border-[var(--glass-border)] flex items-center gap-1 overflow-x-auto pb-px">
         <button
           onClick={() => setActiveTab('gaps')}
           className={`px-4 py-2.5 text-xs font-bold rounded-t-xl transition-all cursor-pointer border-b-2 flex items-center gap-2 ${
             activeTab === 'gaps'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400 bg-blue-50/40 dark:bg-blue-950/20'
-              : 'border-transparent text-slate-600 dark:text-surface-400 hover:text-slate-900 dark:hover:text-white'
+              ? 'border-[var(--text-primary)] text-[var(--text-primary)] bg-[var(--glass-hover)]'
+              : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           <Target className="w-3.5 h-3.5" />
@@ -544,8 +544,8 @@ export default function SkillIntelligenceHub() {
           onClick={() => setActiveTab('recommendations')}
           className={`px-4 py-2.5 text-xs font-bold rounded-t-xl transition-all cursor-pointer border-b-2 flex items-center gap-2 ${
             activeTab === 'recommendations'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400 bg-blue-50/40 dark:bg-blue-950/20'
-              : 'border-transparent text-slate-600 dark:text-surface-400 hover:text-slate-900 dark:hover:text-white'
+              ? 'border-[var(--text-primary)] text-[var(--text-primary)] bg-[var(--glass-hover)]'
+              : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           <Zap className="w-3.5 h-3.5" />
@@ -556,8 +556,8 @@ export default function SkillIntelligenceHub() {
           onClick={() => setActiveTab('matrix')}
           className={`px-4 py-2.5 text-xs font-bold rounded-t-xl transition-all cursor-pointer border-b-2 flex items-center gap-2 ${
             activeTab === 'matrix'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400 bg-blue-50/40 dark:bg-blue-950/20'
-              : 'border-transparent text-slate-600 dark:text-surface-400 hover:text-slate-900 dark:hover:text-white'
+              ? 'border-[var(--text-primary)] text-[var(--text-primary)] bg-[var(--glass-hover)]'
+              : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           <Award className="w-3.5 h-3.5" />
@@ -568,8 +568,8 @@ export default function SkillIntelligenceHub() {
           onClick={() => setActiveTab('briefing')}
           className={`px-4 py-2.5 text-xs font-bold rounded-t-xl transition-all cursor-pointer border-b-2 flex items-center gap-2 ${
             activeTab === 'briefing'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400 bg-blue-50/40 dark:bg-blue-950/20'
-              : 'border-transparent text-slate-600 dark:text-surface-400 hover:text-slate-900 dark:hover:text-white'
+              ? 'border-[var(--text-primary)] text-[var(--text-primary)] bg-[var(--glass-hover)]'
+              : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           <Sparkles className="w-3.5 h-3.5" />
@@ -582,15 +582,15 @@ export default function SkillIntelligenceHub() {
       {/* TAB 1: ROLE GAP BREAKDOWN */}
       {activeTab === 'gaps' && (
         <div className="space-y-4 animate-fade-in">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Evaluating requirements for <strong>{selectedRole}</strong></span>
+          <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+            <span>Evaluating requirements for <strong className="text-[var(--text-primary)]">{selectedRole}</strong></span>
             <span>Target threshold: Core (75%), Important (65%)</span>
           </div>
 
           {evaluatedRequirements.length === 0 ? (
-            <div className="p-8 text-center border border-dashed border-surface-200 dark:border-surface-800 rounded-xl space-y-2">
-              <Target className="w-8 h-8 text-slate-400 mx-auto" />
-              <p className="text-xs text-slate-500">No role requirements found. Select another target role.</p>
+            <div className="p-8 text-center border border-dashed border-[var(--glass-border)] rounded-xl space-y-2">
+              <Target className="w-8 h-8 text-[var(--text-muted)] mx-auto" />
+              <p className="text-xs text-[var(--text-secondary)]">No role requirements found. Select another target role.</p>
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -607,16 +607,16 @@ export default function SkillIntelligenceHub() {
                   >
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-bold text-[#172033] dark:text-white">
+                        <span className="text-xs font-bold text-[var(--text-primary)]">
                           {req.canonicalName}
                         </span>
                         <span
                           className={`text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-wider ${
                             req.importance === 'CORE'
-                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
+                              ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
                               : req.importance === 'IMPORTANT'
-                              ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'
-                              : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                              ? 'bg-[var(--glass-hover)] text-[var(--text-primary)]'
+                              : 'bg-[var(--glass-surface-strong)] text-[var(--text-secondary)]'
                           }`}
                         >
                           {req.importance}
@@ -627,20 +627,20 @@ export default function SkillIntelligenceHub() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-                        <span>Candidate Proficiency: <strong className="font-mono text-slate-700 dark:text-slate-200">{candidateScore}%</strong></span>
-                        <span>Required: <strong className="font-mono text-slate-700 dark:text-slate-200">{requiredScore}%</strong></span>
+                      <div className="flex items-center gap-3 text-xs text-[var(--text-secondary)]">
+                        <span>Candidate Proficiency: <strong className="font-mono text-[var(--text-primary)]">{candidateScore}%</strong></span>
+                        <span>Required: <strong className="font-mono text-[var(--text-primary)]">{requiredScore}%</strong></span>
                         <span>Evidence items: <strong className="font-mono">{req.evidenceCount}</strong></span>
                       </div>
                     </div>
 
                     {/* Visual Progress Bar */}
                     <div className="w-full sm:w-44 space-y-1">
-                      <div className="flex justify-between text-[10px] text-slate-500 font-mono">
+                      <div className="flex justify-between text-[10px] text-[var(--text-muted)] font-mono">
                         <span>{candidateScore}%</span>
                         <span>Target: {requiredScore}%</span>
                       </div>
-                      <div className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                      <div className="w-full h-2 bg-[var(--glass-hover)] border border-[var(--glass-border)] rounded-full overflow-hidden">
                         <div
                           className={`h-full rounded-full ${
                             req.status === 'MET'
@@ -649,7 +649,7 @@ export default function SkillIntelligenceHub() {
                               ? 'bg-amber-500'
                               : req.status === 'CRITICAL_GAP'
                               ? 'bg-rose-500'
-                              : 'bg-slate-400'
+                              : 'bg-[var(--text-muted)]'
                           }`}
                           style={{ width: `${Math.min(100, Math.max(5, candidateScore))}%` }}
                         />
@@ -666,15 +666,15 @@ export default function SkillIntelligenceHub() {
       {/* TAB 2: PERSONALIZED ACTION PLAN */}
       {activeTab === 'recommendations' && (
         <div className="space-y-4 animate-fade-in">
-          <div className="text-xs text-slate-500">
+          <div className="text-xs text-[var(--text-muted)]">
             Prioritized deterministic recommendations linked directly to MaVi practice modules.
           </div>
 
           {recommendations.length === 0 ? (
-            <div className="p-8 text-center border border-dashed border-surface-200 dark:border-surface-800 rounded-xl space-y-2">
+            <div className="p-8 text-center border border-dashed border-[var(--glass-border)] rounded-xl space-y-2">
               <Award className="w-8 h-8 text-emerald-500 mx-auto" />
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-200">No Critical Gaps Detected</p>
-              <p className="text-xs text-slate-500">You currently meet the target role profile requirements!</p>
+              <p className="text-xs font-bold text-[var(--text-primary)]">No Critical Gaps Detected</p>
+              <p className="text-xs text-[var(--text-secondary)]">You currently meet the target role profile requirements!</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3">
@@ -685,45 +685,45 @@ export default function SkillIntelligenceHub() {
                 return (
                   <div
                     key={rec.recommendationId}
-                    className="p-4 rounded-xl border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-800/60 shadow-2xs space-y-3"
+                    className="p-4 rounded-xl glass-surface-strong space-y-3"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider border ${
                             rec.priority === 'CRITICAL'
-                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                              ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25'
                               : rec.priority === 'HIGH'
-                              ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                              : 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
+                              ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25'
+                              : 'bg-[var(--glass-hover)] text-[var(--text-primary)] border-[var(--glass-border-strong)]'
                           }`}
                         >
                           {rec.priority} PRIORITY
                         </span>
-                        <h4 className="text-xs font-bold text-[#172033] dark:text-white">
+                        <h4 className="text-xs font-bold text-[var(--text-primary)]">
                           {rec.skillName}
                         </h4>
                       </div>
 
-                      <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                      <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
                         <Clock className="w-3.5 h-3.5" />
                         <span>Estimated Effort: {rec.estimatedEffort}</span>
                       </div>
                     </div>
 
-                    <p className="text-xs text-slate-700 dark:text-slate-300 font-medium leading-relaxed">
+                    <p className="text-xs text-[var(--text-secondary)] font-medium leading-relaxed">
                       {rec.suggestedAction}
                     </p>
 
                     {rec.rationale && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400 bg-surface-50 dark:bg-surface-900/50 p-2.5 rounded-lg border border-surface-200 dark:border-surface-800">
-                        <strong className="text-slate-700 dark:text-slate-300">Why this matters: </strong>
+                      <p className="text-xs text-[var(--text-secondary)] glass-surface-subtle p-2.5 rounded-lg">
+                        <strong className="text-[var(--text-primary)]">Why this matters: </strong>
                         {rec.rationale}
                       </p>
                     )}
 
-                    <div className="pt-2 flex items-center justify-between border-t border-surface-100 dark:border-surface-700/50">
-                      <div className="text-[11px] text-slate-500">
+                    <div className="pt-2 flex items-center justify-between border-t border-[var(--glass-border)]">
+                      <div className="text-[11px] text-[var(--text-muted)]">
                         {rec.prerequisites?.length > 0 && (
                           <span>Prerequisites: {rec.prerequisites.join(', ')}</span>
                         )}
@@ -740,7 +740,7 @@ export default function SkillIntelligenceHub() {
                         return (
                           <Link
                             to={targetUrl}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${routing.color}`}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold ${routing.color}`}
                           >
                             <ActionIcon className="w-3.5 h-3.5" />
                             <span>{routing.label}</span>
@@ -762,15 +762,15 @@ export default function SkillIntelligenceHub() {
         <div className="space-y-4 animate-fade-in">
           {/* Classification Filter Chips */}
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-xs font-semibold text-slate-500 mr-1">Filter by status:</span>
+            <span className="text-xs font-semibold text-[var(--text-muted)] mr-1">Filter by status:</span>
             {['ALL', 'DEMONSTRATED', 'DEVELOPING', 'NEEDS_ASSESSMENT'].map((filter) => (
               <button
                 key={filter}
                 onClick={() => setClassificationFilter(filter)}
                 className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
                   classificationFilter === filter
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-surface-100 dark:bg-surface-800 text-slate-600 dark:text-slate-400 hover:bg-surface-200 dark:hover:bg-surface-700'
+                    ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
+                    : 'bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] border border-[var(--glass-border)] hover:bg-[var(--glass-hover)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {filter}
@@ -779,9 +779,9 @@ export default function SkillIntelligenceHub() {
           </div>
 
           {filteredCompetencies.length === 0 ? (
-            <div className="p-8 text-center border border-dashed border-surface-200 dark:border-surface-800 rounded-xl space-y-2">
-              <Award className="w-8 h-8 text-slate-400 mx-auto" />
-              <p className="text-xs text-slate-500">No competencies matching selected classification.</p>
+            <div className="p-8 text-center border border-dashed border-[var(--glass-border)] rounded-xl space-y-2">
+              <Award className="w-8 h-8 text-[var(--text-muted)] mx-auto" />
+              <p className="text-xs text-[var(--text-secondary)]">No competencies matching selected classification.</p>
             </div>
           ) : (
             <div className="space-y-2">
@@ -793,11 +793,11 @@ export default function SkillIntelligenceHub() {
                 return (
                   <div
                     key={comp.skillId}
-                    className="rounded-xl border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-800/40 overflow-hidden transition-all shadow-2xs"
+                    className="rounded-xl glass-surface-subtle overflow-hidden transition-all shadow-2xs"
                   >
                     <div
                       onClick={() => toggleSkillExpand(comp.skillId)}
-                      className="p-3.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-surface-50 dark:hover:bg-surface-800/80 transition-colors"
+                      className="p-3.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-[var(--glass-hover)] transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <span
@@ -805,16 +805,16 @@ export default function SkillIntelligenceHub() {
                             comp.classification === 'DEMONSTRATED'
                               ? 'bg-emerald-500'
                               : comp.classification === 'DEVELOPING'
-                              ? 'bg-blue-500'
+                              ? 'bg-[var(--btn-primary-bg)]'
                               : 'bg-amber-500'
                           }`}
                         />
                         <div>
                           <div className="flex items-center gap-2">
-                            <h4 className="text-xs font-bold text-[#172033] dark:text-white">
+                            <h4 className="text-xs font-bold text-[var(--text-primary)]">
                               {comp.canonicalName}
                             </h4>
-                            <span className="text-[10px] text-slate-500 capitalize">
+                            <span className="text-[10px] text-[var(--text-muted)] capitalize">
                               ({comp.category.replace('_', ' ')})
                             </span>
                           </div>
@@ -823,7 +823,7 @@ export default function SkillIntelligenceHub() {
                               comp.classification === 'DEMONSTRATED'
                                 ? 'text-emerald-600 dark:text-emerald-400'
                                 : comp.classification === 'DEVELOPING'
-                                ? 'text-blue-600 dark:text-blue-400'
+                                ? 'text-[var(--text-primary)]'
                                 : 'text-amber-600 dark:text-amber-400'
                             }`}
                           >
@@ -834,13 +834,13 @@ export default function SkillIntelligenceHub() {
 
                       <div className="flex items-center gap-4 shrink-0">
                         <div className="text-right">
-                          <p className="text-xs font-bold font-mono text-[#172033] dark:text-white">
+                          <p className="text-xs font-bold font-mono text-[var(--text-primary)]">
                             {scorePercent}%
                           </p>
-                          <p className="text-[10px] text-slate-500">Conf: {confPercent}%</p>
+                          <p className="text-[10px] text-[var(--text-muted)]">Conf: {confPercent}%</p>
                         </div>
 
-                        <div className="p-1 rounded-lg text-slate-400 hover:text-slate-600">
+                        <div className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)]">
                           {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                         </div>
                       </div>
@@ -848,8 +848,8 @@ export default function SkillIntelligenceHub() {
 
                     {/* Expandable Supporting Evidence Provenance */}
                     {isExpanded && (
-                      <div className="p-3.5 bg-surface-50 dark:bg-surface-900/60 border-t border-surface-200 dark:border-surface-800 space-y-2 text-xs animate-fade-in">
-                        <p className="font-semibold text-slate-700 dark:text-slate-300">
+                      <div className="p-3.5 bg-[var(--glass-surface)] border-t border-[var(--glass-border)] space-y-2 text-xs animate-fade-in">
+                        <p className="font-semibold text-[var(--text-primary)]">
                           Supporting Evidence ({comp.sources?.length || 0} items):
                         </p>
                         {comp.sources?.length > 0 ? (
@@ -857,30 +857,30 @@ export default function SkillIntelligenceHub() {
                             {comp.sources.map((src, sIdx) => (
                               <div
                                 key={sIdx}
-                                className="p-2 rounded-lg bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700/60 flex items-start justify-between gap-2"
+                                className="p-2 rounded-lg bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] flex items-start justify-between gap-2"
                               >
                                 <div className="space-y-0.5">
                                   <div className="flex items-center gap-1.5">
-                                    <span className="text-[10px] font-bold uppercase text-blue-600 dark:text-blue-400">
+                                    <span className="text-[10px] font-bold uppercase text-[var(--text-primary)]">
                                       {src.sourceType.replace('_', ' ')}
                                     </span>
-                                    <span className="text-slate-400">•</span>
-                                    <span className="text-slate-600 dark:text-slate-400 text-[11px]">
+                                    <span className="text-[var(--text-muted)]">•</span>
+                                    <span className="text-[var(--text-secondary)] text-[11px]">
                                       {src.sourceReference}
                                     </span>
                                   </div>
-                                  <p className="text-slate-600 dark:text-slate-300 text-[11px] leading-relaxed">
+                                  <p className="text-[var(--text-secondary)] text-[11px] leading-relaxed">
                                     {src.evidenceSummary}
                                   </p>
                                 </div>
-                                <span className="font-mono text-slate-700 dark:text-slate-300 font-bold shrink-0">
+                                <span className="font-mono text-[var(--text-primary)] font-bold shrink-0">
                                   {Math.round(src.proficiencyScore * 100)}%
                                 </span>
                               </div>
                             ))}
                           </div>
                         ) : (
-                          <p className="text-slate-500 italic">No direct evidence items attached.</p>
+                          <p className="text-[var(--text-muted)] italic">No direct evidence items attached.</p>
                         )}
                       </div>
                     )}
@@ -895,14 +895,14 @@ export default function SkillIntelligenceHub() {
       {/* TAB 4: AI EXECUTIVE BRIEFING */}
       {activeTab === 'briefing' && (
         <div className="space-y-4 animate-fade-in">
-          <div className="p-4 rounded-xl border border-blue-200 dark:border-blue-900/40 bg-blue-50/30 dark:bg-blue-950/20 space-y-2">
+          <div className="p-4 rounded-xl glass-surface-strong space-y-2">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-blue-600" />
-              <h3 className="text-xs font-bold text-blue-900 dark:text-blue-200 uppercase tracking-wider">
+              <Sparkles className="w-4 h-4 text-[var(--text-primary)]" />
+              <h3 className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider">
                 Grounded Competency Summary
               </h3>
             </div>
-            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed whitespace-pre-line">
               {executiveSummary ||
                 `Candidate demonstrates grounded competencies across evaluated platform records for ${selectedRole}. Regular participation in Mock Technical Interviews and specialized assessments will bridge identified requirement gaps.`}
             </p>
@@ -910,12 +910,12 @@ export default function SkillIntelligenceHub() {
 
           {actionPlanBrief.length > 0 && (
             <div className="space-y-2">
-              <h4 className="text-xs font-bold text-[#172033] dark:text-white">Action Plan Highlights:</h4>
+              <h4 className="text-xs font-bold text-[var(--text-primary)]">Action Plan Highlights:</h4>
               <ul className="space-y-1.5">
                 {actionPlanBrief.map((item, idx) => (
                   <li
                     key={idx}
-                    className="text-xs text-slate-600 dark:text-slate-400 flex items-start gap-2 bg-surface-50 dark:bg-surface-800/40 p-2.5 rounded-lg"
+                    className="text-xs text-[var(--text-secondary)] flex items-start gap-2 glass-surface-subtle p-2.5 rounded-lg"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
                     <span>{item}</span>
@@ -928,8 +928,8 @@ export default function SkillIntelligenceHub() {
       )}
 
       {/* 6. Mandatory Ethical / Diagnostic Disclaimer Banner */}
-      <div className="p-3 bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 rounded-xl flex items-start gap-2.5 text-[11px] text-amber-900 dark:text-amber-300/90 leading-relaxed">
-        <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+      <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-xl flex items-start gap-2.5 text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
+        <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
         <div>
           <strong className="font-semibold">Diagnostic Assessment Notice: </strong>
           <span>{disclaimer}</span>

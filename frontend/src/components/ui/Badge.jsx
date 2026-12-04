@@ -1,7 +1,7 @@
 /**
- * Modern SaaS Status Badge
+ * Obsidian Glass Badge Component
  * Variants: primary, success, warning, error, info, neutral
- * Optional status dot indicator
+ * Preserves semantic emerald/amber/red for statuses while keeping primary/info/neutral monochromatic glass.
  */
 export default function Badge({
   children,
@@ -17,27 +17,27 @@ export default function Badge({
 
   const variantClasses = {
     primary:
-      'bg-primary-50 dark:bg-primary-950/50 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800',
-    success:
-      'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800',
-    warning:
-      'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800',
-    error:
-      'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800',
+      'bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border-strong)]',
     info:
-      'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800',
+      'bg-[var(--glass-hover)] text-[var(--text-secondary)] border border-[var(--glass-border)]',
+    success:
+      'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25',
+    warning:
+      'bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25',
+    error:
+      'bg-red-500/10 text-red-700 dark:text-red-300 border border-red-500/25',
     neutral:
-      'bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300 border border-surface-200 dark:border-surface-700',
-  }[variant] || 'bg-surface-100 text-surface-700 border-surface-200';
+      'bg-[var(--glass-surface-subtle)] text-[var(--text-secondary)] border border-[var(--glass-border)]',
+  }[variant] || 'bg-[var(--glass-surface-subtle)] text-[var(--text-secondary)] border border-[var(--glass-border)]';
 
   const dotColor = {
-    primary: 'bg-primary-500',
+    primary: 'bg-[var(--text-primary)]',
+    info: 'bg-[var(--text-secondary)]',
     success: 'bg-emerald-500',
     warning: 'bg-amber-500',
     error: 'bg-red-500',
-    info: 'bg-blue-500',
-    neutral: 'bg-surface-400',
-  }[variant] || 'bg-surface-400';
+    neutral: 'bg-[var(--text-muted)]',
+  }[variant] || 'bg-[var(--text-muted)]';
 
   return (
     <span

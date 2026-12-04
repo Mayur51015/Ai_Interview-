@@ -327,7 +327,7 @@ export default function SettingsPage() {
   if (loading) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center">
-        <div className="w-8 h-8 border-3 border-[#2563EB] border-t-transparent rounded-full animate-spin mb-3" />
+        <div className="w-8 h-8 border-3 border-[var(--text-primary)] border-t-transparent rounded-full animate-spin mb-3" />
         <p className="text-sm font-medium text-surface-500">Loading Account Settings Center...</p>
       </div>
     );
@@ -342,15 +342,15 @@ export default function SettingsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-surface-200 dark:border-surface-800 pb-5">
         <div>
           <div className="flex items-center gap-2 text-xs text-surface-500 mb-1">
-            <Link to="/dashboard" className="hover:text-[#2563EB] transition-colors">
+            <Link to="/dashboard" className="hover:text-[var(--text-primary)] transition-colors">
               Dashboard
             </Link>
             <ChevronRight className="w-3 h-3 text-surface-400" />
-            <span className="text-[#172033] dark:text-white font-medium">Settings</span>
+            <span className="text-[var(--text-primary)] font-medium">Settings</span>
             <ChevronRight className="w-3 h-3 text-surface-400" />
-            <span className="text-[#2563EB] font-semibold">{currentNav.label}</span>
+            <span className="text-[var(--text-primary)] font-semibold">{currentNav.label}</span>
           </div>
-          <h1 className="text-2xl font-bold text-[#172033] dark:text-white tracking-tight">
+          <h1 className="text-2xl font-bold text-[var(--text-primary)] tracking-tight">
             Account Settings Center
           </h1>
           <p className="text-sm text-surface-600 dark:text-surface-400 mt-0.5">
@@ -362,9 +362,9 @@ export default function SettingsPage() {
         <div className="flex items-center gap-2">
           <Link
             to="/profile"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-surface-700 dark:text-surface-300 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl hover:bg-surface-50 dark:hover:bg-surface-700/60 transition-colors shadow-2xs"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-surface-700 dark:text-surface-300 glass-surface border border-[var(--glass-border)] rounded-xl hover:bg-surface-50 dark:hover:bg-surface-700/60 transition-colors shadow-2xs"
           >
-            <User className="w-3.5 h-3.5 text-[#2563EB]" />
+            <User className="w-3.5 h-3.5 text-[var(--text-primary)]" />
             <span>View Public Profile</span>
           </Link>
         </div>
@@ -373,7 +373,7 @@ export default function SettingsPage() {
       {/* Main Grid: Left Settings Navigation + Right Content Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
         {/* Left Side Navigation Menu */}
-        <div className="lg:col-span-1 bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-2.5 shadow-xs sticky top-20">
+        <div className="lg:col-span-1 glass-card p-2.5 sticky top-20">
           <div className="px-3 py-2 border-b border-surface-100 dark:border-surface-800/80 mb-1.5">
             <span className="text-[11px] font-bold text-surface-400 uppercase tracking-wider">
               Settings Menu
@@ -391,12 +391,12 @@ export default function SettingsPage() {
                   onClick={() => handleSelectSection(sec.id)}
                   className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left text-xs font-semibold transition-all ${
                     isActive
-                      ? 'bg-blue-50 text-[#2563EB] dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200/60 dark:border-blue-900/50 shadow-2xs'
-                      : 'text-surface-700 dark:text-surface-300 hover:bg-surface-50 dark:hover:bg-surface-800/60 hover:text-surface-900 dark:hover:text-white border border-transparent'
+                      ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border border-transparent shadow-2xs'
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--glass-hover)] hover:text-[var(--text-primary)] border border-transparent'
                   }`}
                   aria-current={isActive ? 'page' : undefined}
                 >
-                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#2563EB] dark:text-blue-300' : 'text-surface-400'}`} />
+                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[var(--btn-primary-text)]' : 'text-[var(--text-muted)]'}`} />
                   <span className="truncate">{sec.label}</span>
                 </button>
               );
@@ -427,10 +427,10 @@ export default function SettingsPage() {
           {activeSection === 'account' && (
             <div className="space-y-6 animate-in fade-in duration-200">
               {/* Account Basic Info Form */}
-              <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 shadow-xs">
-                <div className="border-b border-surface-100 dark:border-surface-800 pb-4 mb-5">
-                  <h2 className="text-base font-bold text-[#172033] dark:text-white flex items-center gap-2">
-                    <User className="w-4 h-4 text-[#2563EB]" />
+              <div className="bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-xs backdrop-blur-md">
+                <div className="border-b border-[var(--glass-border)] pb-4 mb-5">
+                  <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                    <User className="w-4 h-4 text-[var(--text-primary)]" />
                     Personal & Account Information
                   </h2>
                   <p className="text-xs text-surface-500 mt-1">
@@ -442,7 +442,7 @@ export default function SettingsPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {/* Display Name */}
                     <div>
-                      <label className="block text-xs font-semibold text-[#172033] dark:text-surface-200 mb-1.5 uppercase tracking-wider">
+                      <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5 uppercase tracking-wider">
                         Full Name / Display Name
                       </label>
                       <input
@@ -454,7 +454,7 @@ export default function SettingsPage() {
                             account: { ...settings.account, name: e.target.value },
                           })
                         }
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-sm text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]"
+                        className="input-field"
                         placeholder="e.g. Alex Mercer"
                         required
                       />
@@ -463,7 +463,7 @@ export default function SettingsPage() {
                     {/* Email Address (Read-only + Verified Badge) */}
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
-                        <label className="block text-xs font-semibold text-[#172033] dark:text-surface-200 uppercase tracking-wider">
+                        <label className="block text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider">
                           Email Address
                         </label>
                         <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
@@ -488,7 +488,7 @@ export default function SettingsPage() {
 
                   {/* Phone Number */}
                   <div className="max-w-md">
-                    <label className="block text-xs font-semibold text-[#172033] dark:text-surface-200 mb-1.5 uppercase tracking-wider">
+                    <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5 uppercase tracking-wider">
                       Contact Phone Number
                     </label>
                     <div className="relative">
@@ -501,7 +501,7 @@ export default function SettingsPage() {
                             account: { ...settings.account, phone: e.target.value },
                           })
                         }
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-sm text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]"
+                        className="input-field"
                         placeholder="e.g. +1 (555) 019-2834"
                       />
                       <Phone className="w-4 h-4 text-surface-400 absolute right-3.5 top-3" />
@@ -512,7 +512,7 @@ export default function SettingsPage() {
                     <button
                       type="submit"
                       disabled={saving}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-[#2563EB] text-white hover:bg-blue-700 transition-colors shadow-2xs disabled:opacity-50"
+                      className="btn-primary px-5 py-2.5 rounded-xl text-xs font-bold"
                     >
                       <Check className="w-4 h-4" />
                       {saving ? 'Saving...' : 'Save Account Changes'}
@@ -522,21 +522,21 @@ export default function SettingsPage() {
               </div>
 
               {/* Account Metadata & Identity Card */}
-              <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 shadow-xs">
+              <div className="bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-xs backdrop-blur-md">
                 <h3 className="text-xs font-bold text-surface-500 uppercase tracking-wider mb-4">
                   Account Credentials & Metadata
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-                  <div className="p-3.5 rounded-xl bg-surface-50 dark:bg-surface-800/40 border border-surface-100 dark:border-surface-800">
+                  <div className="p-3.5 rounded-xl glass-surface-subtle">
                     <span className="text-surface-400 block text-[11px]">Primary Role</span>
-                    <span className="font-bold text-[#172033] dark:text-white text-sm mt-0.5 inline-block">
+                    <span className="font-bold text-[var(--text-primary)] text-sm mt-0.5 inline-block">
                       {primaryRole}
                     </span>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-surface-50 dark:bg-surface-800/40 border border-surface-100 dark:border-surface-800">
+                  <div className="p-3.5 rounded-xl glass-surface-subtle">
                     <span className="text-surface-400 block text-[11px]">Member Since</span>
-                    <span className="font-bold text-[#172033] dark:text-white text-sm mt-0.5 inline-block">
+                    <span className="font-bold text-[var(--text-primary)] text-sm mt-0.5 inline-block">
                       {settings.account.createdAt
                         ? new Date(settings.account.createdAt).toLocaleDateString('en-US', {
                             year: 'numeric',
@@ -547,13 +547,13 @@ export default function SettingsPage() {
                     </span>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-surface-50 dark:bg-surface-800/40 border border-surface-100 dark:border-surface-800">
+                  <div className="p-3.5 rounded-xl glass-surface-subtle">
                     <div className="flex items-center justify-between">
                       <span className="text-surface-400 text-[11px]">Account ID</span>
                       <button
                         type="button"
                         onClick={() => copyToClipboard(settings.account.uuid || settings.account.id, 'User ID')}
-                        className="text-surface-400 hover:text-[#2563EB]"
+                        className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                         title="Copy User ID"
                       >
                         <Copy className="w-3.5 h-3.5" />
@@ -567,16 +567,16 @@ export default function SettingsPage() {
 
                 {/* Role-Specific Quick Action Banner */}
                 {primaryRole === 'CANDIDATE' && (
-                  <div className="mt-4 p-4 rounded-xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/40 flex items-center justify-between gap-3">
+                  <div className="mt-4 p-4 rounded-xl glass-surface-subtle flex items-center justify-between gap-3">
                     <div className="text-xs">
-                      <span className="font-bold text-blue-900 dark:text-blue-300 block">Candidate Career Profile</span>
-                      <span className="text-blue-700/80 dark:text-blue-400 text-[11px]">
+                      <span className="font-bold text-[var(--text-primary)] block">Candidate Career Profile</span>
+                      <span className="text-[var(--text-secondary)] text-[11px]">
                         Looking to update your technical skills, headline, or resume? Visit your public profile page.
                       </span>
                     </div>
                     <Link
                       to="/profile"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2563EB] text-white hover:bg-blue-700 shrink-0"
+                      className="btn-primary px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0"
                     >
                       <span>Edit Profile</span>
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -603,16 +603,16 @@ export default function SettingsPage() {
                 )}
 
                 {primaryRole === 'ADMIN' && (
-                  <div className="mt-4 p-4 rounded-xl bg-purple-50/60 dark:bg-purple-950/20 border border-purple-100 dark:border-purple-900/40 flex items-center justify-between gap-3">
+                  <div className="mt-4 p-4 rounded-xl glass-surface-subtle flex items-center justify-between gap-3">
                     <div className="text-xs">
-                      <span className="font-bold text-purple-900 dark:text-purple-300 block">Platform Governance Portal</span>
-                      <span className="text-purple-700/80 dark:text-purple-400 text-[11px]">
+                      <span className="font-bold text-[var(--text-primary)] block">Platform Governance Portal</span>
+                      <span className="text-[var(--text-secondary)] text-[11px]">
                         Manage platform maintenance, recruiter queues, and system telemetry in Admin Settings.
                       </span>
                     </div>
                     <Link
                       to="/admin/settings"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-600 text-white hover:bg-purple-700 shrink-0"
+                      className="btn-primary px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0"
                     >
                       <span>Platform Settings</span>
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -629,10 +629,10 @@ export default function SettingsPage() {
           {activeSection === 'security' && (
             <div className="space-y-6 animate-in fade-in duration-200">
               {/* Change Password Card */}
-              <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 shadow-xs">
-                <div className="border-b border-surface-100 dark:border-surface-800 pb-4 mb-5">
-                  <h2 className="text-base font-bold text-[#172033] dark:text-white flex items-center gap-2">
-                    <KeyRound className="w-4 h-4 text-[#2563EB]" />
+              <div className="bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-xs backdrop-blur-md">
+                <div className="border-b border-[var(--glass-border)] pb-4 mb-5">
+                  <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                    <KeyRound className="w-4 h-4 text-[var(--text-primary)]" />
                     Password & Authentication Credentials
                   </h2>
                   <p className="text-xs text-surface-500 mt-1">
@@ -642,7 +642,7 @@ export default function SettingsPage() {
 
                 <form onSubmit={handleChangePassword} className="space-y-4 max-w-md">
                   <div>
-                    <label className="block text-xs font-semibold text-[#172033] dark:text-surface-200 mb-1.5 uppercase tracking-wider">
+                    <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5 uppercase tracking-wider">
                       Current Password
                     </label>
                     <input
@@ -650,12 +650,12 @@ export default function SettingsPage() {
                       value={passwordForm.currentPassword}
                       onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
                       placeholder="Enter current password"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-sm text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]"
+                      className="input-field"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-[#172033] dark:text-surface-200 mb-1.5 uppercase tracking-wider">
+                    <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5 uppercase tracking-wider">
                       New Password
                     </label>
                     <input
@@ -663,13 +663,13 @@ export default function SettingsPage() {
                       value={passwordForm.newPassword}
                       onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
                       placeholder="Minimum 6 characters"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-sm text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]"
+                      className="input-field"
                       required
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-[#172033] dark:text-surface-200 mb-1.5 uppercase tracking-wider">
+                    <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5 uppercase tracking-wider">
                       Confirm New Password
                     </label>
                     <input
@@ -677,7 +677,7 @@ export default function SettingsPage() {
                       value={passwordForm.confirmPassword}
                       onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
                       placeholder="Re-enter new password"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-sm text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]"
+                      className="input-field"
                       required
                     />
                   </div>
@@ -686,7 +686,7 @@ export default function SettingsPage() {
                     <button
                       type="submit"
                       disabled={passwordChanging}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-[#2563EB] text-white hover:bg-blue-700 transition-colors shadow-2xs disabled:opacity-50"
+                      className="btn-primary px-5 py-2.5 rounded-xl text-xs font-bold"
                     >
                       <Lock className="w-4 h-4" />
                       {passwordChanging ? 'Updating...' : 'Update Password'}
@@ -697,7 +697,7 @@ export default function SettingsPage() {
                 {/* Password Reset via Email Option */}
                 <div className="mt-6 pt-5 border-t border-surface-100 dark:border-surface-800 flex items-center justify-between">
                   <div className="text-xs">
-                    <span className="font-semibold text-[#172033] dark:text-white block">Forgot your existing password?</span>
+                    <span className="font-semibold text-[var(--text-primary)] block">Forgot your existing password?</span>
                     <span className="text-surface-500 text-[11px]">Send a secure password reset link to {settings.account.email}.</span>
                   </div>
                   <button
@@ -711,7 +711,7 @@ export default function SettingsPage() {
               </div>
 
               {/* Active Sessions & Security Guidance */}
-              <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 shadow-xs">
+              <div className="bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-xs backdrop-blur-md">
                 <h3 className="text-xs font-bold text-surface-500 uppercase tracking-wider mb-4">
                   Session Management & Device Activity
                 </h3>
@@ -719,11 +719,11 @@ export default function SettingsPage() {
                 <div className="divide-y divide-surface-100 dark:divide-surface-800">
                   <div className="py-3 flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-[#2563EB] flex items-center justify-center">
+                      <div className="w-9 h-9 rounded-xl bg-[var(--glass-hover)] border border-[var(--glass-border)] text-[var(--text-primary)] flex items-center justify-center">
                         <Monitor className="w-5 h-5" />
                       </div>
                       <div>
-                        <p className="text-xs font-bold text-[#172033] dark:text-white">
+                        <p className="text-xs font-bold text-[var(--text-primary)]">
                           Current Web Session (Active)
                         </p>
                         <p className="text-[11px] text-surface-400">
@@ -763,10 +763,10 @@ export default function SettingsPage() {
           {/* ========================================================================= */}
           {activeSection === 'notifications' && (
             <div className="space-y-6 animate-in fade-in duration-200">
-              <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 shadow-xs">
-                <div className="border-b border-surface-100 dark:border-surface-800 pb-4 mb-5">
-                  <h2 className="text-base font-bold text-[#172033] dark:text-white flex items-center gap-2">
-                    <Bell className="w-4 h-4 text-[#2563EB]" />
+              <div className="bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-xs backdrop-blur-md">
+                <div className="border-b border-[var(--glass-border)] pb-4 mb-5">
+                  <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                    <Bell className="w-4 h-4 text-[var(--text-primary)]" />
                     Notification Channels & Frequency
                   </h2>
                   <p className="text-xs text-surface-500 mt-1">
@@ -777,9 +777,9 @@ export default function SettingsPage() {
                 {/* Notification Items */}
                 <div className="space-y-5">
                   {/* Interview Reminders */}
-                  <div className="p-4 rounded-xl bg-surface-50/70 dark:bg-surface-800/30 border border-surface-100 dark:border-surface-800 flex items-center justify-between gap-4">
+                  <div className="p-4 rounded-xl glass-surface-subtle flex items-center justify-between gap-4">
                     <div>
-                      <h4 className="text-xs font-bold text-[#172033] dark:text-white">
+                      <h4 className="text-xs font-bold text-[var(--text-primary)]">
                         AI Interview Reminders & Assessment Readiness
                       </h4>
                       <p className="text-[11px] text-surface-500 mt-0.5">
@@ -800,7 +800,7 @@ export default function SettingsPage() {
                               },
                             })
                           }
-                          className="rounded text-[#2563EB] focus:ring-[#2563EB]"
+                          className="rounded accent-[var(--btn-primary-bg)] text-[var(--text-primary)] focus:ring-neutral-500/40"
                         />
                         <span>Email</span>
                       </label>
@@ -817,7 +817,7 @@ export default function SettingsPage() {
                               },
                             })
                           }
-                          className="rounded text-[#2563EB] focus:ring-[#2563EB]"
+                          className="rounded accent-[var(--btn-primary-bg)] text-[var(--text-primary)] focus:ring-neutral-500/40"
                         />
                         <span>In-App</span>
                       </label>
@@ -825,9 +825,9 @@ export default function SettingsPage() {
                   </div>
 
                   {/* Expert Interviewer Bookings */}
-                  <div className="p-4 rounded-xl bg-surface-50/70 dark:bg-surface-800/30 border border-surface-100 dark:border-surface-800 flex items-center justify-between gap-4">
+                  <div className="p-4 rounded-xl glass-surface-subtle flex items-center justify-between gap-4">
                     <div>
-                      <h4 className="text-xs font-bold text-[#172033] dark:text-white">
+                      <h4 className="text-xs font-bold text-[var(--text-primary)]">
                         Expert Interviewer Booking Confirmations
                       </h4>
                       <p className="text-[11px] text-surface-500 mt-0.5">
@@ -848,7 +848,7 @@ export default function SettingsPage() {
                               },
                             })
                           }
-                          className="rounded text-[#2563EB] focus:ring-[#2563EB]"
+                          className="rounded accent-[var(--btn-primary-bg)] text-[var(--text-primary)] focus:ring-neutral-500/40"
                         />
                         <span>Email</span>
                       </label>
@@ -865,7 +865,7 @@ export default function SettingsPage() {
                               },
                             })
                           }
-                          className="rounded text-[#2563EB] focus:ring-[#2563EB]"
+                          className="rounded accent-[var(--btn-primary-bg)] text-[var(--text-primary)] focus:ring-neutral-500/40"
                         />
                         <span>In-App</span>
                       </label>
@@ -873,9 +873,9 @@ export default function SettingsPage() {
                   </div>
 
                   {/* Community Activity */}
-                  <div className="p-4 rounded-xl bg-surface-50/70 dark:bg-surface-800/30 border border-surface-100 dark:border-surface-800 flex items-center justify-between gap-4">
+                  <div className="p-4 rounded-xl glass-surface-subtle flex items-center justify-between gap-4">
                     <div>
-                      <h4 className="text-xs font-bold text-[#172033] dark:text-white">
+                      <h4 className="text-xs font-bold text-[var(--text-primary)]">
                         Community Discussions & Comments
                       </h4>
                       <p className="text-[11px] text-surface-500 mt-0.5">
@@ -896,7 +896,7 @@ export default function SettingsPage() {
                               },
                             })
                           }
-                          className="rounded text-[#2563EB] focus:ring-[#2563EB]"
+                          className="rounded accent-[var(--btn-primary-bg)] text-[var(--text-primary)] focus:ring-neutral-500/40"
                         />
                         <span>Email</span>
                       </label>
@@ -913,7 +913,7 @@ export default function SettingsPage() {
                               },
                             })
                           }
-                          className="rounded text-[#2563EB] focus:ring-[#2563EB]"
+                          className="rounded accent-[var(--btn-primary-bg)] text-[var(--text-primary)] focus:ring-neutral-500/40"
                         />
                         <span>In-App</span>
                       </label>
@@ -921,9 +921,9 @@ export default function SettingsPage() {
                   </div>
 
                   {/* Recruiter Notifications */}
-                  <div className="p-4 rounded-xl bg-surface-50/70 dark:bg-surface-800/30 border border-surface-100 dark:border-surface-800 flex items-center justify-between gap-4">
+                  <div className="p-4 rounded-xl glass-surface-subtle flex items-center justify-between gap-4">
                     <div>
-                      <h4 className="text-xs font-bold text-[#172033] dark:text-white">
+                      <h4 className="text-xs font-bold text-[var(--text-primary)]">
                         Recruiter Outreach & Direct Inquiries
                       </h4>
                       <p className="text-[11px] text-surface-500 mt-0.5">
@@ -944,7 +944,7 @@ export default function SettingsPage() {
                               },
                             })
                           }
-                          className="rounded text-[#2563EB] focus:ring-[#2563EB]"
+                          className="rounded accent-[var(--btn-primary-bg)] text-[var(--text-primary)] focus:ring-neutral-500/40"
                         />
                         <span>Email</span>
                       </label>
@@ -961,7 +961,7 @@ export default function SettingsPage() {
                               },
                             })
                           }
-                          className="rounded text-[#2563EB] focus:ring-[#2563EB]"
+                          className="rounded accent-[var(--btn-primary-bg)] text-[var(--text-primary)] focus:ring-neutral-500/40"
                         />
                         <span>In-App</span>
                       </label>
@@ -969,9 +969,9 @@ export default function SettingsPage() {
                   </div>
 
                   {/* Digest Frequency */}
-                  <div className="p-4 rounded-xl bg-surface-50/70 dark:bg-surface-800/30 border border-surface-100 dark:border-surface-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="p-4 rounded-xl glass-surface-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                      <h4 className="text-xs font-bold text-[#172033] dark:text-white">
+                      <h4 className="text-xs font-bold text-[var(--text-primary)]">
                         Summary Digest Email Frequency
                       </h4>
                       <p className="text-[11px] text-surface-500 mt-0.5">
@@ -989,7 +989,7 @@ export default function SettingsPage() {
                           },
                         })
                       }
-                      className="px-3 py-2 rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-xs font-semibold text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                      className="px-3 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-surface)] text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:border-[var(--glass-border-strong)]"
                     >
                       <option value="instant">Instant Real-time Alerts</option>
                       <option value="daily">Daily Digest (Recommended)</option>
@@ -1004,7 +1004,7 @@ export default function SettingsPage() {
                     type="button"
                     onClick={() => handleSaveSettings('notifications', 'Notification preferences saved')}
                     disabled={saving}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-[#2563EB] text-white hover:bg-blue-700 transition-colors shadow-2xs disabled:opacity-50"
+                    className="btn-primary px-5 py-2.5 rounded-xl text-xs font-bold"
                   >
                     <Check className="w-4 h-4" />
                     {saving ? 'Saving...' : 'Save Notification Preferences'}
@@ -1019,10 +1019,10 @@ export default function SettingsPage() {
           {/* ========================================================================= */}
           {activeSection === 'appearance' && (
             <div className="space-y-6 animate-in fade-in duration-200">
-              <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 shadow-xs">
-                <div className="border-b border-surface-100 dark:border-surface-800 pb-4 mb-5">
-                  <h2 className="text-base font-bold text-[#172033] dark:text-white flex items-center gap-2">
-                    <Palette className="w-4 h-4 text-[#2563EB]" />
+              <div className="bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-xs backdrop-blur-md">
+                <div className="border-b border-[var(--glass-border)] pb-4 mb-5">
+                  <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                    <Palette className="w-4 h-4 text-[var(--text-primary)]" />
                     Appearance & Theme Settings
                   </h2>
                   <p className="text-xs text-surface-500 mt-1">
@@ -1038,19 +1038,19 @@ export default function SettingsPage() {
                     onClick={() => handleThemeChange('light')}
                     className={`p-4 rounded-2xl border-2 text-left transition-all ${
                       theme === 'light'
-                        ? 'border-[#2563EB] bg-blue-50/40 dark:bg-blue-950/20 shadow-sm ring-2 ring-blue-500/20'
-                        : 'border-surface-200 dark:border-surface-800 hover:border-surface-300 dark:hover:border-surface-700 bg-white dark:bg-surface-800'
+                        ? 'glass-surface-strong border-[var(--glass-border-strong)] shadow-sm ring-1 ring-[var(--glass-border-strong)]'
+                        : 'glass-surface border-[var(--glass-border)] hover:border-[var(--glass-border-strong)]'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-3">
-                      <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                      <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center">
                         <Sun className="w-4 h-4" />
                       </div>
-                      {theme === 'light' && <CheckCircle2 className="w-4 h-4 text-[#2563EB]" />}
+                      {theme === 'light' && <CheckCircle2 className="w-4 h-4 text-[var(--text-primary)]" />}
                     </div>
-                    <span className="text-xs font-bold text-[#172033] dark:text-white block">Light Theme</span>
-                    <span className="text-[11px] text-surface-500 mt-1 block">
-                      Enterprise Zeal ERP Learner Portal aesthetic. Crisp slate and navy contrast.
+                    <span className="text-xs font-bold text-[var(--text-primary)] block">Porcelain (Light)</span>
+                    <span className="text-[11px] text-[var(--text-secondary)] mt-1 block">
+                      Crisp alabaster frosted glass surfaces with deep charcoal ink typography.
                     </span>
                   </button>
 
@@ -1060,19 +1060,19 @@ export default function SettingsPage() {
                     onClick={() => handleThemeChange('dark')}
                     className={`p-4 rounded-2xl border-2 text-left transition-all ${
                       theme === 'dark'
-                        ? 'border-[#2563EB] bg-blue-50/40 dark:bg-blue-950/20 shadow-sm ring-2 ring-blue-500/20'
-                        : 'border-surface-200 dark:border-surface-800 hover:border-surface-300 dark:hover:border-surface-700 bg-white dark:bg-surface-800'
+                        ? 'glass-surface-strong border-[var(--glass-border-strong)] shadow-sm ring-1 ring-[var(--glass-border-strong)]'
+                        : 'glass-surface border-[var(--glass-border)] hover:border-[var(--glass-border-strong)]'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-3">
-                      <div className="w-8 h-8 rounded-xl bg-slate-800 text-blue-400 flex items-center justify-center">
+                      <div className="w-8 h-8 rounded-xl bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border)] flex items-center justify-center">
                         <Moon className="w-4 h-4" />
                       </div>
-                      {theme === 'dark' && <CheckCircle2 className="w-4 h-4 text-[#2563EB]" />}
+                      {theme === 'dark' && <CheckCircle2 className="w-4 h-4 text-[var(--text-primary)]" />}
                     </div>
-                    <span className="text-xs font-bold text-[#172033] dark:text-white block">Dark Theme</span>
-                    <span className="text-[11px] text-surface-500 mt-1 block">
-                      Deep slate surface-900 contrast. Comfortable for low-light coding and practice.
+                    <span className="text-xs font-bold text-[var(--text-primary)] block">Obsidian (Dark)</span>
+                    <span className="text-[11px] text-[var(--text-secondary)] mt-1 block">
+                      Pure black obsidian backdrop with smoked translucent glass panels and silver depth.
                     </span>
                   </button>
 
@@ -1082,18 +1082,18 @@ export default function SettingsPage() {
                     onClick={() => handleThemeChange('system')}
                     className={`p-4 rounded-2xl border-2 text-left transition-all ${
                       theme === 'system'
-                        ? 'border-[#2563EB] bg-blue-50/40 dark:bg-blue-950/20 shadow-sm ring-2 ring-blue-500/20'
-                        : 'border-surface-200 dark:border-surface-800 hover:border-surface-300 dark:hover:border-surface-700 bg-white dark:bg-surface-800'
+                        ? 'glass-surface-strong border-[var(--glass-border-strong)] shadow-sm ring-1 ring-[var(--glass-border-strong)]'
+                        : 'glass-surface border-[var(--glass-border)] hover:border-[var(--glass-border-strong)]'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-3">
-                      <div className="w-8 h-8 rounded-xl bg-surface-100 dark:bg-surface-700 text-surface-700 dark:text-surface-300 flex items-center justify-center">
+                      <div className="w-8 h-8 rounded-xl bg-[var(--glass-hover)] text-[var(--text-secondary)] border border-[var(--glass-border)] flex items-center justify-center">
                         <Monitor className="w-4 h-4" />
                       </div>
-                      {theme === 'system' && <CheckCircle2 className="w-4 h-4 text-[#2563EB]" />}
+                      {theme === 'system' && <CheckCircle2 className="w-4 h-4 text-[var(--text-primary)]" />}
                     </div>
-                    <span className="text-xs font-bold text-[#172033] dark:text-white block">System Default</span>
-                    <span className="text-[11px] text-surface-500 mt-1 block">
+                    <span className="text-xs font-bold text-[var(--text-primary)] block">System Default</span>
+                    <span className="text-[11px] text-[var(--text-secondary)] mt-1 block">
                       Automatically syncs with your operating system light / dark mode preference.
                     </span>
                   </button>
@@ -1117,8 +1117,8 @@ export default function SettingsPage() {
                         }
                         className={`p-3 rounded-xl border text-left text-xs capitalize font-semibold transition-all ${
                           settings.appearance.fontSize === density
-                            ? 'border-[#2563EB] bg-blue-50/50 dark:bg-blue-950/30 text-[#2563EB] dark:text-blue-300'
-                            : 'border-surface-200 dark:border-surface-800 text-surface-700 dark:text-surface-300 hover:bg-surface-50 dark:hover:bg-surface-800'
+                            ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent'
+                            : 'bg-[var(--glass-surface)] border-[var(--glass-border)] text-[var(--text-secondary)] hover:bg-[var(--glass-hover)]'
                         }`}
                       >
                         {density} Density
@@ -1132,7 +1132,7 @@ export default function SettingsPage() {
                     type="button"
                     onClick={() => handleSaveSettings('appearance', 'Appearance settings saved')}
                     disabled={saving}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-[#2563EB] text-white hover:bg-blue-700 transition-colors shadow-2xs disabled:opacity-50"
+                    className="btn-primary px-5 py-2.5 rounded-xl text-xs font-bold"
                   >
                     <Check className="w-4 h-4" />
                     {saving ? 'Saving...' : 'Save Appearance'}
@@ -1147,10 +1147,10 @@ export default function SettingsPage() {
           {/* ========================================================================= */}
           {activeSection === 'preferences' && (
             <div className="space-y-6 animate-in fade-in duration-200">
-              <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 shadow-xs">
-                <div className="border-b border-surface-100 dark:border-surface-800 pb-4 mb-5">
-                  <h2 className="text-base font-bold text-[#172033] dark:text-white flex items-center gap-2">
-                    <Sliders className="w-4 h-4 text-[#2563EB]" />
+              <div className="bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-xs backdrop-blur-md">
+                <div className="border-b border-[var(--glass-border)] pb-4 mb-5">
+                  <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                    <Sliders className="w-4 h-4 text-[var(--text-primary)]" />
                     Regional & Functional Preferences
                   </h2>
                   <p className="text-xs text-surface-500 mt-1">
@@ -1161,7 +1161,7 @@ export default function SettingsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   {/* Language */}
                   <div>
-                    <label className="block text-xs font-semibold text-[#172033] dark:text-surface-200 mb-1.5 uppercase tracking-wider">
+                    <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5 uppercase tracking-wider">
                       Language
                     </label>
                     <select
@@ -1172,7 +1172,7 @@ export default function SettingsPage() {
                           preferences: { ...settings.preferences, language: e.target.value },
                         })
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-xs font-semibold text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                      className="input-field !text-xs !font-semibold"
                     >
                       <option value="en-US">English (United States)</option>
                       <option value="en-GB">English (United Kingdom)</option>
@@ -1185,7 +1185,7 @@ export default function SettingsPage() {
 
                   {/* Timezone */}
                   <div>
-                    <label className="block text-xs font-semibold text-[#172033] dark:text-surface-200 mb-1.5 uppercase tracking-wider">
+                    <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5 uppercase tracking-wider">
                       Timezone
                     </label>
                     <select
@@ -1196,7 +1196,7 @@ export default function SettingsPage() {
                           preferences: { ...settings.preferences, timezone: e.target.value },
                         })
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-xs font-semibold text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                      className="input-field !text-xs !font-semibold"
                     >
                       <option value="UTC">UTC (Coordinated Universal Time)</option>
                       <option value="America/New_York">America/New York (Eastern Time)</option>
@@ -1213,7 +1213,7 @@ export default function SettingsPage() {
 
                   {/* Date Format */}
                   <div>
-                    <label className="block text-xs font-semibold text-[#172033] dark:text-surface-200 mb-1.5 uppercase tracking-wider">
+                    <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5 uppercase tracking-wider">
                       Date Format
                     </label>
                     <select
@@ -1224,7 +1224,7 @@ export default function SettingsPage() {
                           preferences: { ...settings.preferences, dateFormat: e.target.value },
                         })
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-xs font-semibold text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                      className="input-field !text-xs !font-semibold"
                     >
                       <option value="MM/DD/YYYY">MM/DD/YYYY (e.g. 11/09/2026)</option>
                       <option value="DD/MM/YYYY">DD/MM/YYYY (e.g. 09/11/2026)</option>
@@ -1234,7 +1234,7 @@ export default function SettingsPage() {
 
                   {/* Time Format */}
                   <div>
-                    <label className="block text-xs font-semibold text-[#172033] dark:text-surface-200 mb-1.5 uppercase tracking-wider">
+                    <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5 uppercase tracking-wider">
                       Time Format
                     </label>
                     <select
@@ -1245,7 +1245,7 @@ export default function SettingsPage() {
                           preferences: { ...settings.preferences, timeFormat: e.target.value },
                         })
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-xs font-semibold text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                      className="input-field !text-xs !font-semibold"
                     >
                       <option value="12h">12-hour format (e.g. 08:30 PM)</option>
                       <option value="24h">24-hour format (e.g. 20:30)</option>
@@ -1255,7 +1255,7 @@ export default function SettingsPage() {
 
                 {/* Default Interview Practice Mode */}
                 <div className="mt-5 pt-4 border-t border-surface-100 dark:border-surface-800">
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-surface-200 mb-1.5 uppercase tracking-wider">
+                  <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5 uppercase tracking-wider">
                     Default Interview Mode Preference
                   </label>
                   <p className="text-[11px] text-surface-400 mb-2">
@@ -1269,7 +1269,7 @@ export default function SettingsPage() {
                         preferences: { ...settings.preferences, defaultInterviewType: e.target.value },
                       })
                     }
-                    className="max-w-md w-full px-3.5 py-2.5 rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-xs font-semibold text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                    className="max-w-md w-full px-3.5 py-2.5 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-surface)] text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:border-[var(--glass-border-strong)]"
                   >
                     <option value="technical">Technical Coding & Concepts (Gemini Pro)</option>
                     <option value="behavioral">Behavioral Competencies (STAR Method)</option>
@@ -1283,7 +1283,7 @@ export default function SettingsPage() {
                     type="button"
                     onClick={() => handleSaveSettings('preferences', 'Preferences saved successfully')}
                     disabled={saving}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-[#2563EB] text-white hover:bg-blue-700 transition-colors shadow-2xs disabled:opacity-50"
+                    className="btn-primary px-5 py-2.5 rounded-xl text-xs font-bold"
                   >
                     <Check className="w-4 h-4" />
                     {saving ? 'Saving...' : 'Save Preferences'}
@@ -1298,10 +1298,10 @@ export default function SettingsPage() {
           {/* ========================================================================= */}
           {activeSection === 'privacy' && (
             <div className="space-y-6 animate-in fade-in duration-200">
-              <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 shadow-xs">
-                <div className="border-b border-surface-100 dark:border-surface-800 pb-4 mb-5">
-                  <h2 className="text-base font-bold text-[#172033] dark:text-white flex items-center gap-2">
-                    <Eye className="w-4 h-4 text-[#2563EB]" />
+              <div className="bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-xs backdrop-blur-md">
+                <div className="border-b border-[var(--glass-border)] pb-4 mb-5">
+                  <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                    <Eye className="w-4 h-4 text-[var(--text-primary)]" />
                     Profile Visibility & Privacy Controls
                   </h2>
                   <p className="text-xs text-surface-500 mt-1">
@@ -1312,7 +1312,7 @@ export default function SettingsPage() {
                 <div className="space-y-5">
                   {/* Profile Visibility */}
                   <div>
-                    <label className="block text-xs font-semibold text-[#172033] dark:text-surface-200 mb-2 uppercase tracking-wider">
+                    <label className="block text-xs font-semibold text-[var(--text-primary)] mb-2 uppercase tracking-wider">
                       Public Profile Visibility
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1332,11 +1332,11 @@ export default function SettingsPage() {
                           }
                           className={`p-3.5 rounded-xl border text-left transition-all ${
                             settings.privacy.profileVisibility === item.id
-                              ? 'border-[#2563EB] bg-blue-50/50 dark:bg-blue-950/30 ring-1 ring-blue-500'
-                              : 'border-surface-200 dark:border-surface-800 hover:bg-surface-50 dark:hover:bg-surface-800/60'
+                              ? 'glass-surface-strong border-[var(--glass-border-strong)] ring-1 ring-[var(--glass-border-strong)]'
+                              : 'border-[var(--glass-border)] hover:bg-[var(--glass-hover)]'
                           }`}
                         >
-                          <span className="text-xs font-bold text-[#172033] dark:text-white block">
+                          <span className="text-xs font-bold text-[var(--text-primary)] block">
                             {item.label}
                           </span>
                           <span className="text-[11px] text-surface-500 mt-1 block">
@@ -1348,9 +1348,9 @@ export default function SettingsPage() {
                   </div>
 
                   {/* Community Stats Privacy */}
-                  <div className="p-4 rounded-xl bg-surface-50/70 dark:bg-surface-800/30 border border-surface-100 dark:border-surface-800 flex items-center justify-between gap-4">
+                  <div className="p-4 rounded-xl glass-surface-subtle flex items-center justify-between gap-4">
                     <div>
-                      <h4 className="text-xs font-bold text-[#172033] dark:text-white">
+                      <h4 className="text-xs font-bold text-[var(--text-primary)]">
                         Display Interview Scores in Community
                       </h4>
                       <p className="text-[11px] text-surface-500 mt-0.5">
@@ -1369,14 +1369,14 @@ export default function SettingsPage() {
                         }
                         className="sr-only peer"
                       />
-                      <div className="w-11 h-6 bg-surface-200 peer-focus:outline-none rounded-full peer dark:bg-surface-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#2563EB]"></div>
+                      <div className="w-11 h-6 bg-surface-200 peer-focus:outline-none rounded-full peer dark:bg-surface-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--btn-primary-bg)]"></div>
                     </label>
                   </div>
 
                   {/* Anonymous Community Posting */}
-                  <div className="p-4 rounded-xl bg-surface-50/70 dark:bg-surface-800/30 border border-surface-100 dark:border-surface-800 flex items-center justify-between gap-4">
+                  <div className="p-4 rounded-xl glass-surface-subtle flex items-center justify-between gap-4">
                     <div>
-                      <h4 className="text-xs font-bold text-[#172033] dark:text-white">
+                      <h4 className="text-xs font-bold text-[var(--text-primary)]">
                         Default Anonymous Community Posting
                       </h4>
                       <p className="text-[11px] text-surface-500 mt-0.5">
@@ -1395,14 +1395,14 @@ export default function SettingsPage() {
                         }
                         className="sr-only peer"
                       />
-                      <div className="w-11 h-6 bg-surface-200 peer-focus:outline-none rounded-full peer dark:bg-surface-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#2563EB]"></div>
+                      <div className="w-11 h-6 bg-surface-200 peer-focus:outline-none rounded-full peer dark:bg-surface-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--btn-primary-bg)]"></div>
                     </label>
                   </div>
 
                   {/* Anonymized Telemetry */}
-                  <div className="p-4 rounded-xl bg-surface-50/70 dark:bg-surface-800/30 border border-surface-100 dark:border-surface-800 flex items-center justify-between gap-4">
+                  <div className="p-4 rounded-xl glass-surface-subtle flex items-center justify-between gap-4">
                     <div>
-                      <h4 className="text-xs font-bold text-[#172033] dark:text-white">
+                      <h4 className="text-xs font-bold text-[var(--text-primary)]">
                         AI Quality & Telemetry Improvements
                       </h4>
                       <p className="text-[11px] text-surface-500 mt-0.5">
@@ -1421,7 +1421,7 @@ export default function SettingsPage() {
                         }
                         className="sr-only peer"
                       />
-                      <div className="w-11 h-6 bg-surface-200 peer-focus:outline-none rounded-full peer dark:bg-surface-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#2563EB]"></div>
+                      <div className="w-11 h-6 bg-surface-200 peer-focus:outline-none rounded-full peer dark:bg-surface-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--btn-primary-bg)]"></div>
                     </label>
                   </div>
                 </div>
@@ -1431,7 +1431,7 @@ export default function SettingsPage() {
                     type="button"
                     onClick={() => handleSaveSettings('privacy', 'Privacy settings saved')}
                     disabled={saving}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-[#2563EB] text-white hover:bg-blue-700 transition-colors shadow-2xs disabled:opacity-50"
+                    className="btn-primary px-5 py-2.5 rounded-xl text-xs font-bold"
                   >
                     <Check className="w-4 h-4" />
                     {saving ? 'Saving...' : 'Save Privacy Controls'}
@@ -1447,10 +1447,10 @@ export default function SettingsPage() {
           {activeSection === 'data' && (
             <div className="space-y-6 animate-in fade-in duration-200">
               {/* Data Export Card */}
-              <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 shadow-xs">
-                <div className="border-b border-surface-100 dark:border-surface-800 pb-4 mb-5">
-                  <h2 className="text-base font-bold text-[#172033] dark:text-white flex items-center gap-2">
-                    <Download className="w-4 h-4 text-[#2563EB]" />
+              <div className="bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-xs backdrop-blur-md">
+                <div className="border-b border-[var(--glass-border)] pb-4 mb-5">
+                  <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                    <Download className="w-4 h-4 text-[var(--text-primary)]" />
                     Export Account Data & Archives
                   </h2>
                   <p className="text-xs text-surface-500 mt-1">
@@ -1458,9 +1458,9 @@ export default function SettingsPage() {
                   </p>
                 </div>
 
-                <div className="p-4 rounded-xl bg-surface-50/70 dark:bg-surface-800/30 border border-surface-100 dark:border-surface-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="p-4 rounded-xl glass-surface-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="text-xs">
-                    <span className="font-bold text-[#172033] dark:text-white block">
+                    <span className="font-bold text-[var(--text-primary)] block">
                       GDPR & Data Portability Package
                     </span>
                     <span className="text-surface-500 text-[11px]">
@@ -1471,7 +1471,7 @@ export default function SettingsPage() {
                     type="button"
                     onClick={handleExportData}
                     disabled={exporting}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-[#2563EB] text-white hover:bg-blue-700 transition-colors shadow-2xs shrink-0 disabled:opacity-50"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] hover:opacity-90 transition-colors shadow-2xs shrink-0 disabled:opacity-50"
                   >
                     <Download className="w-4 h-4" />
                     {exporting ? 'Generating Archive...' : 'Download JSON Export'}
@@ -1480,7 +1480,7 @@ export default function SettingsPage() {
               </div>
 
               {/* Account Deletion (Danger Zone) */}
-              <div className="bg-white dark:bg-surface-900 border border-rose-200 dark:border-rose-900/50 rounded-2xl p-6 shadow-xs">
+              <div className="glass-card border border-rose-500/30 rounded-2xl p-6 shadow-xs">
                 <div className="border-b border-rose-100 dark:border-rose-900/30 pb-4 mb-5">
                   <h2 className="text-base font-bold text-rose-600 dark:text-rose-400 flex items-center gap-2">
                     <Trash2 className="w-4 h-4" />
@@ -1524,13 +1524,13 @@ export default function SettingsPage() {
       {/* Confirmation Modal for Account Deletion */}
       {deleteModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-5 animate-in zoom-in-95 duration-150">
+          <div className="glass-surface-strong rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-5 animate-in zoom-in-95 duration-150">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 flex items-center justify-center shrink-0">
                 <ShieldAlert className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-[#172033] dark:text-white">
+                <h3 className="text-base font-bold text-[var(--text-primary)]">
                   Confirm Account Deletion
                 </h3>
                 <p className="text-xs text-surface-500">
@@ -1548,7 +1548,7 @@ export default function SettingsPage() {
               value={deleteConfirmText}
               onChange={(e) => setDeleteConfirmText(e.target.value)}
               placeholder="DELETE MY ACCOUNT"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-xs font-mono text-[#172033] dark:text-white focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-surface)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
             />
 
             <div className="flex items-center justify-end gap-3 pt-3 border-t border-surface-100 dark:border-surface-800">

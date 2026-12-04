@@ -36,7 +36,7 @@ export default function RecruiterPendingPage() {
   return (
     <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-lg relative">
-        <div className="p-8 sm:p-10 border border-amber-200 dark:border-amber-900/50 rounded-2xl bg-white dark:bg-surface-900 shadow-xl text-center">
+        <div className="p-8 sm:p-10 glass-card-strong border border-amber-500/30 rounded-2xl text-center">
           
           {/* Animated Hourglass / Shield Icon */}
           <div className="w-16 h-16 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-5 border border-amber-200 dark:border-amber-800">

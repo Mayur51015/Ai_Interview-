@@ -104,8 +104,8 @@ export default function AdminInterviewsPage() {
         );
       case 'completed':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
-            <CheckCircle2 className="w-3 h-3 text-blue-500" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium glass-surface-strong text-[var(--text-primary)] border border-[var(--glass-border-strong)]">
+            <CheckCircle2 className="w-3 h-3 text-[var(--text-primary)]" />
             Completed
           </span>
         );
@@ -165,7 +165,7 @@ export default function AdminInterviewsPage() {
             </button>
             <Link
               to="/live-interview"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-xs font-medium shadow-sm transition"
+              className="btn-primary px-3 py-1.5 text-xs"
             >
               <Video className="w-3.5 h-3.5" />
               Live Room Hub
@@ -175,7 +175,7 @@ export default function AdminInterviewsPage() {
       />
 
       {/* Filter and Search Bar */}
-      <div className="bg-white dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 p-4 shadow-sm">
+      <div className="glass-card p-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           {/* Status Filter Tabs */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
@@ -212,14 +212,14 @@ export default function AdminInterviewsPage() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search candidate, recruiter, or role..."
-              className="w-full pl-9 pr-4 py-1.5 text-xs rounded-lg border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/60 text-surface-900 dark:text-surface-100 placeholder-surface-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition"
+              className="input-field !pl-9 !pr-4 !py-1.5 !text-xs"
             />
           </form>
         </div>
       </div>
 
       {/* Interviews Table */}
-      <div className="bg-white dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 shadow-sm overflow-hidden">
+      <div className="glass-card overflow-hidden">
         {loading ? (
           <div className="p-12 text-center">
             <RefreshCw className="w-8 h-8 text-primary-500 animate-spin mx-auto mb-3" />
@@ -403,7 +403,7 @@ export default function AdminInterviewsPage() {
       {/* Session Dossier Inspection Modal */}
       {selectedSession && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-surface-900 rounded-2xl border border-surface-200 dark:border-surface-800 max-w-lg w-full shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+          <div className="glass-surface-strong rounded-2xl border border-[var(--glass-border-strong)] max-w-lg w-full shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
             <div className="px-6 py-4 border-b border-surface-200 dark:border-surface-800 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -426,11 +426,11 @@ export default function AdminInterviewsPage() {
             {/* Modal Content */}
             <div className="p-6 space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-4">
-                <div className="bg-surface-50 dark:bg-surface-800/40 p-3 rounded-xl border border-surface-200/60 dark:border-surface-700/60">
+                <div className="glass-surface-subtle p-3 rounded-xl border border-[var(--glass-border)]">
                   <div className="text-[11px] text-surface-500 font-medium mb-1">Target Role</div>
                   <div className="font-semibold text-surface-900 dark:text-surface-100">{selectedSession.targetRole || 'Not specified'}</div>
                 </div>
-                <div className="bg-surface-50 dark:bg-surface-800/40 p-3 rounded-xl border border-surface-200/60 dark:border-surface-700/60">
+                <div className="glass-surface-subtle p-3 rounded-xl border border-[var(--glass-border)]">
                   <div className="text-[11px] text-surface-500 font-medium mb-1">Difficulty & Status</div>
                   <div className="flex items-center gap-2 mt-0.5">
                     {getDifficultyBadge(selectedSession.difficulty)}
@@ -440,7 +440,7 @@ export default function AdminInterviewsPage() {
               </div>
 
               {/* Candidate Box */}
-              <div className="bg-surface-50 dark:bg-surface-800/40 p-3.5 rounded-xl border border-surface-200/60 dark:border-surface-700/60">
+              <div className="glass-surface-subtle p-3.5 rounded-xl border border-[var(--glass-border)]">
                 <div className="text-[11px] font-semibold text-surface-700 dark:text-surface-300 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                   <User className="w-3.5 h-3.5 text-primary-500" />
                   Candidate Information
@@ -453,9 +453,9 @@ export default function AdminInterviewsPage() {
               </div>
 
               {/* Recruiter Box */}
-              <div className="bg-surface-50 dark:bg-surface-800/40 p-3.5 rounded-xl border border-surface-200/60 dark:border-surface-700/60">
+              <div className="glass-surface-subtle p-3.5 rounded-xl border border-[var(--glass-border)]">
                 <div className="text-[11px] font-semibold text-surface-700 dark:text-surface-300 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                  <Briefcase className="w-3.5 h-3.5 text-secondary-500" />
+                  <Briefcase className="w-3.5 h-3.5 text-[var(--text-primary)]" />
                   Assigned Recruiter / Evaluator
                 </div>
                 {selectedSession.recruiter ? (
@@ -470,7 +470,7 @@ export default function AdminInterviewsPage() {
               </div>
 
               {/* Room Telemetry */}
-              <div className="bg-surface-50 dark:bg-surface-800/40 p-3.5 rounded-xl border border-surface-200/60 dark:border-surface-700/60 space-y-1.5">
+              <div className="glass-surface-subtle p-3.5 rounded-xl border border-[var(--glass-border)] space-y-1.5">
                 <div className="flex justify-between">
                   <span className="text-surface-500">Room Identifier:</span>
                   <span className="font-mono font-medium text-surface-800 dark:text-surface-200">{selectedSession.roomId || 'Virtual-AI-Room'}</span>

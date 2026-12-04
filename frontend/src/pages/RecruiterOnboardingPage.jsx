@@ -147,7 +147,7 @@ export default function RecruiterOnboardingPage() {
         </div>
       )}
 
-      <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 sm:p-8 shadow-sm">
+      <div className="glass-card p-6 sm:p-8">
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div>
@@ -160,7 +160,7 @@ export default function RecruiterOnboardingPage() {
                 placeholder="e.g. Google, Microsoft, Startup Inc."
                 value={form.companyName}
                 onChange={(e) => setForm({ ...form, companyName: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl border border-surface-300 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 text-surface-900 dark:text-surface-100 focus:ring-2 focus:ring-primary-500 outline-none text-sm transition-all"
+                className="input-field"
               />
             </div>
 
@@ -174,7 +174,7 @@ export default function RecruiterOnboardingPage() {
                 placeholder="e.g. Senior Software Engineer, Tech Lead, Technical Recruiter"
                 value={form.jobTitle}
                 onChange={(e) => setForm({ ...form, jobTitle: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl border border-surface-300 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 text-surface-900 dark:text-surface-100 focus:ring-2 focus:ring-primary-500 outline-none text-sm transition-all"
+                className="input-field"
               />
             </div>
           </div>
@@ -191,7 +191,7 @@ export default function RecruiterOnboardingPage() {
                 required
                 value={form.experienceYears}
                 onChange={(e) => setForm({ ...form, experienceYears: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl border border-surface-300 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 text-surface-900 dark:text-surface-100 focus:ring-2 focus:ring-primary-500 outline-none text-sm transition-all"
+                className="input-field"
               />
             </div>
 
@@ -205,7 +205,7 @@ export default function RecruiterOnboardingPage() {
                 placeholder="https://linkedin.com/in/yourprofile"
                 value={form.linkedinUrl}
                 onChange={(e) => setForm({ ...form, linkedinUrl: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl border border-surface-300 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 text-surface-900 dark:text-surface-100 focus:ring-2 focus:ring-primary-500 outline-none text-sm transition-all"
+                className="input-field"
               />
             </div>
           </div>
@@ -219,7 +219,7 @@ export default function RecruiterOnboardingPage() {
               placeholder="Tell candidates and administrators about your domain expertise, interview style, and areas you specialize in evaluating..."
               value={form.bio}
               onChange={(e) => setForm({ ...form, bio: e.target.value })}
-              className="w-full px-4 py-2.5 rounded-xl border border-surface-300 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 text-surface-900 dark:text-surface-100 focus:ring-2 focus:ring-primary-500 outline-none text-sm transition-all"
+              className="input-field"
             />
           </div>
 
@@ -237,8 +237,8 @@ export default function RecruiterOnboardingPage() {
                     onClick={() => handleCategoryToggle(cat)}
                     className={`px-3 py-2 rounded-xl text-xs font-medium text-left border transition-all ${
                       selected
-                        ? 'bg-primary-50 dark:bg-primary-950/50 border-primary-500 text-primary-700 dark:text-primary-300 font-semibold shadow-sm'
-                        : 'bg-surface-50 dark:bg-surface-800 border-surface-200 dark:border-surface-700 text-surface-600 dark:text-surface-400 hover:border-surface-400'
+                        ? 'glass-surface-strong border-[var(--glass-border-strong)] text-[var(--text-primary)] font-semibold shadow-sm'
+                        : 'glass-surface border-[var(--glass-border)] text-[var(--text-secondary)] hover:border-[var(--glass-border-strong)]'
                     }`}
                   >
                     {cat}

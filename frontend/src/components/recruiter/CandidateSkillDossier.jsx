@@ -39,17 +39,17 @@ export default function CandidateSkillDossier({ candidateId, initialRole = 'Full
 
   if (loading) {
     return (
-      <div className="p-4 rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-50 dark:bg-surface-800/40 space-y-3 animate-pulse">
-        <div className="w-36 h-4 bg-surface-200 dark:bg-surface-700 rounded" />
-        <div className="h-16 bg-surface-200 dark:bg-surface-700 rounded-lg" />
+      <div className="p-4 rounded-xl glass-surface-subtle border border-[var(--glass-border)] space-y-3 animate-pulse">
+        <div className="w-36 h-4 bg-[var(--glass-hover)] rounded" />
+        <div className="h-16 bg-[var(--glass-hover)] rounded-lg" />
       </div>
     );
   }
 
   if (error || !dossier) {
     return (
-      <div className="p-3.5 rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-50 dark:bg-surface-800/40 text-xs text-slate-500">
-        <p className="font-semibold text-slate-700 dark:text-slate-300">Competency Dossier Pending</p>
+      <div className="p-3.5 rounded-xl glass-surface-subtle border border-[var(--glass-border)] text-xs text-[var(--text-secondary)]">
+        <p className="font-semibold text-[var(--text-primary)]">Competency Dossier Pending</p>
         <p className="mt-0.5 text-[11px]">
           Candidate has not yet synced sufficient evidence for an automated ML competency assessment.
         </p>
@@ -63,30 +63,30 @@ export default function CandidateSkillDossier({ candidateId, initialRole = 'Full
   const criticalGaps = (gaps?.evaluatedRequirements || []).filter((r) => r.status === 'CRITICAL_GAP');
 
   return (
-    <div className="space-y-3 p-3.5 rounded-xl border border-blue-100 dark:border-blue-900/40 bg-blue-50/20 dark:bg-blue-950/10">
+    <div className="space-y-3 p-3.5 rounded-xl glass-surface-strong border border-[var(--glass-border-strong)]">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5">
-          <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-          <h4 className="text-xs font-bold text-[#172033] dark:text-white uppercase tracking-wider">
+          <Sparkles className="w-4 h-4 text-[var(--text-primary)]" />
+          <h4 className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider">
             Evidence-Based ML Competency Dossier
           </h4>
         </div>
         <div className="flex items-center gap-1 text-xs">
-          <span className="text-[11px] text-slate-500">Alignment:</span>
-          <span className="font-mono font-bold text-blue-600 dark:text-blue-400">{alignmentScore}%</span>
+          <span className="text-[11px] text-[var(--text-muted)]">Alignment:</span>
+          <span className="font-mono font-bold text-[var(--text-primary)]">{alignmentScore}%</span>
         </div>
       </div>
 
       {/* Role Gap & Confidence Stats */}
       <div className="grid grid-cols-2 gap-2 text-center text-xs">
-        <div className="p-2 rounded-lg bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700/60 shadow-2xs">
-          <p className="text-[10px] text-slate-500">Demonstrated Skills</p>
+        <div className="p-2 rounded-lg glass-surface border border-[var(--glass-border)] shadow-2xs">
+          <p className="text-[10px] text-[var(--text-muted)]">Demonstrated Skills</p>
           <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400 font-mono mt-0.5">
             {profile?.demonstratedCount ?? demonstrated.length}
           </p>
         </div>
-        <div className="p-2 rounded-lg bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700/60 shadow-2xs">
-          <p className="text-[10px] text-slate-500">Critical Gaps</p>
+        <div className="p-2 rounded-lg glass-surface border border-[var(--glass-border)] shadow-2xs">
+          <p className="text-[10px] text-[var(--text-muted)]">Critical Gaps</p>
           <p className="text-sm font-bold text-rose-600 dark:text-rose-400 font-mono mt-0.5">
             {gaps?.gapBreakdown?.criticalGapsCount ?? criticalGaps.length}
           </p>

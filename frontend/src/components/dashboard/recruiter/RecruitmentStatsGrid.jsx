@@ -12,11 +12,11 @@ export default function RecruitmentStatsGrid({ stats = {}, loading = false }) {
         {[1, 2, 3, 4].map((i) => (
           <div
             key={i}
-            className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-5 shadow-2xs animate-pulse"
+            className="glass-card p-5 animate-pulse"
           >
-            <div className="w-8 h-8 rounded-xl bg-surface-200 dark:bg-surface-800 mb-3" />
-            <div className="w-24 h-4 bg-surface-200 dark:bg-surface-800 rounded mb-2" />
-            <div className="w-16 h-7 bg-surface-200 dark:bg-surface-800 rounded" />
+            <div className="w-8 h-8 rounded-xl bg-[var(--glass-hover)] mb-3" />
+            <div className="w-24 h-4 bg-[var(--glass-hover)] rounded mb-2" />
+            <div className="w-16 h-7 bg-[var(--glass-hover)] rounded" />
           </div>
         ))}
       </div>
@@ -28,8 +28,8 @@ export default function RecruitmentStatsGrid({ stats = {}, loading = false }) {
       label: 'Registered Candidates',
       value: stats.registeredCandidates ?? stats.pipelineCandidates ?? 0,
       icon: Users,
-      color: 'text-[#2563EB]',
-      bg: 'bg-blue-50 dark:bg-blue-950/50',
+      color: 'text-[var(--text-primary)]',
+      bg: 'bg-[var(--glass-hover)] border border-[var(--glass-border)]',
       hint: 'Verified candidate accounts',
     },
     {
@@ -37,7 +37,7 @@ export default function RecruitmentStatsGrid({ stats = {}, loading = false }) {
       value: stats.pendingRequests ?? 0,
       icon: Clock,
       color: 'text-amber-600 dark:text-amber-400',
-      bg: 'bg-amber-50 dark:bg-amber-950/50',
+      bg: 'bg-amber-500/15 border border-amber-500/25',
       hint: stats.pendingRequests > 0 ? 'Awaiting your response' : 'No active offers',
     },
     {
@@ -45,36 +45,36 @@ export default function RecruitmentStatsGrid({ stats = {}, loading = false }) {
       value: stats.scheduledInterviews ?? 0,
       icon: CalendarCheck,
       color: 'text-emerald-600 dark:text-emerald-400',
-      bg: 'bg-emerald-50 dark:bg-emerald-950/50',
+      bg: 'bg-emerald-500/15 border border-emerald-500/25',
       hint: 'Confirmed live mock sessions',
     },
     {
       label: 'Completed Evaluations',
       value: stats.completedEvaluations ?? 0,
       icon: Award,
-      color: 'text-indigo-600 dark:text-indigo-400',
-      bg: 'bg-indigo-50 dark:bg-indigo-950/50',
+      color: 'text-[var(--text-primary)]',
+      bg: 'bg-[var(--glass-hover)] border border-[var(--glass-border)]',
       hint: 'Submitted candidate rubrics',
     },
   ];
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      {items.map((stat, idx) => {
+      {items.map((stat) => {
         const Icon = stat.icon;
         return (
           <div
             key={stat.label}
-            className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-5 shadow-2xs hover:border-surface-300 dark:hover:border-surface-700 transition-colors flex items-center justify-between"
+            className="glass-card-hover p-5 flex items-center justify-between"
           >
             <div>
-              <p className="text-xs font-medium text-[#64748B] dark:text-surface-400">
+              <p className="text-xs font-medium text-[var(--text-secondary)]">
                 {stat.label}
               </p>
-              <p className="text-2xl font-bold text-[#172033] dark:text-white mt-1 tracking-tight">
+              <p className="text-2xl font-bold text-[var(--text-primary)] mt-1 tracking-tight">
                 {stat.value}
               </p>
-              <p className="text-[11px] text-[#94A3B8] dark:text-surface-500 mt-0.5">
+              <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
                 {stat.hint}
               </p>
             </div>

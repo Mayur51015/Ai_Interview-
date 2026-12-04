@@ -314,14 +314,14 @@ export default function CommunityPage() {
   const getTypeBadge = (type) => {
     switch (type) {
       case 'question':
-        return 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border-amber-200/60';
+        return 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25';
       case 'experience':
-        return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200/60';
+        return 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25';
       case 'tip':
-        return 'bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border-purple-200/60';
+        return 'bg-[var(--glass-hover)] text-[var(--text-primary)] border-[var(--glass-border-strong)]';
       case 'discussion':
       default:
-        return 'bg-blue-50 text-[#2563EB] dark:bg-blue-950/60 dark:text-blue-300 border-blue-200/60';
+        return 'bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] border-[var(--glass-border)]';
     }
   };
 
@@ -332,9 +332,9 @@ export default function CommunityPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-12 animate-in fade-in duration-150">
       {/* Header Section with Strong Contrast */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-surface-200 dark:border-surface-800 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--glass-border)] pb-5">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#172033] dark:text-white tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight">
             Community Discussions
           </h1>
           <p className="text-sm text-surface-600 dark:text-surface-400 mt-1">
@@ -348,8 +348,8 @@ export default function CommunityPage() {
             onClick={() => setShowForm(!showForm)}
             className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all shadow-2xs shrink-0 ${
               showForm
-                ? 'bg-surface-100 text-surface-700 dark:bg-surface-800 dark:text-surface-300 border border-surface-200 dark:border-surface-700 hover:bg-surface-200'
-                : 'bg-[#2563EB] text-white hover:bg-blue-700'
+                ? 'glass-button'
+                : 'btn-primary'
             }`}
           >
             {showForm ? (
@@ -378,8 +378,8 @@ export default function CommunityPage() {
             onClick={() => setSelectedFilter(f.value)}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all border ${
               selectedFilter === f.value
-                ? 'bg-[#1E3A5F] text-white border-[#1E3A5F] dark:bg-blue-600 dark:border-blue-600 shadow-2xs'
-                : 'bg-white dark:bg-surface-900 text-surface-600 dark:text-surface-400 border-surface-200 dark:border-surface-800 hover:bg-surface-50 dark:hover:bg-surface-800'
+                ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent shadow-2xs'
+                : 'bg-[var(--glass-surface)] text-[var(--text-secondary)] border-[var(--glass-border)] hover:bg-[var(--glass-hover)] hover:text-[var(--text-primary)]'
             }`}
           >
             {f.label}
@@ -391,11 +391,11 @@ export default function CommunityPage() {
       {showForm && (
         <form
           onSubmit={handleCreate}
-          className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 shadow-xs animate-in slide-down-2 duration-150 space-y-4"
+          className="glass-card p-6 animate-in slide-down-2 duration-150 space-y-4"
         >
-          <div className="border-b border-surface-100 dark:border-surface-800 pb-3 flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#172033] dark:text-white flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#2563EB]" />
+          <div className="border-b border-[var(--glass-border)] pb-3 flex items-center justify-between">
+            <h2 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[var(--text-primary)]" />
               Create a Community Post
             </h2>
             <span className="text-[11px] text-surface-400">Visible to all candidates</span>
@@ -403,7 +403,7 @@ export default function CommunityPage() {
 
           <div>
             <div className="flex justify-between items-center mb-1.5">
-              <label className="block text-xs font-semibold text-[#172033] dark:text-surface-200 uppercase tracking-wider">
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
                 Post Title <span className="text-rose-500">*</span>
               </label>
               <span
@@ -418,10 +418,10 @@ export default function CommunityPage() {
             </div>
             <input
               type="text"
-              className={`w-full px-3.5 py-2.5 rounded-xl border bg-white dark:bg-surface-800 text-sm text-[#172033] dark:text-white focus:outline-none focus:ring-1 ${
+              className={`w-full px-3.5 py-2.5 rounded-xl border bg-[var(--glass-surface)] text-sm text-[var(--text-primary)] focus:outline-none focus:ring-1 ${
                 errors.title
                   ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500'
-                  : 'border-surface-200 dark:border-surface-700 focus:border-[#2563EB] focus:ring-[#2563EB]'
+                  : 'border-[var(--glass-border)] focus:border-[var(--glass-border-strong)] focus:ring-[var(--glass-hover)]'
               }`}
               placeholder="e.g. Key patterns for distributed system design interviews"
               value={form.title}
@@ -444,7 +444,7 @@ export default function CommunityPage() {
 
           <div>
             <div className="flex justify-between items-center mb-1.5">
-              <label className="block text-xs font-semibold text-[#172033] dark:text-surface-200 uppercase tracking-wider">
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
                 Post Content <span className="text-rose-500">*</span>
               </label>
               <span
@@ -458,10 +458,10 @@ export default function CommunityPage() {
               </span>
             </div>
             <textarea
-              className={`w-full px-3.5 py-2.5 rounded-xl border bg-white dark:bg-surface-800 text-sm text-[#172033] dark:text-white focus:outline-none focus:ring-1 min-h-[120px] ${
+              className={`w-full px-3.5 py-2.5 rounded-xl border bg-[var(--glass-surface)] text-sm text-[var(--text-primary)] focus:outline-none focus:ring-1 min-h-[120px] ${
                 errors.content
                   ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500'
-                  : 'border-surface-200 dark:border-surface-700 focus:border-[#2563EB] focus:ring-[#2563EB]'
+                  : 'border-[var(--glass-border)] focus:border-[var(--glass-border-strong)] focus:ring-[var(--glass-hover)]'
               }`}
               placeholder="Share interview questions, technical approaches, problem-solving strategies..."
               value={form.content}
@@ -483,7 +483,7 @@ export default function CommunityPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#172033] dark:text-surface-200 mb-1.5 uppercase tracking-wider">
+            <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5 uppercase tracking-wider">
               Post Type
             </label>
             <div className="flex gap-2 flex-wrap" role="radiogroup" aria-label="Post Type">
@@ -499,8 +499,8 @@ export default function CommunityPage() {
                     onClick={() => setForm({ ...form, type: t.value })}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${
                       isSelected
-                        ? 'bg-blue-50 text-[#2563EB] dark:bg-blue-950/60 dark:text-blue-300 border-[#2563EB] shadow-2xs'
-                        : 'bg-surface-50 dark:bg-surface-800 text-surface-600 dark:text-surface-400 border-surface-200 dark:border-surface-700 hover:bg-surface-100'
+                        ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent shadow-2xs'
+                        : 'bg-[var(--glass-surface)] text-[var(--text-secondary)] border-[var(--glass-border)] hover:bg-[var(--glass-hover)]'
                     }`}
                   >
                     <span>{t.label}</span>
@@ -511,15 +511,15 @@ export default function CommunityPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#172033] dark:text-surface-200 mb-1.5 uppercase tracking-wider">
+            <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5 uppercase tracking-wider">
               Tags <span className="text-[11px] font-normal text-surface-400">(comma-separated, max 5)</span>
             </label>
             <input
               type="text"
-              className={`w-full px-3.5 py-2.5 rounded-xl border bg-white dark:bg-surface-800 text-sm text-[#172033] dark:text-white focus:outline-none focus:ring-1 ${
+              className={`w-full px-3.5 py-2.5 rounded-xl border bg-[var(--glass-surface)] text-sm text-[var(--text-primary)] focus:outline-none focus:ring-1 ${
                 errors.tags
                   ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500'
-                  : 'border-surface-200 dark:border-surface-700 focus:border-[#2563EB] focus:ring-[#2563EB]'
+                  : 'border-[var(--glass-border)] focus:border-[var(--glass-border-strong)] focus:ring-[var(--glass-hover)]'
               }`}
               placeholder="e.g. system-design, caching, scalability"
               value={form.tags}
@@ -537,14 +537,14 @@ export default function CommunityPage() {
             )}
           </div>
 
-          <div className="pt-2 flex items-center justify-between border-t border-surface-100 dark:border-surface-800">
+          <div className="pt-2 flex items-center justify-between border-t border-[var(--glass-border)]">
             <span className="text-[11px] text-surface-400">
               Be constructive and respect candidate guidelines.
             </span>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-[#2563EB] text-white hover:bg-blue-700 transition-colors shadow-2xs disabled:opacity-50"
+              className="btn-primary px-5 py-2.5 rounded-xl text-xs font-bold"
             >
               {submitting ? (
                 <>
@@ -562,9 +562,9 @@ export default function CommunityPage() {
       {/* Posts Feed */}
       <div className="space-y-4">
         {posts.length === 0 ? (
-          <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-12 text-center shadow-xs">
-            <MessageSquare className="w-10 h-10 text-surface-300 dark:text-surface-600 mx-auto mb-2" />
-            <p className="text-sm font-bold text-[#172033] dark:text-white">No discussions found</p>
+          <div className="glass-card p-12 text-center">
+            <MessageSquare className="w-10 h-10 text-[var(--text-muted)] mx-auto mb-2" />
+            <p className="text-sm font-bold text-[var(--text-primary)]">No discussions found</p>
             <p className="text-xs text-surface-500 mt-0.5">
               {selectedFilter === 'all'
                 ? 'Be the first candidate to start a community discussion!'
@@ -581,16 +581,16 @@ export default function CommunityPage() {
             return (
               <article
                 key={post._id}
-                className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-5 sm:p-6 shadow-xs hover:border-surface-300 dark:hover:border-surface-700 transition-all relative"
+                className="glass-card-hover p-5 sm:p-6 relative"
               >
                 {/* Header Row: Author Info, Badge, Three-dot Menu */}
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-8 h-8 rounded-xl bg-[#1E3A5F] text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
+                    <div className="w-8 h-8 rounded-xl bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
                       {initial}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-[#172033] dark:text-white truncate">
+                      <p className="text-xs font-bold text-[var(--text-primary)] truncate">
                         {authorName}
                       </p>
                       <div className="flex items-center gap-1.5 text-[11px] text-surface-500 dark:text-surface-400 mt-0.5">
@@ -616,7 +616,7 @@ export default function CommunityPage() {
                         <button
                           type="button"
                           onClick={() => setActiveMenuPostId(isMenuOpen ? null : post._id)}
-                          className="p-1.5 rounded-lg text-surface-400 hover:text-surface-700 dark:hover:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors focus:outline-none"
+                          className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-hover)] transition-colors focus:outline-none"
                           aria-label="Post actions"
                           aria-expanded={isMenuOpen}
                         >
@@ -625,7 +625,7 @@ export default function CommunityPage() {
 
                         {isMenuOpen && (
                           <div
-                            className="absolute right-0 mt-1 w-40 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl shadow-lg z-20 py-1 animate-in fade-in zoom-in-95 duration-100 text-xs"
+                            className="absolute right-0 mt-1 w-40 glass-surface-strong rounded-xl shadow-lg z-20 py-1 animate-in fade-in zoom-in-95 duration-100 text-xs"
                             role="menu"
                           >
                             <button
@@ -645,7 +645,7 @@ export default function CommunityPage() {
                 </div>
 
                 {/* Post Title with Strong Contrast */}
-                <h3 className="text-base sm:text-lg font-bold text-[#172033] dark:text-white leading-snug mb-2">
+                <h3 className="text-base sm:text-lg font-bold text-[var(--text-primary)] leading-snug mb-2">
                   {post.title}
                 </h3>
 
@@ -660,7 +660,7 @@ export default function CommunityPage() {
                     {post.tags.map((t) => (
                       <span
                         key={t}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300 border border-surface-200 dark:border-surface-700 px-2 py-0.5 rounded-lg"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] border border-[var(--glass-border)] px-2 py-0.5 rounded-lg"
                       >
                         <Tag className="w-2.5 h-2.5 text-surface-400" />
                         <span>#{t}</span>
@@ -670,14 +670,14 @@ export default function CommunityPage() {
                 )}
 
                 {/* Action Bar: Like & Comment Counters */}
-                <div className="flex items-center gap-3 pt-3 border-t border-surface-100 dark:border-surface-800">
+                <div className="flex items-center gap-3 pt-3 border-t border-[var(--glass-border)]">
                   <button
                     type="button"
                     onClick={() => handleLike(post._id)}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
                       post._liked
                         ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 border-rose-200/80 dark:border-rose-900/60 font-bold'
-                        : 'bg-surface-50 dark:bg-surface-800/60 text-surface-600 dark:text-surface-400 border-surface-200 dark:border-surface-700 hover:text-rose-600 hover:border-rose-200'
+                        : 'bg-[var(--glass-surface)] text-[var(--text-secondary)] border-[var(--glass-border)] hover:text-rose-500 hover:border-rose-500/30'
                     }`}
                     title={post._liked ? 'Unlike post' : 'Like post'}
                   >
@@ -690,8 +690,8 @@ export default function CommunityPage() {
                     onClick={() => toggleComments(post._id)}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
                       expandedPost === post._id
-                        ? 'bg-blue-50 text-[#2563EB] dark:bg-blue-950/40 dark:text-blue-300 border-blue-200/80 dark:border-blue-900/60 font-bold'
-                        : 'bg-surface-50 dark:bg-surface-800/60 text-surface-600 dark:text-surface-400 border-surface-200 dark:border-surface-700 hover:text-[#2563EB] hover:border-blue-200'
+                        ? 'bg-[var(--glass-hover)] text-[var(--text-primary)] border-[var(--glass-border-strong)] font-bold'
+                        : 'bg-[var(--glass-surface)] text-[var(--text-secondary)] border-[var(--glass-border)] hover:text-[var(--text-primary)] hover:border-[var(--glass-border-strong)]'
                     }`}
                   >
                     <MessageSquare className="w-3.5 h-3.5" />
@@ -701,7 +701,7 @@ export default function CommunityPage() {
 
                 {/* Expanded Comments Section */}
                 {expandedPost === post._id && (
-                  <div className="mt-4 pt-4 border-t border-surface-100 dark:border-surface-800 space-y-3 animate-in fade-in duration-150">
+                  <div className="mt-4 pt-4 border-t border-[var(--glass-border)] space-y-3 animate-in fade-in duration-150">
                     <div className="space-y-2.5">
                       {loadingComments ? (
                         <div className="py-4 text-center text-xs text-surface-400">
@@ -718,10 +718,10 @@ export default function CommunityPage() {
                           return (
                             <div
                               key={c._id}
-                              className="p-3 rounded-xl bg-surface-50 dark:bg-surface-800/40 border border-surface-100 dark:border-surface-800 text-xs"
+                              className="p-3 rounded-xl glass-surface-subtle text-xs"
                             >
                               <div className="flex items-center justify-between mb-1">
-                                <span className="font-bold text-[#172033] dark:text-white">
+                                <span className="font-bold text-[var(--text-primary)]">
                                   {cAuthor}
                                 </span>
                                 <span className="text-[10px] text-surface-400">
@@ -752,13 +752,13 @@ export default function CommunityPage() {
                               handleAddComment(post._id);
                             }
                           }}
-                          className="flex-1 px-3.5 py-2 rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-xs text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                          className="flex-1 input-field !py-2 !text-xs"
                         />
                         <button
                           type="button"
                           onClick={() => handleAddComment(post._id)}
                           disabled={commentSubmitting || !commentText.trim()}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#2563EB] text-white hover:bg-blue-700 transition-colors disabled:opacity-50"
+                          className="btn-primary px-4 py-2 rounded-xl text-xs font-bold"
                         >
                           <Send className="w-3.5 h-3.5" />
                           <span>Reply</span>
@@ -776,13 +776,13 @@ export default function CommunityPage() {
       {/* Delete Confirmation Modal */}
       {deleteModalOpen && postToDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4 animate-in zoom-in-95 duration-150">
+          <div className="glass-surface-strong rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4 animate-in zoom-in-95 duration-150">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 flex items-center justify-center shrink-0">
                 <ShieldAlert className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-[#172033] dark:text-white">
+                <h3 className="text-base font-bold text-[var(--text-primary)]">
                   Delete Community Post
                 </h3>
                 <p className="text-xs text-surface-500">
@@ -795,16 +795,16 @@ export default function CommunityPage() {
               Are you sure you want to delete this discussion post? Associated comments will also be hidden from the feed. This action cannot be undone.
             </p>
 
-            <div className="p-3 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-100 dark:border-surface-800">
+            <div className="p-3 rounded-xl glass-surface-subtle">
               <span className="text-[11px] font-medium text-surface-400 uppercase tracking-wider block mb-0.5">
                 Target Post
               </span>
-              <p className="text-xs font-bold text-[#172033] dark:text-white line-clamp-2">
+              <p className="text-xs font-bold text-[var(--text-primary)] line-clamp-2">
                 "{postToDelete.title}"
               </p>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-surface-100 dark:border-surface-800">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--glass-border)]">
               <button
                 type="button"
                 onClick={() => {
@@ -812,7 +812,7 @@ export default function CommunityPage() {
                   setPostToDelete(null);
                 }}
                 disabled={deletingPost}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-surface-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+                className="btn-ghost px-4 py-2 rounded-xl text-xs font-semibold"
               >
                 Cancel
               </button>

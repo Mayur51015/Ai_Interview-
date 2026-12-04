@@ -102,23 +102,23 @@ export default function RecruiterDashboard() {
         type="button"
         onClick={() => loadRecruiterData(true)}
         disabled={loading || refreshing}
-        className="p-2 rounded-xl border border-surface-200 dark:border-surface-700 text-surface-600 dark:text-surface-300 hover:bg-surface-100 transition-colors shadow-2xs"
+        className="glass-button p-2"
         title="Refresh Workspace"
       >
-        <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-[#2563EB]' : ''}`} />
+        <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-[var(--text-primary)]' : ''}`} />
       </button>
 
       <Link
         to="/live-interview"
-        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-[#172033] dark:text-white hover:bg-surface-50 transition-colors shadow-2xs"
+        className="glass-button px-3.5 py-2 text-xs font-semibold"
       >
-        <Video className="w-3.5 h-3.5 text-[#2563EB]" />
+        <Video className="w-3.5 h-3.5 text-[var(--text-primary)]" />
         <span>Live Interview Room</span>
       </Link>
 
       <Link
         to="/recruiter/candidates"
-        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-xs transition-colors"
+        className="btn-primary px-4 py-2 text-xs"
       >
         <Search className="w-3.5 h-3.5" />
         <span>Discover Candidates</span>

@@ -5,22 +5,20 @@ import { liveAPI, notificationAPI } from '../../api';
 import { io } from 'socket.io-client';
 import { getSocketBaseUrl } from '../../utils/socketConfig';
 import Breadcrumbs from './Breadcrumbs';
+import ThemeToggle from '../common/ThemeToggle';
 import toast from 'react-hot-toast';
 import {
   Bell,
   Check,
   CheckCheck,
   ChevronDown,
-  ExternalLink,
   LogOut,
   Radio,
   Settings,
   Shield,
   User,
-  Video,
   X,
   AlertCircle,
-  Clock,
   Sparkles,
 } from 'lucide-react';
 
@@ -93,10 +91,16 @@ export default function DashboardHeader({
   }, [isAuthenticated]);
 
   useEffect(() => {
-    checkActiveInterview();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) checkActiveInterview();
+    });
     // Poll every 30 seconds to keep live state fresh
     const interval = setInterval(checkActiveInterview, 30000);
-    return () => clearInterval(interval);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
   }, [checkActiveInterview]);
 
   // 2. Load Real Backend Notifications
@@ -104,23 +108,29 @@ export default function DashboardHeader({
     const token = session?.access_token || localStorage.getItem('accessToken');
     if (!isAuthenticated || !token) return;
 
-    try {
-      setNotifLoading(true);
-      setNotifError(null);
-      const res = await notificationAPI.getNotifications({ limit: 30 });
-      if (res.data?.success) {
-        setNotifications(res.data.data.notifications || []);
-        setUnreadCount(Number(res.data.data.unreadCount) || 0);
+      try {
+        setNotifLoading(true);
+        setNotifError(null);
+        const res = await notificationAPI.getNotifications({ limit: 30 });
+        if (res.data?.success) {
+          setNotifications(res.data.data.notifications || []);
+          setUnreadCount(Number(res.data.data.unreadCount) || 0);
+        }
+      } catch {
+        setNotifError('Unable to load notifications');
+      } finally {
+        setNotifLoading(false);
       }
-    } catch (err) {
-      setNotifError('Unable to load notifications');
-    } finally {
-      setNotifLoading(false);
-    }
   }, [isAuthenticated, session]);
 
   useEffect(() => {
-    loadNotifications();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadNotifications();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadNotifications]);
 
   // 3. Socket.io Real-Time Push Notifications
@@ -146,20 +156,20 @@ export default function DashboardHeader({
           <div
             className={`${
               t.visible ? 'animate-enter' : 'animate-leave'
-            } max-w-md w-full bg-white dark:bg-surface-900 shadow-xl rounded-xl pointer-events-auto flex items-start gap-3 p-4 border border-surface-200 dark:border-surface-800 cursor-pointer hover:border-primary-400 transition-colors`}
+            } max-w-md w-full glass-surface-strong rounded-2xl pointer-events-auto flex items-start gap-3 p-4 cursor-pointer transition-colors`}
             onClick={() => {
               toast.dismiss(t.id);
               if (newNotif.link) navigate(newNotif.link);
             }}
           >
-            <div className="p-2 rounded-lg bg-primary-50 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 shrink-0 mt-0.5">
+            <div className="p-2 rounded-xl glass-surface-subtle text-[var(--text-primary)] shrink-0 mt-0.5">
               <Sparkles className="w-4 h-4" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold text-surface-900 dark:text-white truncate">
+              <p className="text-xs font-bold text-[var(--text-primary)] truncate">
                 {newNotif.title}
               </p>
-              <p className="text-xs text-surface-500 dark:text-surface-400 line-clamp-2 mt-0.5">
+              <p className="text-xs text-[var(--text-secondary)] line-clamp-2 mt-0.5">
                 {newNotif.message}
               </p>
             </div>
@@ -169,7 +179,7 @@ export default function DashboardHeader({
                 e.stopPropagation();
                 toast.dismiss(t.id);
               }}
-              className="text-surface-400 hover:text-surface-600 dark:hover:text-surface-200"
+              className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -284,7 +294,7 @@ export default function DashboardHeader({
     : notifications;
 
   return (
-    <header className={`mb-6 pb-4 border-b border-surface-200 dark:border-surface-800 ${className}`}>
+    <header className={`mb-6 pb-4 border-b border-[var(--glass-border)] ${className}`}>
       {/* Top Breadcrumb Navigation */}
       {breadcrumbs && (
         <div className="mb-2">
@@ -297,34 +307,34 @@ export default function DashboardHeader({
         {/* Left Side: Page Title & Contextual Subtitle */}
         <div className="min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-xl sm:text-2xl font-bold text-[#172033] dark:text-white tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight">
               {title}
             </h1>
             {badge && <span>{badge}</span>}
           </div>
           {subtitle && (
-            <p className="text-xs sm:text-sm text-[#64748B] dark:text-surface-400 mt-1 max-w-3xl leading-relaxed">
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 max-w-3xl leading-relaxed">
               {subtitle}
             </p>
           )}
         </div>
 
-        {/* Right Side: Rejoin Pill, Actions, Notification Bell, User Profile */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0 self-start md:self-auto flex-wrap">
-          {/* Ongoing Live Interview Re-entry Pill (AC-VID-1, AC-VID-5) */}
+        {/* Right Side: Rejoin Pill, Actions, Theme Toggle, Notification Bell, User Profile */}
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 self-start md:self-auto flex-wrap">
           {activeInterview && (
             <Link
               to={activeInterview.rejoinUrl || `/live-interview?room=${activeInterview.roomId}`}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-600 text-white shadow-xs transition-all animate-pulse"
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all"
               title="Click to return to your ongoing live interview"
             >
-              <Radio className="w-3.5 h-3.5 animate-spin" />
+              <Radio className="w-3.5 h-3.5 animate-pulse" />
               <span>Live Interview Active — Rejoin</span>
             </Link>
           )}
 
-          {/* Page-Specific Actions */}
           {actions && <div className="flex items-center gap-2">{actions}</div>}
+
+          <ThemeToggle variant="icon" />
 
           {/* --- Notification Bell --- */}
           <div className="relative" ref={notifRef}>
@@ -334,17 +344,17 @@ export default function DashboardHeader({
                 setNotifOpen(!notifOpen);
                 setProfileOpen(false);
               }}
-              className={`relative p-2 rounded-xl border transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] ${
+              className={`relative p-2 rounded-xl glass-surface transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-current/25 ${
                 notifOpen
-                  ? 'bg-surface-100 dark:bg-surface-800 border-surface-300 dark:border-surface-600 text-[#172033] dark:text-white'
-                  : 'bg-white dark:bg-surface-900 border-surface-200 dark:border-surface-800 text-[#64748B] dark:text-surface-400 hover:text-[#172033] dark:hover:text-white hover:bg-surface-50 dark:hover:bg-surface-800 shadow-2xs'
+                  ? 'bg-[var(--glass-hover)] border-[var(--glass-border-strong)] text-[var(--text-primary)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-hover)]'
               }`}
               aria-label="View notifications"
               aria-expanded={notifOpen}
             >
-              <Bell className="w-5 h-5" />
+              <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#2563EB] text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-surface-900">
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] text-[10px] font-bold rounded-full flex items-center justify-center">
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
@@ -353,47 +363,44 @@ export default function DashboardHeader({
             {/* Notification Dropdown Pane */}
             {notifOpen && (
               <div
-                className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150"
+                className="absolute right-0 mt-2 w-80 sm:w-96 glass-surface-strong rounded-2xl z-50 overflow-hidden animate-scale-in"
                 role="region"
                 aria-label="Notifications Pane"
               >
-                {/* Header */}
-                <div className="px-4 py-3 border-b border-surface-200 dark:border-surface-800 flex items-center justify-between bg-surface-50/60 dark:bg-surface-800/40">
+                <div className="px-4 py-3 border-b border-[var(--glass-border)] flex items-center justify-between glass-surface-subtle">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-[#172033] dark:text-white uppercase tracking-wider">
+                    <span className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider">
                       Notifications
                     </span>
                     {unreadCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full bg-blue-100 text-[#2563EB] dark:bg-blue-950/80 dark:text-blue-300 text-[10px] font-bold">
+                      <span className="px-2 py-0.5 rounded-full bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border)] text-[10px] font-bold">
                         {unreadCount} new
                       </span>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1">
-                    {unreadCount > 0 && (
-                      <button
-                        type="button"
-                        onClick={handleMarkAllAsRead}
-                        className="text-[11px] font-semibold text-[#2563EB] dark:text-blue-400 hover:underline flex items-center gap-1"
-                        title="Mark all as read"
-                      >
-                        <CheckCheck className="w-3.5 h-3.5" />
-                        <span>Mark all read</span>
-                      </button>
-                    )}
-                  </div>
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleMarkAllAsRead}
+                      className="text-[11px] font-semibold text-[var(--text-primary)] hover:underline flex items-center gap-1"
+                      title="Mark all as read"
+                    >
+                      <CheckCheck className="w-3.5 h-3.5" />
+                      <span>Mark all read</span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Filter Tabs */}
-                <div className="flex border-b border-surface-100 dark:border-surface-800 text-xs px-2 pt-1 bg-white dark:bg-surface-900">
+                <div className="flex border-b border-[var(--glass-border)] text-xs px-2 pt-1">
                   <button
                     type="button"
                     onClick={() => setNotifFilter('all')}
                     className={`px-3 py-1.5 font-semibold border-b-2 transition-colors ${
                       notifFilter === 'all'
-                        ? 'border-[#2563EB] text-[#2563EB] dark:text-blue-400'
-                        : 'border-transparent text-surface-500 hover:text-surface-900 dark:hover:text-surface-200'
+                        ? 'border-[var(--text-primary)] text-[var(--text-primary)]'
+                        : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     All ({notifications.length})
@@ -403,8 +410,8 @@ export default function DashboardHeader({
                     onClick={() => setNotifFilter('unread')}
                     className={`px-3 py-1.5 font-semibold border-b-2 transition-colors ${
                       notifFilter === 'unread'
-                        ? 'border-[#2563EB] text-[#2563EB] dark:text-blue-400'
-                        : 'border-transparent text-surface-500 hover:text-surface-900 dark:hover:text-surface-200'
+                        ? 'border-[var(--text-primary)] text-[var(--text-primary)]'
+                        : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     Unread ({unreadCount})
@@ -412,28 +419,28 @@ export default function DashboardHeader({
                 </div>
 
                 {/* Notifications List */}
-                <div className="max-h-80 overflow-y-auto divide-y divide-surface-100 dark:divide-surface-800/80">
+                <div className="max-h-80 overflow-y-auto divide-y divide-[var(--glass-border)]">
                   {notifLoading && (
-                    <div className="py-8 text-center text-xs text-surface-500">
-                      <div className="w-5 h-5 border-2 border-primary-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                    <div className="py-8 text-center text-xs text-[var(--text-muted)]">
+                      <div className="w-5 h-5 border-2 border-[var(--text-primary)] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
                       Loading notifications...
                     </div>
                   )}
 
                   {!notifLoading && notifError && (
-                    <div className="p-4 text-center text-xs text-rose-500 flex items-center justify-center gap-1.5">
+                    <div className="p-4 text-center text-xs text-red-500 flex items-center justify-center gap-1.5">
                       <AlertCircle className="w-4 h-4" />
                       <span>{notifError}</span>
                     </div>
                   )}
 
                   {!notifLoading && !notifError && filteredNotifications.length === 0 && (
-                    <div className="py-8 px-4 text-center text-xs text-surface-500 dark:text-surface-400">
-                      <Bell className="w-6 h-6 mx-auto mb-1.5 text-surface-300 dark:text-surface-600" />
-                      <p className="font-semibold text-surface-700 dark:text-surface-300">
+                    <div className="py-8 px-4 text-center text-xs text-[var(--text-muted)]">
+                      <Bell className="w-6 h-6 mx-auto mb-1.5 opacity-40" />
+                      <p className="font-semibold text-[var(--text-secondary)]">
                         No notifications
                       </p>
-                      <p className="text-[11px] text-surface-400 mt-0.5">
+                      <p className="text-[11px] mt-0.5">
                         {notifFilter === 'unread'
                           ? "You're all caught up with unread messages."
                           : 'Recent alerts and session invitations will appear here.'}
@@ -449,25 +456,25 @@ export default function DashboardHeader({
                         onClick={() => handleNotificationClick(notif)}
                         className={`p-3.5 text-xs transition-colors flex items-start gap-3 cursor-pointer ${
                           notif.isRead
-                            ? 'bg-white dark:bg-surface-900 hover:bg-surface-50 dark:hover:bg-surface-800/50'
-                            : 'bg-blue-50/40 dark:bg-blue-950/20 hover:bg-blue-50/70 dark:hover:bg-blue-950/40'
+                            ? 'hover:bg-[var(--glass-hover)] opacity-75'
+                            : 'bg-[var(--glass-surface-subtle)] hover:bg-[var(--glass-hover)]'
                         }`}
                       >
                         <div
                           className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
-                            notif.isRead ? 'bg-transparent' : 'bg-[#2563EB]'
+                            notif.isRead ? 'bg-transparent' : 'bg-[var(--text-primary)]'
                           }`}
                         />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-[#172033] dark:text-white truncate">
+                            <span className="font-bold text-[var(--text-primary)] truncate">
                               {notif.title}
                             </span>
-                            <span className="text-[10px] text-surface-400 shrink-0">
+                            <span className="text-[10px] text-[var(--text-muted)] shrink-0">
                               {formatTimeAgo(notif.createdAt || notif.created_at)}
                             </span>
                           </div>
-                          <p className="text-surface-600 dark:text-surface-300 text-[11px] mt-0.5 line-clamp-2">
+                          <p className="text-[var(--text-secondary)] text-[11px] mt-0.5 line-clamp-2">
                             {notif.message}
                           </p>
                         </div>
@@ -475,7 +482,7 @@ export default function DashboardHeader({
                           <button
                             type="button"
                             onClick={(e) => handleMarkAsRead(notif.id, e)}
-                            className="p-1 rounded text-surface-400 hover:text-[#2563EB] shrink-0"
+                            className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] shrink-0"
                             title="Mark as read"
                           >
                             <Check className="w-3.5 h-3.5" />
@@ -485,10 +492,9 @@ export default function DashboardHeader({
                     ))}
                 </div>
 
-                {/* Footer */}
                 {notifications.length > 0 && (
-                  <div className="p-2 border-t border-surface-100 dark:border-surface-800 text-center bg-surface-50/60 dark:bg-surface-800/40">
-                    <span className="text-[10px] text-surface-400">
+                  <div className="p-2 border-t border-[var(--glass-border)] text-center glass-surface-subtle">
+                    <span className="text-[10px] text-[var(--text-muted)]">
                       Real-time updates active
                     </span>
                   </div>
@@ -505,82 +511,76 @@ export default function DashboardHeader({
                 setProfileOpen(!profileOpen);
                 setNotifOpen(false);
               }}
-              className={`flex items-center gap-2 p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] ${
-                profileOpen
-                  ? 'bg-surface-100 dark:bg-surface-800 border-surface-300 dark:border-surface-600'
-                  : 'bg-white dark:bg-surface-900 border-surface-200 dark:border-surface-800 hover:bg-surface-50 dark:hover:bg-surface-800 shadow-2xs'
+              className={`flex items-center gap-2 p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl glass-surface transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-current/25 ${
+                profileOpen ? 'bg-[var(--glass-hover)] border-[var(--glass-border-strong)]' : 'hover:bg-[var(--glass-hover)]'
               }`}
               aria-label="User account menu"
               aria-expanded={profileOpen}
             >
-              {/* Avatar */}
               {avatarUrl ? (
                 <img
                   src={avatarUrl}
                   alt={displayName}
-                  className="w-7 h-7 rounded-lg object-cover border border-surface-200 dark:border-surface-700"
+                  className="w-7 h-7 rounded-lg object-cover border border-[var(--glass-border)]"
                 />
               ) : (
-                <div className="w-7 h-7 rounded-lg bg-[#1E3A5F] text-white flex items-center justify-center text-xs font-bold shadow-2xs">
+                <div className="w-7 h-7 rounded-lg bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] flex items-center justify-center text-xs font-bold">
                   {initial}
                 </div>
               )}
 
-              {/* Name & Role (Desktop) */}
               <div className="hidden sm:block text-left max-w-[120px]">
-                <p className="text-xs font-bold text-[#172033] dark:text-white truncate leading-none">
+                <p className="text-xs font-bold text-[var(--text-primary)] truncate leading-none">
                   {displayName}
                 </p>
-                <span className="text-[10px] font-semibold text-[#64748B] dark:text-surface-400 leading-none">
+                <span className="text-[10px] font-semibold text-[var(--text-muted)] leading-none">
                   {normalizedRole}
                 </span>
               </div>
 
-              <ChevronDown className="w-3.5 h-3.5 text-surface-400" />
+              <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
             </button>
 
             {/* Profile Dropdown Menu */}
             {profileOpen && (
               <div
-                className="absolute right-0 mt-2 w-56 bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl shadow-xl z-50 py-1.5 text-xs animate-in fade-in slide-in-from-top-2 duration-150"
+                className="absolute right-0 mt-2 w-56 glass-surface-strong rounded-2xl z-50 py-1.5 text-xs animate-scale-in"
                 role="menu"
                 aria-label="User Menu"
               >
-                {/* User Summary Card */}
-                <div className="px-3.5 py-2.5 border-b border-surface-100 dark:border-surface-800">
-                  <p className="font-bold text-[#172033] dark:text-white truncate">
+                <div className="px-3.5 py-2.5 border-b border-[var(--glass-border)]">
+                  <p className="font-bold text-[var(--text-primary)] truncate">
                     {displayName}
                   </p>
-                  <p className="text-[11px] text-surface-500 dark:text-surface-400 truncate mt-0.5">
+                  <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
                     {displayEmail}
                   </p>
                   <div className="mt-2">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-primary-50 text-primary-700 dark:bg-primary-950/60 dark:text-primary-300 border border-primary-200/50">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border)]">
                       <Shield className="w-2.5 h-2.5" />
                       <span>{normalizedRole}</span>
                     </span>
                   </div>
                 </div>
 
-                {/* Actions */}
                 <div className="py-1">
                   <Link
                     to="/profile"
                     onClick={() => setProfileOpen(false)}
-                    className="flex items-center gap-2.5 px-3.5 py-2 text-surface-700 dark:text-surface-300 hover:bg-surface-50 dark:hover:bg-surface-800 hover:text-surface-900 dark:hover:text-white transition-colors"
+                    className="flex items-center gap-2.5 px-3.5 py-2 text-[var(--text-secondary)] hover:bg-[var(--glass-hover)] hover:text-[var(--text-primary)] transition-colors"
                     role="menuitem"
                   >
-                    <User className="w-4 h-4 text-surface-400" />
+                    <User className="w-4 h-4 text-[var(--text-muted)]" />
                     <span>My Profile</span>
                   </Link>
 
                   <Link
                     to={settingsRoute}
                     onClick={() => setProfileOpen(false)}
-                    className="flex items-center gap-2.5 px-3.5 py-2 text-surface-700 dark:text-surface-300 hover:bg-surface-50 dark:hover:bg-surface-800 hover:text-surface-900 dark:hover:text-white transition-colors"
+                    className="flex items-center gap-2.5 px-3.5 py-2 text-[var(--text-secondary)] hover:bg-[var(--glass-hover)] hover:text-[var(--text-primary)] transition-colors"
                     role="menuitem"
                   >
-                    <Settings className="w-4 h-4 text-surface-400" />
+                    <Settings className="w-4 h-4 text-[var(--text-muted)]" />
                     <span>Settings</span>
                   </Link>
 
@@ -588,24 +588,22 @@ export default function DashboardHeader({
                     <Link
                       to="/admin/settings"
                       onClick={() => setProfileOpen(false)}
-                      className="flex items-center gap-2.5 px-3.5 py-2 text-surface-700 dark:text-surface-300 hover:bg-surface-50 dark:hover:bg-surface-800 hover:text-surface-900 dark:hover:text-white transition-colors"
+                      className="flex items-center gap-2.5 px-3.5 py-2 text-[var(--text-secondary)] hover:bg-[var(--glass-hover)] hover:text-[var(--text-primary)] transition-colors"
                       role="menuitem"
                     >
-                      <Shield className="w-4 h-4 text-surface-400" />
+                      <Shield className="w-4 h-4 text-[var(--text-muted)]" />
                       <span>Platform Settings</span>
                     </Link>
                   )}
                 </div>
 
-                {/* Divider */}
-                <div className="border-t border-surface-100 dark:border-surface-800 my-1" />
+                <div className="border-t border-[var(--glass-border)] my-1" />
 
-                {/* Sign Out Action */}
                 <div className="px-1 py-0.5">
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl transition-colors font-medium text-left"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-red-600 dark:text-red-400 hover:bg-red-500/10 rounded-xl transition-colors font-medium text-left"
                     role="menuitem"
                   >
                     <LogOut className="w-4 h-4" />

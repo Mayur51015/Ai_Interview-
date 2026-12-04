@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { profileAPI, filesAPI, taxonomyAPI } from '../api';
+import { profileAPI, filesAPI } from '../api';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import toast from 'react-hot-toast';
 import {
@@ -16,12 +17,10 @@ import {
   Shield,
   Award,
   Layers,
-  GraduationCap,
   FolderGit2,
-  Calendar,
   Compass
 } from 'lucide-react';
-import { TRACKS, PRESENTATION_TIERS, fetchCanonicalTaxonomy, filterRolesByTrack, findRoleByIdOrTitle } from '../utils/taxonomy';
+import { PRESENTATION_TIERS, fetchCanonicalTaxonomy, findRoleByIdOrTitle } from '../utils/taxonomy';
 
 const AVATAR_PRESETS = [
   'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
@@ -33,12 +32,12 @@ const AVATAR_PRESETS = [
 ];
 
 export default function ProfilePage() {
+  const navigate = useNavigate();
   const { user, updateUser } = useAuth();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [taxonomy, setTaxonomy] = useState({ tracks: [], experienceLevels: [], jobFamilies: [], roles: [] });
-  const [taxonomyLoading, setTaxonomyLoading] = useState(true);
   const [form, setForm] = useState({
     bio: '',
     headline: '',
@@ -88,8 +87,7 @@ export default function ProfilePage() {
       })
       .catch((err) => {
         console.error('Taxonomy fetch error:', err);
-      })
-      .finally(() => setTaxonomyLoading(false));
+      });
   }, []);
 
   const handleSave = async () => {
@@ -193,11 +191,11 @@ export default function ProfilePage() {
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12 animate-fade-in">
       {/* Top Banner Card */}
-      <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 sm:p-8 shadow-sm relative overflow-hidden">
+      <div className="glass-card p-6 sm:p-8 relative overflow-hidden">
         <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
           {/* Avatar Container */}
           <div className="relative group shrink-0">
-            <div className="w-28 h-28 rounded-2xl overflow-hidden border-2 border-[#1E3A5F]/20 shadow-md bg-gradient-to-tr from-[#1E3A5F] to-[#2563EB] flex items-center justify-center text-white text-3xl font-bold">
+            <div className="w-28 h-28 rounded-2xl overflow-hidden border-2 border-[var(--glass-border-strong)] shadow-md bg-[var(--btn-primary-bg)] flex items-center justify-center text-[var(--btn-primary-text)] text-3xl font-bold">
               {displayAvatar ? (
                 <img
                   src={displayAvatar}
@@ -214,7 +212,7 @@ export default function ProfilePage() {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={avatarUploading}
-              className="absolute inset-0 bg-[#0B1522]/60 rounded-2xl flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-white cursor-pointer"
+              className="absolute inset-0 bg-black/60 backdrop-blur-sm rounded-2xl flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-white cursor-pointer"
               title="Change Profile Picture"
             >
               {avatarUploading ? (
@@ -239,36 +237,36 @@ export default function ProfilePage() {
           {/* User Information */}
           <div className="flex-1 text-center sm:text-left">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
-              <h1 className="text-2xl font-bold text-[#172033]">{displayName}</h1>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#2563EB]/10 text-[#2563EB]">
+              <h1 className="text-2xl font-bold text-[var(--text-primary)]">{displayName}</h1>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border)]">
                 <Shield className="w-3 h-3" />
                 {roleName}
               </span>
               <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                 profile?.careerTrack === 'TECHNICAL'
-                  ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                  ? 'bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border-strong)]'
                   : profile?.careerTrack === 'NON_TECHNICAL'
-                  ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                  : 'bg-slate-100 text-slate-600 border border-slate-200'
+                  ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25'
+                  : 'bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] border border-[var(--glass-border)]'
               }`}>
                 <Compass className="w-3 h-3" />
                 {trackLabel}
               </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
                 <Briefcase className="w-3 h-3" />
                 {expTier} {profile?.yearsOfExperience !== null && profile?.yearsOfExperience !== undefined ? `(${profile.yearsOfExperience} yrs)` : ''}
               </span>
             </div>
 
-            <p className="text-sm text-[#64748B] flex items-center justify-center sm:justify-start gap-1.5 mt-1">
+            <p className="text-sm text-[var(--text-secondary)] flex items-center justify-center sm:justify-start gap-1.5 mt-1">
               <Mail className="w-3.5 h-3.5" />
               {user?.email}
             </p>
 
             {profile?.headline ? (
-              <p className="text-sm font-medium text-[#1E3A5F] mt-2">{profile.headline}</p>
+              <p className="text-sm font-medium text-[var(--text-primary)] mt-2">{profile.headline}</p>
             ) : (
-              <p className="text-sm italic text-[#94A3B8] mt-2">No headline set. Click edit to configure your professional profile.</p>
+              <p className="text-sm italic text-[var(--text-muted)] mt-2">No headline set. Click edit to configure your professional profile.</p>
             )}
 
             {/* Avatar Quick Actions */}
@@ -277,7 +275,7 @@ export default function ProfilePage() {
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={avatarUploading}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#F5F7FA] hover:bg-[#E2E8F0] text-[#1E3A5F] border border-[#E2E8F0] transition-colors"
+                className="glass-button px-3 py-1.5 rounded-lg text-xs font-semibold"
               >
                 <Upload className="w-3.5 h-3.5" />
                 Upload Photo
@@ -285,16 +283,16 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={() => setShowPresets(!showPresets)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#F5F7FA] hover:bg-[#E2E8F0] text-[#1E3A5F] border border-[#E2E8F0] transition-colors"
+                className="glass-button px-3 py-1.5 rounded-lg text-xs font-semibold"
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#2563EB]" />
+                <Sparkles className="w-3.5 h-3.5 text-[var(--text-primary)]" />
                 Choose Preset
               </button>
               {!editing && (
                 <button
                   type="button"
                   onClick={() => setEditing(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white transition-colors ml-auto"
+                  className="btn-primary px-3 py-1.5 rounded-lg text-xs font-semibold ml-auto"
                 >
                   <Edit2 className="w-3.5 h-3.5" />
                   Edit Profile
@@ -304,13 +302,13 @@ export default function ProfilePage() {
 
             {/* Preset Selector Dropdown */}
             {showPresets && (
-              <div className="mt-4 p-3 rounded-xl bg-[#F5F7FA] border border-[#E2E8F0] animate-fade-in">
+              <div className="mt-4 p-3 rounded-xl glass-surface-subtle animate-fade-in">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold text-[#172033]">Select an Avatar Preset:</span>
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">Select an Avatar Preset:</span>
                   <button
                     type="button"
                     onClick={() => setShowPresets(false)}
-                    className="text-[#64748B] hover:text-[#172033] p-1"
+                    className="text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -321,7 +319,7 @@ export default function ProfilePage() {
                       key={`preset-${idx}`}
                       type="button"
                       onClick={() => applyAvatar(preset)}
-                      className="w-12 h-12 rounded-xl overflow-hidden border-2 border-transparent hover:border-[#2563EB] focus:border-[#2563EB] transition-all transform hover:scale-105"
+                      className="w-12 h-12 rounded-xl overflow-hidden border-2 border-transparent hover:border-[var(--glass-border-strong)] focus:border-[var(--glass-border-strong)] transition-all transform hover:scale-105"
                     >
                       <img src={preset} alt={`Preset ${idx + 1}`} className="w-full h-full object-cover" />
                     </button>
@@ -335,16 +333,16 @@ export default function ProfilePage() {
 
       {/* Profile Form (Edit Mode) vs Profile Cards (View Mode) */}
       {editing ? (
-        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-sm space-y-6">
-          <div className="flex items-center justify-between pb-4 border-b border-[#E2E8F0]">
+        <div className="glass-card p-6 space-y-6">
+          <div className="flex items-center justify-between pb-4 border-b border-[var(--glass-border)]">
             <div>
-              <h2 className="text-lg font-bold text-[#172033]">Edit Professional Profile</h2>
-              <p className="text-xs text-[#64748B]">Update your career track, target role, experience, and core competencies</p>
+              <h2 className="text-lg font-bold text-[var(--text-primary)]">Edit Professional Profile</h2>
+              <p className="text-xs text-[var(--text-muted)]">Update your career track, target role, experience, and core competencies</p>
             </div>
             <button
               type="button"
               onClick={() => setEditing(false)}
-              className="p-1.5 text-[#64748B] hover:text-[#172033] rounded-lg hover:bg-[#F5F7FA]"
+              className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-lg hover:bg-[var(--glass-hover)]"
             >
               <X className="w-5 h-5" />
             </button>
@@ -352,11 +350,11 @@ export default function ProfilePage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[#172033] mb-1.5 uppercase tracking-wider">
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5 uppercase tracking-wider">
                 Professional Track
               </label>
               <select
-                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-sm text-[#172033] focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]"
+                className="input-field"
                 value={form.careerTrack}
                 onChange={(e) => setForm({ ...form, careerTrack: e.target.value })}
               >
@@ -367,11 +365,11 @@ export default function ProfilePage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#172033] mb-1.5 uppercase tracking-wider">
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5 uppercase tracking-wider">
                 Experience Level
               </label>
               <select
-                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-sm text-[#172033] focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]"
+                className="input-field"
                 value={form.experienceLevel}
                 onChange={(e) => setForm({ ...form, experienceLevel: e.target.value })}
               >
@@ -390,14 +388,14 @@ export default function ProfilePage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#172033] mb-1.5 uppercase tracking-wider">
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5 uppercase tracking-wider">
                 Years of Experience
               </label>
               <input
                 type="number"
                 min="0"
                 max="60"
-                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-sm text-[#172033] focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]"
+                className="input-field"
                 value={form.yearsOfExperience}
                 onChange={(e) => setForm({ ...form, yearsOfExperience: e.target.value })}
                 placeholder="e.g. 0 for fresher, or leave empty if unknown"
@@ -405,13 +403,13 @@ export default function ProfilePage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#172033] mb-1.5 uppercase tracking-wider">
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5 uppercase tracking-wider">
                 Target Role
               </label>
               <input
                 type="text"
                 list="roles-datalist"
-                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-sm text-[#172033] focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]"
+                className="input-field"
                 value={form.targetRole}
                 onChange={(e) => {
                   const val = e.target.value;
@@ -435,12 +433,12 @@ export default function ProfilePage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[#172033] mb-1.5 uppercase tracking-wider">
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5 uppercase tracking-wider">
                 Professional Headline
               </label>
               <input
                 type="text"
-                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-sm text-[#172033] focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]"
+                className="input-field"
                 value={form.headline}
                 onChange={(e) => setForm({ ...form, headline: e.target.value })}
                 placeholder="e.g. Senior Backend Engineer | Distributed Systems"
@@ -448,12 +446,12 @@ export default function ProfilePage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#172033] mb-1.5 uppercase tracking-wider">
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5 uppercase tracking-wider">
                 Location
               </label>
               <input
                 type="text"
-                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-sm text-[#172033] focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]"
+                className="input-field"
                 value={form.location}
                 onChange={(e) => setForm({ ...form, location: e.target.value })}
                 placeholder="e.g. New York, NY (or Remote)"
@@ -462,12 +460,12 @@ export default function ProfilePage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#172033] mb-1.5 uppercase tracking-wider">
+            <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5 uppercase tracking-wider">
               Skills & Competencies (Comma Separated)
             </label>
             <input
               type="text"
-              className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-sm text-[#172033] focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]"
+              className="input-field"
               value={form.skills}
               onChange={(e) => setForm({ ...form, skills: e.target.value })}
               placeholder="e.g. React, Node.js, SQL or B2B Sales, CRM, Financial Analysis"
@@ -475,23 +473,23 @@ export default function ProfilePage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#172033] mb-1.5 uppercase tracking-wider">
+            <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5 uppercase tracking-wider">
               Professional Bio & Executive Summary
             </label>
             <textarea
               rows={4}
-              className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-sm text-[#172033] focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]"
+              className="input-field"
               value={form.bio}
               onChange={(e) => setForm({ ...form, bio: e.target.value })}
               placeholder="Describe your career focus, notable achievements, and primary areas of domain expertise..."
             />
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#E2E8F0]">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--glass-border)]">
             <button
               type="button"
               onClick={() => setEditing(false)}
-              className="px-4 py-2 rounded-lg text-sm font-medium border border-[#E2E8F0] text-[#64748B] hover:bg-[#F5F7FA]"
+              className="glass-button px-4 py-2 rounded-lg text-sm font-medium"
             >
               Cancel
             </button>
@@ -499,7 +497,7 @@ export default function ProfilePage() {
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold bg-[#2563EB] text-white hover:bg-[#1D4ED8] transition-colors shadow-xs"
+              className="btn-primary px-5 py-2 rounded-lg text-sm font-semibold"
             >
               <Check className="w-4 h-4" />
               {saving ? 'Saving...' : 'Save Changes'}
@@ -511,51 +509,52 @@ export default function ProfilePage() {
           {/* Main Info */}
           <div className="md:col-span-2 space-y-6">
             {/* Professional Summary */}
-            <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-sm">
+            <div className="glass-card p-6">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <h2 className="text-base font-bold text-[#172033] flex items-center gap-2">
-                  <User className="w-4 h-4 text-[#2563EB]" />
+                <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                  <User className="w-4 h-4 text-[var(--text-primary)]" />
                   Professional Summary
                 </h2>
                 <div className="flex items-center gap-2">
                   {profile?.fieldSources?.summary?.source && (
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border-strong)]">
                       {profile.fieldSources.summary.source === 'manual'
                         ? 'Manual'
                         : `Synced from Resume${profile.resumeSyncState?.lastSyncedVersionNumber ? ` v${profile.resumeSyncState.lastSyncedVersionNumber}` : ''}`}
                     </span>
                   )}
-                  <a
-                    href="/resume"
-                    className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#2563EB] text-white hover:bg-[#1D4ED8] transition"
+                  <button
+                    type="button"
+                    onClick={() => navigate('/resume?tab=profile-sync')}
+                    className="btn-primary px-2.5 py-1 rounded-lg text-xs font-semibold"
                   >
                     Sync from Resume
-                  </a>
+                  </button>
                 </div>
               </div>
-              <p className="text-sm text-[#475569] leading-relaxed">
+              <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
                 {profile?.professionalSummary || profile?.bio || 'No professional bio added yet. Click "Edit Profile" above or sync from your resume.'}
               </p>
             </div>
 
             {/* Career Track & Target Role Card */}
-            <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-sm">
-              <h2 className="text-base font-bold text-[#172033] mb-4 flex items-center gap-2">
-                <Layers className="w-4 h-4 text-[#2563EB]" />
+            <div className="glass-card p-6">
+              <h2 className="text-base font-bold text-[var(--text-primary)] mb-4 flex items-center gap-2">
+                <Layers className="w-4 h-4 text-[var(--text-primary)]" />
                 Career Track & Target Role
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="p-3.5 rounded-xl bg-[#F5F7FA] border border-[#E2E8F0]">
-                  <span className="text-xs text-[#64748B] block">Professional Track</span>
-                  <span className="text-sm font-bold text-[#172033] mt-0.5 block">{trackLabel}</span>
+                <div className="p-3.5 rounded-xl glass-surface-subtle">
+                  <span className="text-xs text-[var(--text-muted)] block">Professional Track</span>
+                  <span className="text-sm font-bold text-[var(--text-primary)] mt-0.5 block">{trackLabel}</span>
                 </div>
-                <div className="p-3.5 rounded-xl bg-[#F5F7FA] border border-[#E2E8F0]">
-                  <span className="text-xs text-[#64748B] block">Experience Tier</span>
-                  <span className="text-sm font-bold text-[#172033] mt-0.5 block">{expTier}</span>
+                <div className="p-3.5 rounded-xl glass-surface-subtle">
+                  <span className="text-xs text-[var(--text-muted)] block">Experience Tier</span>
+                  <span className="text-sm font-bold text-[var(--text-primary)] mt-0.5 block">{expTier}</span>
                 </div>
-                <div className="p-3.5 rounded-xl bg-[#F5F7FA] border border-[#E2E8F0]">
-                  <span className="text-xs text-[#64748B] block">Target Role</span>
-                  <span className="text-sm font-bold text-[#1E3A5F] mt-0.5 block">
+                <div className="p-3.5 rounded-xl glass-surface-subtle">
+                  <span className="text-xs text-[var(--text-muted)] block">Target Role</span>
+                  <span className="text-sm font-bold text-[var(--text-primary)] mt-0.5 block">
                     {profile?.targetRole || 'Not specified'}
                   </span>
                 </div>
@@ -563,74 +562,127 @@ export default function ProfilePage() {
             </div>
 
             {/* Core Competencies */}
-            <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-sm">
-              <h2 className="text-base font-bold text-[#172033] mb-3 flex items-center gap-2">
-                <Award className="w-4 h-4 text-[#2563EB]" />
+            <div className="glass-card p-6">
+              <h2 className="text-base font-bold text-[var(--text-primary)] mb-3 flex items-center gap-2">
+                <Award className="w-4 h-4 text-[var(--text-primary)]" />
                 Professional Skills & Competencies
               </h2>
               {profile?.skills && profile.skills.length > 0 ? (
-                <div className="flex flex-wrap gap-2">
-                  {profile.skills.map((skill, index) => (
-                    <span
-                      key={`skill-${skill || index}`}
-                      className="px-3 py-1 rounded-lg text-xs font-semibold bg-[#F5F7FA] border border-[#E2E8F0] text-[#1E3A5F]"
-                    >
-                      {skill}
-                    </span>
-                  ))}
+                <div className="space-y-4">
+                  <div className="flex flex-wrap gap-2">
+                    {profile.skills.map((skill, index) => (
+                      <span
+                        key={`skill-${skill || index}`}
+                        className="px-3 py-1 rounded-lg text-xs font-semibold bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] text-[var(--text-primary)]"
+                      >
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                  {profile?.skillCategories &&
+                    ['programmingLanguages', 'frameworks', 'tools', 'soft'].some(
+                      (k) => Array.isArray(profile.skillCategories[k]) && profile.skillCategories[k].length > 0
+                    ) && (
+                      <div className="pt-3 border-t border-[var(--glass-border)] grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        {[
+                          ['programmingLanguages', 'Languages'],
+                          ['frameworks', 'Frameworks & Libraries'],
+                          ['tools', 'Tools & Platforms'],
+                          ['soft', 'Soft Skills'],
+                        ].map(([catKey, label]) => {
+                          const list = profile.skillCategories[catKey] || [];
+                          if (list.length === 0) return null;
+                          return (
+                            <div key={catKey} className="p-3 rounded-xl glass-surface-subtle">
+                              <span className="font-semibold text-[var(--text-primary)] block mb-1">{label}</span>
+                              <span className="text-[var(--text-secondary)]">{list.join(', ')}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                 </div>
               ) : (
-                <p className="text-sm text-[#94A3B8]">No skills listed yet. Click edit to add core skills.</p>
+                <p className="text-sm text-[var(--text-muted)]">No skills listed yet. Click edit to add core skills.</p>
               )}
             </div>
 
             {/* Work History (if present) */}
             {profile?.workExperience && profile.workExperience.length > 0 && (
-              <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-sm">
-                <h2 className="text-base font-bold text-[#172033] mb-4 flex items-center gap-2">
-                  <Briefcase className="w-4 h-4 text-[#2563EB]" />
+              <div className="glass-card p-6">
+                <h2 className="text-base font-bold text-[var(--text-primary)] mb-4 flex items-center gap-2">
+                  <Briefcase className="w-4 h-4 text-[var(--text-primary)]" />
                   Work Experience
                 </h2>
                 <div className="space-y-4">
-                  {profile.workExperience.map((exp, idx) => (
-                    <div key={`exp-${idx}`} className="p-4 rounded-xl border border-[#E2E8F0] bg-[#FAFAFA]">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-sm font-bold text-[#172033]">{exp.title}</h3>
-                        <span className="text-xs text-[#64748B]">{exp.duration || (exp.isCurrent ? 'Present' : '')}</span>
+                  {profile.workExperience.map((exp, idx) => {
+                    const highlights = Array.from(
+                      new Set([...(exp.responsibilities || []), ...(exp.achievements || [])])
+                    );
+                    return (
+                      <div key={`exp-${idx}`} className="p-4 rounded-xl glass-surface-subtle">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-sm font-bold text-[var(--text-primary)]">{exp.title}</h3>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-[var(--text-muted)]">
+                              {exp.duration || [exp.startDate, exp.endDate].filter(Boolean).join(' - ') || (exp.isCurrent ? 'Present' : '')}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] text-[var(--text-secondary)]">
+                              {exp.source === 'resume_confirmed' ? 'Resume Synced' : 'Manual'}
+                            </span>
+                          </div>
+                        </div>
+                        <p className="text-xs font-semibold text-[var(--text-primary)] mt-0.5">{exp.company}</p>
+                        {exp.leadershipScope && (
+                          <p className="text-xs text-[var(--text-secondary)] mt-1">Leadership: {exp.leadershipScope}</p>
+                        )}
+                        {highlights.length > 0 && (
+                          <ul className="list-disc list-inside text-xs text-[var(--text-secondary)] mt-2 space-y-1">
+                            {highlights.map((ach, aIdx) => (
+                              <li key={aIdx}>{ach}</li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
-                      <p className="text-xs font-semibold text-[#1E3A5F] mt-0.5">{exp.company}</p>
-                      {exp.leadershipScope && (
-                        <p className="text-xs text-indigo-600 mt-1">Leadership: {exp.leadershipScope}</p>
-                      )}
-                      {exp.achievements && exp.achievements.length > 0 && (
-                        <ul className="list-disc list-inside text-xs text-[#475569] mt-2 space-y-1">
-                          {exp.achievements.map((ach, aIdx) => (
-                            <li key={aIdx}>{ach}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
 
             {/* Projects (if present) */}
             {profile?.projects && profile.projects.length > 0 && (
-              <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-sm">
-                <h2 className="text-base font-bold text-[#172033] mb-4 flex items-center gap-2">
-                  <FolderGit2 className="w-4 h-4 text-[#2563EB]" />
+              <div className="glass-card p-6">
+                <h2 className="text-base font-bold text-[var(--text-primary)] mb-4 flex items-center gap-2">
+                  <FolderGit2 className="w-4 h-4 text-[var(--text-primary)]" />
                   Projects & Portfolio Deliverables
                 </h2>
                 <div className="space-y-4">
                   {profile.projects.map((proj, idx) => (
-                    <div key={`proj-${idx}`} className="p-4 rounded-xl border border-[#E2E8F0] bg-[#FAFAFA]">
-                      <h3 className="text-sm font-bold text-[#172033]">{proj.title}</h3>
-                      <p className="text-xs text-[#475569] mt-1">{proj.description}</p>
+                    <div key={`proj-${idx}`} className="p-4 rounded-xl glass-surface-subtle">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-sm font-bold text-[var(--text-primary)]">{proj.title}</h3>
+                        <div className="flex items-center gap-2">
+                          {proj.link && /^https?:\/\//i.test(proj.link) && (
+                            <a
+                              href={proj.link}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs font-medium text-[var(--text-primary)] hover:underline"
+                            >
+                              View Link
+                            </a>
+                          )}
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] text-[var(--text-secondary)]">
+                            {proj.source === 'resume_confirmed' ? 'Resume Synced' : 'Manual'}
+                          </span>
+                        </div>
+                      </div>
+                      <p className="text-xs text-[var(--text-secondary)] mt-1">{proj.description}</p>
                       {proj.techStack && proj.techStack.length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-2">
                           {proj.techStack.map((tech, tIdx) => (
-                            <span key={tIdx} className="text-[10px] font-medium bg-blue-50 text-blue-700 px-2 py-0.5 rounded">
+                            <span key={tIdx} className="text-[10px] font-medium bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border)] px-2 py-0.5 rounded">
                               {tech}
                             </span>
                           ))}
@@ -653,8 +705,8 @@ export default function ProfilePage() {
 
             {/* Education History, Certifications & Domain Context */}
             {((profile?.educationHistory?.length > 0) || profile?.education?.degree) && (
-              <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-sm">
-                <h2 className="text-base font-bold text-[#172033] mb-3">
+              <div className="glass-card p-6">
+                <h2 className="text-base font-bold text-[var(--text-primary)] mb-3">
                   Education
                 </h2>
                 <div className="space-y-3">
@@ -664,17 +716,17 @@ export default function ProfilePage() {
                   ).map((edu, idx) => (
                     <div
                       key={`${edu.degree}_${idx}`}
-                      className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex flex-wrap items-start justify-between gap-2"
+                      className="p-3.5 rounded-xl glass-surface-subtle flex flex-wrap items-start justify-between gap-2"
                     >
                       <div>
-                        <p className="text-sm font-semibold text-[#172033]">{edu.degree}</p>
-                        <p className="text-xs text-[#64748B]">
+                        <p className="text-sm font-semibold text-[var(--text-primary)]">{edu.degree}</p>
+                        <p className="text-xs text-[var(--text-muted)]">
                           {edu.institution}
                           {(edu.graduationYear || edu.year) ? ` · Class of ${edu.graduationYear || edu.year}` : ''}
                           {edu.gpaOrScore ? ` · ${edu.gpaOrScore}` : ''}
                         </p>
                       </div>
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-white border border-[#CBD5E1] text-[#475569]">
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] text-[var(--text-secondary)]">
                         {edu.source === 'resume_confirmed' ? 'Resume Synced' : 'Manual'}
                       </span>
                     </div>
@@ -684,20 +736,20 @@ export default function ProfilePage() {
             )}
 
             {profile?.certifications?.length > 0 && (
-              <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-sm">
-                <h2 className="text-base font-bold text-[#172033] mb-3">
+              <div className="glass-card p-6">
+                <h2 className="text-base font-bold text-[var(--text-primary)] mb-3">
                   Certifications ({profile.certifications.length})
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {profile.certifications.map((cert, idx) => (
-                    <div key={`${cert.name}_${idx}`} className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                    <div key={`${cert.name}_${idx}`} className="p-3.5 rounded-xl glass-surface-subtle">
                       <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm font-semibold text-[#172033]">{cert.name}</p>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-white border border-[#CBD5E1] text-[#475569]">
+                        <p className="text-sm font-semibold text-[var(--text-primary)]">{cert.name}</p>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] text-[var(--text-secondary)]">
                           {cert.source === 'resume_confirmed' ? 'Resume' : 'Manual'}
                         </span>
                       </div>
-                      <p className="text-xs text-[#64748B] mt-0.5">
+                      <p className="text-xs text-[var(--text-muted)] mt-0.5">
                         {cert.issuer}{cert.year ? ` · ${cert.year}` : ''}
                       </p>
                     </div>
@@ -709,11 +761,11 @@ export default function ProfilePage() {
             {(profile?.achievements?.length > 0 ||
               profile?.languages?.length > 0 ||
               profile?.relevantDomains?.length > 0) && (
-              <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-sm space-y-4">
+              <div className="glass-card p-6 space-y-4">
                 {profile.achievements?.length > 0 && (
                   <div>
-                    <h3 className="text-sm font-bold text-[#172033] mb-2">Achievements</h3>
-                    <ul className="list-disc list-inside text-xs text-[#475569] space-y-1">
+                    <h3 className="text-sm font-bold text-[var(--text-primary)] mb-2">Achievements</h3>
+                    <ul className="list-disc list-inside text-xs text-[var(--text-secondary)] space-y-1">
                       {profile.achievements.map((a, i) => (
                         <li key={i}>{a}</li>
                       ))}
@@ -722,10 +774,10 @@ export default function ProfilePage() {
                 )}
                 {profile.relevantDomains?.length > 0 && (
                   <div>
-                    <h3 className="text-sm font-bold text-[#172033] mb-2">Relevant Domains</h3>
+                    <h3 className="text-sm font-bold text-[var(--text-primary)] mb-2">Relevant Domains</h3>
                     <div className="flex flex-wrap gap-1.5">
                       {profile.relevantDomains.map((d) => (
-                        <span key={d} className="px-2.5 py-1 rounded-full text-xs bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]">
+                        <span key={d} className="px-2.5 py-1 rounded-full text-xs bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border)]">
                           {d}
                         </span>
                       ))}
@@ -734,10 +786,10 @@ export default function ProfilePage() {
                 )}
                 {profile.languages?.length > 0 && (
                   <div>
-                    <h3 className="text-sm font-bold text-[#172033] mb-2">Spoken Languages</h3>
+                    <h3 className="text-sm font-bold text-[var(--text-primary)] mb-2">Spoken Languages</h3>
                     <div className="flex flex-wrap gap-1.5">
                       {profile.languages.map((lang) => (
-                        <span key={lang} className="px-2.5 py-1 rounded-full text-xs bg-[#F1F5F9] text-[#334155] border border-[#E2E8F0]">
+                        <span key={lang} className="px-2.5 py-1 rounded-full text-xs bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] border border-[var(--glass-border)]">
                           {lang}
                         </span>
                       ))}
@@ -750,49 +802,56 @@ export default function ProfilePage() {
 
           {/* Quick Stats Sidebar */}
           <div className="space-y-6">
-            <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-sm">
-              <h2 className="text-base font-bold text-[#172033] mb-4 flex items-center gap-2">
-                <Briefcase className="w-4 h-4 text-[#2563EB]" />
+            <div className="glass-card p-6">
+              <h2 className="text-base font-bold text-[var(--text-primary)] mb-4 flex items-center gap-2">
+                <Briefcase className="w-4 h-4 text-[var(--text-primary)]" />
                 Interview Stats
               </h2>
               <div className="space-y-4">
-                <div className="flex items-center justify-between p-3 rounded-xl bg-[#F5F7FA]">
-                  <span className="text-xs text-[#64748B]">Interviews Completed</span>
-                  <span className="text-sm font-bold text-[#172033]">{profile?.stats?.totalInterviews || 0}</span>
+                <div className="flex items-center justify-between p-3 rounded-xl glass-surface-subtle">
+                  <span className="text-xs text-[var(--text-muted)]">Interviews Completed</span>
+                  <span className="text-sm font-bold text-[var(--text-primary)]">{profile?.stats?.totalInterviews || 0}</span>
                 </div>
-                <div className="flex items-center justify-between p-3 rounded-xl bg-[#F5F7FA]">
-                  <span className="text-xs text-[#64748B]">Average Score</span>
-                  <span className="text-sm font-bold text-emerald-600">
+                <div className="flex items-center justify-between p-3 rounded-xl glass-surface-subtle">
+                  <span className="text-xs text-[var(--text-muted)]">Average Score</span>
+                  <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
                     {profile?.stats?.averageScore ? `${profile.stats.averageScore}%` : 'N/A'}
                   </span>
                 </div>
-                <div className="flex items-center justify-between p-3 rounded-xl bg-[#F5F7FA]">
-                  <span className="text-xs text-[#64748B]">Practice Streak</span>
-                  <span className="text-sm font-bold text-amber-600">{profile?.stats?.currentStreak || 0} Days</span>
+                <div className="flex items-center justify-between p-3 rounded-xl glass-surface-subtle">
+                  <span className="text-xs text-[var(--text-muted)]">Practice Streak</span>
+                  <span className="text-sm font-bold text-amber-600 dark:text-amber-400">{profile?.stats?.currentStreak || 0} Days</span>
                 </div>
-                <div className="flex items-center justify-between p-3 rounded-xl bg-[#F5F7FA]">
-                  <span className="text-xs text-[#64748B]">Onboarding Status</span>
+                <div className="flex items-center justify-between p-3 rounded-xl glass-surface-subtle">
+                  <span className="text-xs text-[var(--text-muted)]">Onboarding Status</span>
                   <span className={`text-xs font-bold uppercase ${
-                    profile?.onboardingStatus === 'completed' ? 'text-emerald-600' : 'text-amber-600'
+                    profile?.onboardingStatus === 'completed' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
                   }`}>
                     {profile?.onboardingStatus || 'pending'}
                   </span>
                 </div>
               </div>
 
-              <div className="mt-4 pt-4 border-t border-[#E2E8F0] text-xs space-y-1.5">
-                <p className="font-semibold text-[#172033]">Resume Sync Status</p>
+              <div className="mt-4 pt-4 border-t border-[var(--glass-border)] text-xs space-y-1.5">
+                <p className="font-semibold text-[var(--text-primary)]">Resume Sync Status</p>
                 {profile?.resumeSyncState?.lastSyncedAt ? (
-                  <p className="text-[#475569]">
+                  <p className="text-[var(--text-secondary)]">
                     Last synced with Resume v{profile.resumeSyncState.lastSyncedVersionNumber || 1} on{' '}
                     {new Date(profile.resumeSyncState.lastSyncedAt).toLocaleDateString()}.
                   </p>
                 ) : (
-                  <p className="text-[#64748B]">Not yet synchronized with a resume.</p>
+                  <p className="text-[var(--text-muted)]">Not yet synchronized with a resume.</p>
                 )}
-                <p className="text-[11px] text-[#64748B]">
+                <p className="text-[11px] text-[var(--text-muted)]">
                   Name, email, phone & location remain strictly account-managed.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => navigate('/resume?tab=profile-sync')}
+                  className="mt-2 inline-flex items-center text-xs font-semibold text-[var(--text-primary)] hover:underline"
+                >
+                  Open Resume Sync Review →
+                </button>
               </div>
             </div>
           </div>

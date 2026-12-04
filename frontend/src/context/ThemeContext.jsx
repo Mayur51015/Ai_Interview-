@@ -1,89 +1,87 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 
+const STORAGE_KEY = 'mavi-theme';
+const VALID_THEMES = ['light', 'dark', 'system'];
+
+function readStoredTheme() {
+  try {
+    const val = localStorage.getItem(STORAGE_KEY);
+    return VALID_THEMES.includes(val) ? val : 'system';
+  } catch {
+    return 'system';
+  }
+}
+
+function getSystemPrefersDark() {
+  if (typeof window !== 'undefined' && window.matchMedia) {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+  return true;
+}
+
+function applyThemeToDocument(isDarkActive) {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  if (isDarkActive) {
+    root.classList.add('dark');
+    root.style.colorScheme = 'dark';
+  } else {
+    root.classList.remove('dark');
+    root.style.colorScheme = 'light';
+  }
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) {
+    themeMeta.setAttribute('content', isDarkActive ? '#050505' : '#F7F7F7');
+  }
+}
+
 /**
- * Theme Context — supports Light, Dark, and System Default themes.
- * Persists user choice in localStorage ('mavi-theme') and dynamically
- * toggles the 'dark' CSS class on document.documentElement.
+ * Obsidian Glass Theme Context — supports Dark Obsidian ('dark'), Light Porcelain ('light'),
+ * and System Preference ('system') for first-time visitors with persistence via localStorage.
  */
 const ThemeContext = createContext({
-  theme: 'light',
+  theme: 'system',
   setTheme: () => {},
   toggleTheme: () => {},
-  isDark: false,
+  isDark: true,
 });
 
 export function ThemeProvider({ children }) {
-  const [theme, setThemeState] = useState(() => {
-    try {
-      return localStorage.getItem('mavi-theme') || 'light';
-    } catch {
-      return 'light';
-    }
-  });
+  const [theme, setThemeState] = useState(readStoredTheme);
+  const [systemDark, setSystemDark] = useState(getSystemPrefersDark);
 
-  const [resolvedIsDark, setResolvedIsDark] = useState(false);
+  const resolvedIsDark = theme === 'dark' || (theme === 'system' && systemDark);
 
-  // Apply theme to DOM and handle system media query
   useEffect(() => {
-    const root = document.documentElement;
+    applyThemeToDocument(resolvedIsDark);
+  }, [resolvedIsDark]);
 
-    const applyTheme = (currentTheme) => {
-      let isDarkActive = false;
-
-      if (currentTheme === 'dark') {
-        isDarkActive = true;
-      } else if (currentTheme === 'system') {
-        if (typeof window !== 'undefined' && window.matchMedia) {
-          isDarkActive = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        }
-      } else {
-        isDarkActive = false; // 'light' is default
-      }
-
-      setResolvedIsDark(isDarkActive);
-      if (isDarkActive) {
-        root.classList.add('dark');
-      } else {
-        root.classList.remove('dark');
-      }
-    };
-
-    applyTheme(theme);
-
-    // If theme is 'system', listen for OS appearance change
-    if (theme === 'system' && typeof window !== 'undefined' && window.matchMedia) {
-      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-      const handleChange = (e) => {
-        setResolvedIsDark(e.matches);
-        if (e.matches) {
-          root.classList.add('dark');
-        } else {
-          root.classList.remove('dark');
-        }
-      };
-
-      mediaQuery.addEventListener('change', handleChange);
-      return () => mediaQuery.removeEventListener('change', handleChange);
-    }
-  }, [theme]);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = (e) => setSystemDark(e.matches);
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
 
   const setTheme = useCallback((newTheme) => {
-    if (!['light', 'dark', 'system'].includes(newTheme)) return;
+    if (!VALID_THEMES.includes(newTheme)) return;
     setThemeState(newTheme);
     try {
-      localStorage.setItem('mavi-theme', newTheme);
+      localStorage.setItem(STORAGE_KEY, newTheme);
     } catch {
-      // ignore in restricted environments
+      // Ignore restricted storage environments
     }
   }, []);
 
   const toggleTheme = useCallback(() => {
     setThemeState((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark';
+      const currentlyDark = prev === 'dark' || (prev === 'system' && getSystemPrefersDark());
+      const next = currentlyDark ? 'light' : 'dark';
       try {
-        localStorage.setItem('mavi-theme', next);
+        localStorage.setItem(STORAGE_KEY, next);
       } catch {
-        // ignore
+        // Ignore restricted storage environments
       }
       return next;
     });
@@ -103,6 +101,7 @@ export function ThemeProvider({ children }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useTheme() {
   const context = useContext(ThemeContext);
   if (!context) {

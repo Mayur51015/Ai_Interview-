@@ -152,7 +152,7 @@ export default function AdminSystemHealthPage() {
           </div>
 
           <div className="flex items-center gap-2 text-xs">
-            <span className="px-3 py-1 rounded-full font-mono bg-white/60 dark:bg-surface-900/60 border border-current/10 font-medium">
+            <span className="px-3 py-1 rounded-full font-mono glass-surface border border-[var(--glass-border)] font-medium">
               Node {health.nodeVersion || 'v20.x'} ({health.platform || 'Server'})
             </span>
           </div>
@@ -167,7 +167,7 @@ export default function AdminSystemHealthPage() {
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* MySQL */}
-          <div className="bg-white dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 p-4 shadow-xs">
+          <div className="glass-card p-4">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold uppercase tracking-wider text-surface-500">
                 Relational Database
@@ -198,7 +198,7 @@ export default function AdminSystemHealthPage() {
           </div>
 
           {/* MongoDB */}
-          <div className="bg-white dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 p-4 shadow-xs">
+          <div className="glass-card p-4">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold uppercase tracking-wider text-surface-500">
                 Document Store
@@ -229,7 +229,7 @@ export default function AdminSystemHealthPage() {
           </div>
 
           {/* Supabase */}
-          <div className="bg-white dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 p-4 shadow-xs">
+          <div className="glass-card p-4">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold uppercase tracking-wider text-surface-500">
                 Auth & Object Storage
@@ -262,7 +262,7 @@ export default function AdminSystemHealthPage() {
       </div>
 
       {/* Process Memory and Compute Resources */}
-      <div className="bg-white dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 p-5 shadow-xs">
+      <div className="glass-card p-5">
         <h3 className="text-sm font-semibold text-surface-900 dark:text-surface-100 mb-4 flex items-center gap-2">
           <Cpu className="w-4 h-4 text-primary-500" />
           Backend Node.js Runtime Resources
@@ -300,7 +300,7 @@ export default function AdminSystemHealthPage() {
             </div>
             <div className="w-full bg-surface-100 dark:bg-surface-800 rounded-full h-2.5 overflow-hidden">
               <div
-                className="bg-blue-500 h-2.5 rounded-full"
+                className="bg-[var(--btn-primary-bg)] h-2.5 rounded-full"
                 style={{ width: `${Math.min(100, Math.round((health.memory?.rssMb / 512) * 100))}%` }}
               />
             </div>
@@ -308,7 +308,7 @@ export default function AdminSystemHealthPage() {
           </div>
 
           {/* Process Uptime */}
-          <div className="p-3 rounded-xl bg-surface-50 dark:bg-surface-800/40 border border-surface-200/60 dark:border-surface-700/60 flex items-center justify-between">
+          <div className="p-3 rounded-xl glass-surface-subtle border border-[var(--glass-border)] flex items-center justify-between">
             <div>
               <span className="text-[11px] uppercase tracking-wider text-surface-500 font-semibold block">
                 Continuous Uptime

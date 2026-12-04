@@ -124,7 +124,7 @@ export default function AdminSettingsPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Platform Identity */}
-        <div className="bg-white dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 p-5 shadow-xs">
+        <div className="glass-card p-5">
           <div className="flex items-center gap-2.5 mb-4">
             <div className="p-2 rounded-lg bg-primary-50 dark:bg-primary-950/40 text-primary-600 dark:text-primary-400">
               <Settings className="w-4 h-4" />
@@ -162,9 +162,9 @@ export default function AdminSettingsPage() {
         </div>
 
         {/* Canonical Role Model */}
-        <div className="bg-white dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 p-5 shadow-xs">
+        <div className="glass-card p-5">
           <div className="flex items-center gap-2.5 mb-4">
-            <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
+            <div className="p-2 rounded-lg bg-[var(--glass-hover)] border border-[var(--glass-border)] text-[var(--text-primary)]">
               <Users className="w-4 h-4" />
             </div>
             <div>
@@ -198,7 +198,7 @@ export default function AdminSettingsPage() {
         </div>
 
         {/* Recruiter Verification Rules */}
-        <div className="bg-white dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 p-5 shadow-xs">
+        <div className="glass-card p-5">
           <div className="flex items-center gap-2.5 mb-4">
             <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400">
               <ShieldCheck className="w-4 h-4" />
@@ -243,7 +243,7 @@ export default function AdminSettingsPage() {
         </div>
 
         {/* Storage and Security Limits */}
-        <div className="bg-white dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 p-5 shadow-xs">
+        <div className="glass-card p-5">
           <div className="flex items-center gap-2.5 mb-4">
             <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
               <HardDrive className="w-4 h-4" />

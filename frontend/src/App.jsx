@@ -363,7 +363,7 @@ export default function App() {
             toastOptions={{
               duration: 3500,
               className:
-                '!bg-white dark:!bg-surface-800 !text-[#172033] dark:!text-surface-100 !border !border-surface-200 dark:!border-surface-700 !rounded-xl !shadow-md !text-xs sm:!text-sm',
+                '!bg-[var(--glass-surface-strong)] !backdrop-blur-md !text-[var(--text-primary)] !border !border-[var(--glass-border-strong)] !rounded-xl !shadow-glass !text-xs sm:!text-sm',
               success: { iconTheme: { primary: '#16A34A', secondary: '#fff' } },
               error: { iconTheme: { primary: '#DC2626', secondary: '#fff' } },
             }}

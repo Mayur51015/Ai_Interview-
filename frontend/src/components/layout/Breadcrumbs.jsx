@@ -2,9 +2,10 @@ import { Link, useLocation } from 'react-router-dom';
 import { ChevronRight, Home } from 'lucide-react';
 
 const ROUTE_LABELS = {
-  fresher: 'Fresher Track',
-  recruiter: 'Recruiter Desk',
-  admin: 'Admin Center',
+  fresher: 'Candidate',
+  candidate: 'Candidate',
+  recruiter: 'Recruiter',
+  admin: 'Admin',
   dashboard: 'Dashboard',
   interview: 'AI Mock Interview',
   'live-interview': 'Live Interview',
@@ -19,7 +20,7 @@ const ROUTE_LABELS = {
 };
 
 /**
- * Enterprise Breadcrumb Navigation (Zeal ERP Style)
+ * Obsidian Glass Breadcrumb Navigation
  */
 export default function Breadcrumbs({ customCrumbs, className = '' }) {
   const location = useLocation();
@@ -29,23 +30,23 @@ export default function Breadcrumbs({ customCrumbs, className = '' }) {
       <nav aria-label="Breadcrumb" className={`flex items-center gap-1.5 text-xs ${className}`}>
         <Link
           to="/dashboard"
-          className="text-[#64748B] hover:text-[#1E3A5F] dark:text-surface-400 dark:hover:text-white transition-colors flex items-center gap-1"
+          className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors flex items-center gap-1"
         >
           <Home className="w-3.5 h-3.5" />
           <span>Home</span>
         </Link>
         {customCrumbs.map((crumb, idx) => (
           <div key={crumb.to || crumb.label || `crumb-${idx}`} className="flex items-center gap-1.5">
-            <ChevronRight className="w-3.5 h-3.5 text-[#64748B] dark:text-surface-600" />
+            <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)]" />
             {crumb.to ? (
               <Link
                 to={crumb.to}
-                className="text-[#64748B] hover:text-[#1E3A5F] dark:text-surface-400 dark:hover:text-white transition-colors"
+                className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
               >
                 {crumb.label}
               </Link>
             ) : (
-              <span className="font-semibold text-[#172033] dark:text-white">{crumb.label}</span>
+              <span className="font-semibold text-[var(--text-primary)]">{crumb.label}</span>
             )}
           </div>
         ))}
@@ -65,10 +66,10 @@ export default function Breadcrumbs({ customCrumbs, className = '' }) {
   }));
 
   return (
-    <nav aria-label="Breadcrumb" className={`flex items-center gap-1.5 text-xs text-[#64748B] dark:text-surface-400 ${className}`}>
+    <nav aria-label="Breadcrumb" className={`flex items-center gap-1.5 text-xs text-[var(--text-muted)] ${className}`}>
       <Link
         to="/dashboard"
-        className="hover:text-[#1E3A5F] dark:hover:text-white transition-colors flex items-center gap-1"
+        className="hover:text-[var(--text-primary)] transition-colors flex items-center gap-1"
       >
         <Home className="w-3.5 h-3.5" />
         <span className="hidden sm:inline">Home</span>
@@ -78,15 +79,15 @@ export default function Breadcrumbs({ customCrumbs, className = '' }) {
         const isLast = idx === crumbs.length - 1;
         return (
           <div key={crumb.to} className="flex items-center gap-1.5">
-            <ChevronRight className="w-3.5 h-3.5 text-surface-400 dark:text-surface-600 shrink-0" />
+            <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
             {isLast ? (
-              <span className="font-semibold text-[#172033] dark:text-white truncate max-w-[150px] sm:max-w-none">
+              <span className="font-semibold text-[var(--text-primary)] truncate max-w-[150px] sm:max-w-none">
                 {crumb.label}
               </span>
             ) : (
               <Link
                 to={crumb.to}
-                className="hover:text-[#1E3A5F] dark:hover:text-white transition-colors truncate max-w-[120px] sm:max-w-none"
+                className="hover:text-[var(--text-primary)] transition-colors truncate max-w-[120px] sm:max-w-none"
               >
                 {crumb.label}
               </Link>

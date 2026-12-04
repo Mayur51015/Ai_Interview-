@@ -7,8 +7,8 @@ export default function LoadingSpinner({ size = 'md', text = '' }) {
 
   return (
     <div className="flex flex-col items-center justify-center gap-3 py-12">
-      <div className={`${sizes[size]} border-primary-500 border-t-transparent rounded-full animate-spin`} />
-      {text && <p className="text-sm text-surface-400">{text}</p>}
+      <div className={`${sizes[size]} border-[var(--text-primary)] border-t-transparent rounded-full animate-spin`} />
+      {text && <p className="text-sm text-[var(--text-secondary)]">{text}</p>}
     </div>
   );
 }

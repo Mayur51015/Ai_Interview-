@@ -141,17 +141,17 @@ export default function RegisterPage() {
   return (
     <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-2xl relative">
-        <div className="glass-card p-6 sm:p-10 shadow-xl border border-surface-200 dark:border-surface-800 rounded-2xl bg-white dark:bg-surface-900">
+        <div className="glass-card p-6 sm:p-10">
           
           {/* Header */}
           <div className="text-center mb-8">
             <div className="flex justify-center mb-4">
               <MaViLogo size="lg" showWordmark={false} to="/" />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-display font-bold text-surface-900 dark:text-white">
+            <h1 className="text-2xl sm:text-3xl font-display font-bold text-[var(--text-primary)]">
               Create your MaVi account
             </h1>
-            <p className="text-surface-500 dark:text-surface-400 text-sm mt-1.5">
+            <p className="text-[var(--text-secondary)] text-sm mt-1.5">
               Choose how you want to use the platform.
             </p>
           </div>
@@ -165,27 +165,27 @@ export default function RegisterPage() {
               onClick={() => setSelectedRole('fresher')}
               className={`p-5 rounded-xl border text-left transition-all duration-200 relative ${
                 selectedRole === 'fresher'
-                  ? 'border-primary-600 ring-2 ring-primary-500/20 bg-primary-50/50 dark:bg-primary-950/20'
-                  : 'border-surface-200 dark:border-surface-800 hover:border-surface-300 dark:hover:border-surface-700 bg-white dark:bg-surface-900/50'
+                  ? 'border-[var(--glass-border-strong)] ring-1 ring-[var(--glass-border-strong)] bg-[var(--glass-hover)]'
+                  : 'border-[var(--glass-border)] hover:border-[var(--glass-border-strong)] bg-[var(--glass-surface-subtle)]'
               }`}
             >
               <div className="flex items-start justify-between mb-3">
-                <div className={`p-2.5 rounded-lg ${
+                <div className={`p-2.5 rounded-lg border ${
                   selectedRole === 'fresher'
-                    ? 'bg-primary-600 text-white'
-                    : 'bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-400'
+                    ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent'
+                    : 'bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] border-[var(--glass-border)]'
                 }`}>
                   <RiGraduationCapLine className="text-xl" />
                 </div>
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
                   Self registration
                 </span>
               </div>
-              <h3 className="font-semibold text-base text-surface-900 dark:text-white flex items-center gap-1.5">
+              <h3 className="font-semibold text-base text-[var(--text-primary)] flex items-center gap-1.5">
                 I'm a Fresher
-                {selectedRole === 'fresher' && <RiCheckLine className="text-primary-600 dark:text-primary-400 text-lg" />}
+                {selectedRole === 'fresher' && <RiCheckLine className="text-[var(--text-primary)] text-lg" />}
               </h3>
-              <p className="text-xs text-surface-500 dark:text-surface-400 mt-1 leading-relaxed">
+              <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
                 Practice AI interviews, analyze resumes and connect with recruiters.
               </p>
             </button>
@@ -196,27 +196,27 @@ export default function RegisterPage() {
               onClick={() => setSelectedRole('recruiter')}
               className={`p-5 rounded-xl border text-left transition-all duration-200 relative ${
                 selectedRole === 'recruiter'
-                  ? 'border-primary-600 ring-2 ring-primary-500/20 bg-primary-50/50 dark:bg-primary-950/20'
-                  : 'border-surface-200 dark:border-surface-800 hover:border-surface-300 dark:hover:border-surface-700 bg-white dark:bg-surface-900/50'
+                  ? 'border-[var(--glass-border-strong)] ring-1 ring-[var(--glass-border-strong)] bg-[var(--glass-hover)]'
+                  : 'border-[var(--glass-border)] hover:border-[var(--glass-border-strong)] bg-[var(--glass-surface-subtle)]'
               }`}
             >
               <div className="flex items-start justify-between mb-3">
-                <div className={`p-2.5 rounded-lg ${
+                <div className={`p-2.5 rounded-lg border ${
                   selectedRole === 'recruiter'
-                    ? 'bg-primary-600 text-white'
-                    : 'bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-400'
+                    ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent'
+                    : 'bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] border-[var(--glass-border)]'
                 }`}>
                   <RiBriefcase4Line className="text-xl" />
                 </div>
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
+                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25">
                   Verification required
                 </span>
               </div>
-              <h3 className="font-semibold text-base text-surface-900 dark:text-white flex items-center gap-1.5">
+              <h3 className="font-semibold text-base text-[var(--text-primary)] flex items-center gap-1.5">
                 I'm a Recruiter
-                {selectedRole === 'recruiter' && <RiCheckLine className="text-primary-600 dark:text-primary-400 text-lg" />}
+                {selectedRole === 'recruiter' && <RiCheckLine className="text-[var(--text-primary)] text-lg" />}
               </h3>
-              <p className="text-xs text-surface-500 dark:text-surface-400 mt-1 leading-relaxed">
+              <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
                 Conduct interviews, review candidates and provide feedback.
               </p>
             </button>
@@ -229,15 +229,16 @@ export default function RegisterPage() {
                 type="button"
                 onClick={handleGoogleLogin}
                 disabled={googleLoading || loading}
-                className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl border border-surface-300 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 hover:bg-surface-100 dark:hover:bg-surface-700 text-surface-900 dark:text-white text-sm font-medium transition-colors mb-5"
+                className="glass-button w-full py-2.5 px-4 text-sm font-medium mb-5"
               >
                 <FcGoogle className="text-lg" />
                 {googleLoading ? 'Connecting to Google...' : 'Sign up with Google'}
               </button>
 
-              <div className="relative flex items-center justify-center mb-6">
-                <div className="border-t border-surface-200 dark:border-surface-800 w-full" />
-                <span className="bg-white dark:bg-surface-900 px-3 text-xs text-surface-400 uppercase font-medium">Or</span>
+              <div className="relative flex items-center gap-3 mb-6">
+                <div className="border-t border-[var(--glass-border)] flex-1" />
+                <span className="text-xs text-[var(--text-muted)] uppercase font-medium">Or</span>
+                <div className="border-t border-[var(--glass-border)] flex-1" />
               </div>
             </>
           )}
@@ -509,7 +510,7 @@ export default function RegisterPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="btn-primary w-full py-3 text-base mt-3 bg-amber-600 hover:bg-amber-700 text-white"
+                className="btn-primary w-full py-3 text-base mt-3"
               >
                 {loading ? 'Submitting Recruiter Application...' : 'Submit Recruiter Application'}
               </button>
@@ -517,10 +518,10 @@ export default function RegisterPage() {
           )}
 
           {/* Footer note */}
-          <div className="mt-8 pt-6 border-t border-surface-200 dark:border-surface-800 text-center">
-            <p className="text-sm text-surface-500 dark:text-surface-400">
+          <div className="mt-8 pt-6 border-t border-[var(--glass-border)] text-center">
+            <p className="text-sm text-[var(--text-secondary)]">
               Already have an account?{' '}
-              <Link to="/login" className="text-primary-600 dark:text-primary-400 font-semibold hover:underline">
+              <Link to="/login" className="text-[var(--text-primary)] font-semibold hover:underline">
                 Sign in
               </Link>
             </p>

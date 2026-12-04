@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import {
   HiOutlineUpload,
@@ -32,6 +32,9 @@ import {
 
 export default function ResumePage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const validTabs = ['overview', 'profile-sync', 'structured', 'matcher', 'questions'];
   const [analysis, setAnalysis] = useState(null);
   const [versions, setVersions] = useState([]);
   const [selectedVersionId, setSelectedVersionId] = useState('');
@@ -39,7 +42,22 @@ export default function ResumePage() {
   const [uploading, setUploading] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [dragActive, setDragActive] = useState(false);
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTabState] = useState(
+    requestedTab && validTabs.includes(requestedTab) ? requestedTab : 'overview'
+  );
+
+  const setActiveTab = (tabValue) => {
+    setActiveTabState(tabValue);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (tabValue && tabValue !== 'overview') {
+        next.set('tab', tabValue);
+      } else {
+        next.delete('tab');
+      }
+      return next;
+    }, { replace: true });
+  };
 
   // Target role configuration
   const [targetRole, setTargetRole] = useState('Full Stack Developer');
@@ -157,7 +175,7 @@ export default function ResumePage() {
         if (rec.targetRole) setTargetRole(rec.targetRole);
         toast.success(`Loaded Version ${rec.versionNumber || 1}`);
       }
-    } catch (err) {
+    } catch {
       toast.error('Failed to load selected resume version.');
     }
   };
@@ -179,7 +197,9 @@ export default function ResumePage() {
         try {
           const vRes = await resumeAPI.getVersions();
           if (vRes.data?.success) setVersions(vRes.data.data?.versions || []);
-        } catch (e) {}
+        } catch {
+          // Non-blocking version history refresh
+        }
 
         if (completedRecord.lastJdMatch) setJdMatchResult(completedRecord.lastJdMatch);
         if (completedRecord.tailoredQuestions && completedRecord.tailoredQuestions.length > 0) {
@@ -250,7 +270,9 @@ export default function ResumePage() {
         try {
           const vRes = await resumeAPI.getVersions();
           if (vRes.data?.success) setVersions(vRes.data.data?.versions || []);
-        } catch (e) {}
+        } catch {
+          // Non-blocking version history refresh
+        }
 
         // If tailored questions were not generated directly, fetch them now
         if ((!newRecord.tailoredQuestions || newRecord.tailoredQuestions.length === 0) && newRecord.rawText) {
@@ -262,7 +284,9 @@ export default function ResumePage() {
       try {
         const vRes = await resumeAPI.getVersions();
         if (vRes.data?.success) setVersions(vRes.data.data?.versions || []);
-      } catch (err) {}
+      } catch {
+        // Ignore version list failure on upload error fallback
+      }
     } finally {
       setUploading(false);
     }
@@ -365,7 +389,7 @@ export default function ResumePage() {
   return (
     <div className="page-container py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 animate-fade-in font-sans">
       {/* 1. Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-surface-200 dark:border-surface-800">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-[var(--glass-border)]">
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-2xl sm:text-3xl font-bold text-surface-900 dark:text-white tracking-tight">
@@ -407,7 +431,7 @@ export default function ResumePage() {
 
       {/* Version Selector Bar (When versions exist) */}
       {versions.length > 0 && (analysis || versions[0]) && (
-        <div className="flex items-center justify-between flex-wrap gap-3 p-3 bg-surface-50 dark:bg-surface-800/40 border border-surface-200 dark:border-surface-800 rounded-xl">
+        <div className="flex items-center justify-between flex-wrap gap-3 p-3 glass-surface-subtle rounded-xl">
           <div className="flex items-center gap-2">
             <HiOutlineClock className="w-4 h-4 text-surface-400" />
             <span className="text-xs font-semibold uppercase tracking-wider text-surface-600 dark:text-surface-400">
@@ -427,8 +451,8 @@ export default function ResumePage() {
                   onClick={() => handleSelectVersion(v.versionId || v._id)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 shrink-0 ${
                     isSelected
-                      ? 'bg-[#2563EB] text-white shadow-xs'
-                      : 'bg-white dark:bg-surface-800 text-surface-700 dark:text-surface-300 border border-surface-200 dark:border-surface-700 hover:border-[#2563EB]'
+                      ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-xs'
+                      : 'glass-button text-[var(--text-secondary)]'
                   }`}
                 >
                   <span>v{v.versionNumber || 1}</span>
@@ -455,7 +479,7 @@ export default function ResumePage() {
 
       {/* 2. Upload Zone (Shown if no analysis or during active upload) */}
       {(!analysis || uploading) && (
-        <Card className={`border-2 border-dashed transition-colors ${dragActive ? 'border-primary-500 bg-primary-50/20' : 'border-surface-300 dark:border-surface-700 hover:border-primary-500'}`}>
+        <Card className={`border-2 border-dashed transition-colors ${dragActive ? 'border-[var(--glass-border-strong)] bg-[var(--glass-hover)]' : 'border-[var(--glass-border)] hover:border-[var(--glass-border-strong)]'}`}>
           <CardContent className="p-8 sm:p-12 text-center">
             <div
               onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
@@ -474,10 +498,10 @@ export default function ResumePage() {
                     <div className="p-2 rounded-lg bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 font-medium text-primary-700 dark:text-primary-300">
                       1. Parse File
                     </div>
-                    <div className="p-2 rounded-lg bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700">
+                    <div className="p-2 rounded-lg bg-[var(--glass-hover)] border border-[var(--glass-border)]">
                       2. Strip PII
                     </div>
-                    <div className="p-2 rounded-lg bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700">
+                    <div className="p-2 rounded-lg bg-[var(--glass-hover)] border border-[var(--glass-border)]">
                       3. Diff Profile
                     </div>
                   </div>
@@ -503,7 +527,7 @@ export default function ResumePage() {
                     <select
                       value={targetRole}
                       onChange={(e) => setTargetRole(e.target.value)}
-                      className="w-full px-3 py-2 text-sm rounded-lg border border-surface-300 dark:border-surface-700 bg-white dark:bg-surface-900 text-surface-800 dark:text-surface-200 outline-none focus:ring-2 focus:ring-primary-500/20"
+                      className="input-field"
                     >
                       <option value="Full Stack Developer">Full Stack Developer</option>
                       <option value="Backend Engineer">Backend Engineer</option>
@@ -697,7 +721,7 @@ export default function ResumePage() {
                 </div>
 
                 {/* ATS Scorecard Pill */}
-                <div className="flex items-center gap-5 p-4 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700">
+                <div className="flex items-center gap-5 p-4 rounded-xl glass-surface-subtle">
                   <div className="text-right">
                     <p className="text-xs font-semibold uppercase tracking-wider text-surface-500">
                       ATS Readability Score
@@ -734,7 +758,7 @@ export default function ResumePage() {
 
               {/* Deterministic ATS Score Breakdown */}
               {breakdown && (
-                <div className="mt-6 pt-5 border-t border-surface-200 dark:border-surface-800">
+                <div className="mt-6 pt-5 border-t border-[var(--glass-border)]">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-surface-500 mb-3">
                     Audited ATS Scoring Breakdown (Deterministic Weights):
                   </h4>
@@ -748,7 +772,7 @@ export default function ResumePage() {
                     ].map((item) => (
                       <div
                         key={item.label}
-                        className="p-3 bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-xl text-center space-y-1 shadow-2xs"
+                        className="p-3 glass-surface-subtle rounded-xl text-center space-y-1 shadow-2xs"
                       >
                         <span className="text-[11px] font-medium text-surface-500 dark:text-surface-400 block truncate">
                           {item.label}
@@ -773,7 +797,7 @@ export default function ResumePage() {
             <div className="mb-4 p-4 rounded-2xl border border-primary-200 dark:border-primary-800/60 bg-primary-50/50 dark:bg-primary-950/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="flex items-start gap-2.5">
                 {analysis?.isPartial ? (
-                  <SyncAlertIcon className="w-5 h-5 text-warning-600 flex-shrink-0 mt-0.5" />
+                  <SyncAlertIcon className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
                 ) : (
                   <SyncShieldIcon className="w-5 h-5 text-primary-600 flex-shrink-0 mt-0.5" />
                 )}
@@ -863,7 +887,7 @@ export default function ResumePage() {
                       className={`p-4 rounded-xl border flex flex-col items-center text-center transition-all ${
                         present
                           ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200'
-                          : 'bg-surface-50 dark:bg-surface-900 border-surface-200 dark:border-surface-800 text-surface-400'
+                          : 'glass-surface-subtle text-[var(--text-muted)]'
                       }`}
                     >
                       <Icon className="w-5 h-5 mb-2" />
@@ -944,7 +968,7 @@ export default function ResumePage() {
 
               {/* Strengths & Improvements */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <Card className="border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/20 dark:bg-surface-900">
+                <Card className="border-emerald-500/25 bg-emerald-500/10">
                   <CardHeader>
                     <div className="flex items-center gap-2">
                       <HiOutlineCheckCircle className="text-emerald-600 dark:text-emerald-400 w-5 h-5" />
@@ -967,7 +991,7 @@ export default function ResumePage() {
                   </CardContent>
                 </Card>
 
-                <Card className="border-amber-200 dark:border-amber-900/60 bg-amber-50/20 dark:bg-surface-900">
+                <Card className="border-amber-500/25 bg-amber-500/10">
                   <CardHeader>
                     <div className="flex items-center gap-2">
                       <HiOutlineExclamationCircle className="text-amber-600 dark:text-amber-400 w-5 h-5" />
@@ -1005,31 +1029,36 @@ export default function ResumePage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {analysis.workExperience && analysis.workExperience.length > 0 ? (
-                    analysis.workExperience.map((exp, i) => (
-                      <div
-                        key={`exp-${i}`}
-                        className="p-4 bg-surface-50 dark:bg-surface-800/40 border border-surface-200 dark:border-surface-800 rounded-xl space-y-2"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h4 className="text-sm font-bold text-surface-900 dark:text-white">
-                            {exp.role || 'Position'} · <span className="text-primary-600 font-semibold">{exp.company || 'Organization'}</span>
-                          </h4>
-                          {exp.duration && (
-                            <Badge variant="neutral" size="sm">{exp.duration}</Badge>
+                    analysis.workExperience.map((exp, i) => {
+                      const bulletItems =
+                        (Array.isArray(exp.responsibilities) && exp.responsibilities.length > 0
+                          ? exp.responsibilities
+                          : exp.highlights) || [];
+                      return (
+                        <div
+                          key={`exp-${i}`}
+                          className="p-4 glass-surface-subtle rounded-xl space-y-2"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h4 className="text-sm font-bold text-surface-900 dark:text-white">
+                              {exp.title || exp.role || 'Position'} · <span className="text-primary-600 font-semibold">{exp.company || 'Organization'}</span>
+                            </h4>
+                            {(exp.duration || exp.startDate || exp.endDate) && (
+                              <Badge variant="neutral" size="sm">
+                                {exp.duration || [exp.startDate, exp.endDate].filter(Boolean).join(' - ')}
+                              </Badge>
+                            )}
+                          </div>
+                          {bulletItems.length > 0 && (
+                            <ul className="space-y-1.5 pt-1 pl-4 list-disc text-xs sm:text-sm text-surface-700 dark:text-surface-300">
+                              {bulletItems.map((h, hIdx) => (
+                                <li key={hIdx}>{h}</li>
+                              ))}
+                            </ul>
                           )}
                         </div>
-                        {exp.location && (
-                          <p className="text-xs text-surface-500">📍 {exp.location}</p>
-                        )}
-                        {Array.isArray(exp.highlights) && exp.highlights.length > 0 && (
-                          <ul className="space-y-1.5 pt-1 pl-4 list-disc text-xs sm:text-sm text-surface-700 dark:text-surface-300">
-                            {exp.highlights.map((h, hIdx) => (
-                              <li key={hIdx}>{h}</li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    ))
+                      );
+                    })
                   ) : (
                     <p className="text-xs text-surface-400">No structured work experience recorded.</p>
                   )}
@@ -1049,7 +1078,7 @@ export default function ResumePage() {
                     analysis.projects.map((proj, pIdx) => (
                       <div
                         key={`proj-${pIdx}`}
-                        className="p-4 bg-surface-50 dark:bg-surface-800/40 border border-surface-200 dark:border-surface-800 rounded-xl space-y-2"
+                        className="p-4 glass-surface-subtle rounded-xl space-y-2"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <h4 className="text-sm font-bold text-surface-900 dark:text-white">
@@ -1074,7 +1103,7 @@ export default function ResumePage() {
                             {proj.technologies.map((t, tIdx) => (
                               <span
                                 key={tIdx}
-                                className="px-2 py-0.5 rounded text-[10px] font-semibold bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300"
+                                className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] text-[var(--text-secondary)]"
                               >
                                 {t}
                               </span>
@@ -1102,7 +1131,7 @@ export default function ResumePage() {
                     analysis.education.map((edu, eIdx) => (
                       <div
                         key={`edu-${eIdx}`}
-                        className="p-3 bg-surface-50 dark:bg-surface-800/40 border border-surface-200 dark:border-surface-800 rounded-xl flex items-center justify-between gap-4"
+                        className="p-3 glass-surface-subtle rounded-xl flex items-center justify-between gap-4"
                       >
                         <div>
                           <h4 className="text-sm font-bold text-surface-900 dark:text-white">
@@ -1122,6 +1151,68 @@ export default function ResumePage() {
                   )}
                 </CardContent>
               </Card>
+
+              {/* Certifications, Achievements, Spoken Languages & Domains */}
+              {(analysis.certifications?.length > 0 ||
+                analysis.achievements?.length > 0 ||
+                analysis.spokenLanguages?.length > 0 ||
+                analysis.relevantDomains?.length > 0) && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Certifications, Achievements, Languages & Domains</CardTitle>
+                    <CardDescription>Additional non-PII career attributes extracted for profile sync</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {analysis.certifications?.length > 0 && (
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-surface-500 mb-2">Certifications</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {analysis.certifications.map((c, idx) => (
+                            <div key={idx} className="p-2.5 rounded-lg glass-surface-subtle text-xs">
+                              <p className="font-semibold text-surface-900 dark:text-white">{typeof c === 'string' ? c : c.name}</p>
+                              {typeof c === 'object' && (
+                                <p className="text-surface-500">{c.issuer}{c.year ? ` · ${c.year}` : ''}</p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {analysis.achievements?.length > 0 && (
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-surface-500 mb-1.5">Achievements</p>
+                        <ul className="list-disc list-inside text-xs text-surface-700 dark:text-surface-300 space-y-1">
+                          {analysis.achievements.map((a, i) => (
+                            <li key={i}>{a}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    <div className="flex flex-wrap gap-6">
+                      {analysis.spokenLanguages?.length > 0 && (
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-surface-500 mb-1.5">Spoken Languages</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {analysis.spokenLanguages.map((l) => (
+                              <Badge key={l} variant="neutral" size="sm">{l}</Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {analysis.relevantDomains?.length > 0 && (
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-surface-500 mb-1.5">Relevant Domains</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {analysis.relevantDomains.map((d) => (
+                              <Badge key={d} variant="primary" size="sm">{d}</Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
             </TabContent>
 
             {/* TAB 3: JOB DESCRIPTION MATCHER */}
@@ -1144,7 +1235,7 @@ export default function ResumePage() {
                         value={targetRole}
                         onChange={(e) => setTargetRole(e.target.value)}
                         placeholder="e.g. Senior Backend Engineer"
-                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-surface-300 dark:border-surface-700 bg-white dark:bg-surface-900 text-surface-900 dark:text-surface-100 outline-none focus:ring-2 focus:ring-primary-500/20"
+                        className="input-field"
                       />
                     </div>
                     <div className="flex items-end">
@@ -1171,7 +1262,7 @@ export default function ResumePage() {
                       value={jdText}
                       onChange={(e) => setJdText(e.target.value)}
                       placeholder="Paste the complete job description text here, including requirements, qualifications, and responsibilities..."
-                      className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-surface-300 dark:border-surface-700 bg-white dark:bg-surface-900 text-surface-900 dark:text-surface-100 outline-none focus:ring-2 focus:ring-primary-500/20 placeholder-surface-400"
+                      className="input-field"
                     />
                   </div>
                 </CardContent>
@@ -1182,7 +1273,7 @@ export default function ResumePage() {
                 <div className="space-y-6 animate-slide-up">
                   <Card className="border-indigo-100 dark:border-indigo-950">
                     <CardContent className="p-6">
-                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6 pb-4 border-b border-surface-100 dark:border-surface-800">
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6 pb-4 border-b border-[var(--glass-border)]">
                         <div>
                           <Badge variant={jdMatchResult.matchScore >= 75 ? 'success' : 'warning'} size="md" dot>
                             {jdMatchResult.matchScore >= 75 ? 'Strong Role Fit' : 'Moderate Match'}
@@ -1204,7 +1295,7 @@ export default function ResumePage() {
 
                       {jdMatchResult.roleFitSummary && (
                         <div className="mt-4">
-                          <p className="text-sm text-surface-700 dark:text-surface-300 leading-relaxed bg-surface-50 dark:bg-surface-800/40 p-4 rounded-xl border border-surface-200 dark:border-surface-800">
+                          <p className="text-sm text-[var(--text-secondary)] leading-relaxed glass-surface-subtle p-4 rounded-xl">
                             {jdMatchResult.roleFitSummary}
                           </p>
                         </div>
@@ -1307,7 +1398,7 @@ export default function ResumePage() {
                       {questions.map((q, idx) => (
                         <div
                           key={q.id || idx}
-                          className="p-5 rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-50/50 dark:bg-surface-800/30 space-y-3"
+                          className="p-5 rounded-xl glass-surface-subtle space-y-3"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
@@ -1333,7 +1424,7 @@ export default function ResumePage() {
                           </p>
 
                           {q.resumeContext && (
-                            <div className="text-xs text-surface-600 dark:text-surface-400 bg-white dark:bg-surface-900 p-3 rounded-lg border border-surface-200 dark:border-surface-800">
+                            <div className="text-xs text-[var(--text-secondary)] glass-surface-strong p-3 rounded-lg">
                               <span className="font-semibold text-primary-600 dark:text-primary-400">
                                 Resume Claim:
                               </span>{' '}
@@ -1356,7 +1447,7 @@ export default function ResumePage() {
                                 {q.expectedTopics.map((top, tIdx) => (
                                   <span
                                     key={tIdx}
-                                    className="text-[11px] px-2 py-0.5 rounded bg-surface-200 dark:bg-surface-700 text-surface-700 dark:text-surface-300"
+                                    className="text-[11px] px-2 py-0.5 rounded bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border)]"
                                   >
                                     {top}
                                   </span>
@@ -1397,8 +1488,8 @@ export default function ResumePage() {
       {/* VERSION COMPARISON MODAL */}
       {showComparisonModal && comparisonResult && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-surface-200 dark:border-surface-800">
+          <div className="glass-surface-strong rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--glass-border)]">
               <h3 className="text-lg font-bold text-surface-900 dark:text-white flex items-center gap-2">
                 <HiOutlineSwitchHorizontal className="text-primary-600" />
                 Resume Version Comparison
@@ -1412,7 +1503,7 @@ export default function ResumePage() {
             </div>
 
             {/* Score Delta Pill */}
-            <div className="p-4 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 flex items-center justify-between">
+            <div className="p-4 rounded-xl glass-surface-subtle flex items-center justify-between">
               <div>
                 <p className="text-xs text-surface-500">
                   Version {comparisonResult.version1.versionNumber} ({comparisonResult.version1.atsScore}/100) → Version {comparisonResult.version2.versionNumber} ({comparisonResult.version2.atsScore}/100)

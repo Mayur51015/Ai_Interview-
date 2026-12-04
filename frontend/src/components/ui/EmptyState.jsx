@@ -1,7 +1,7 @@
 import Button from './Button';
 
 /**
- * Enterprise Empty State Component
+ * Obsidian Glass Empty State Component
  */
 export default function EmptyState({
   icon: Icon,
@@ -12,17 +12,17 @@ export default function EmptyState({
   className = '',
 }) {
   return (
-    <div className={`erp-card p-12 text-center flex flex-col items-center justify-center ${className}`}>
+    <div className={`glass-card p-12 text-center flex flex-col items-center justify-center ${className}`}>
       {Icon && (
-        <div className="w-12 h-12 rounded-xl bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-[#64748B] dark:text-surface-400 flex items-center justify-center mb-4">
+        <div className="w-12 h-12 rounded-xl glass-surface-subtle border border-[var(--glass-border)] text-[var(--text-secondary)] flex items-center justify-center mb-4">
           <Icon className="w-6 h-6" />
         </div>
       )}
-      <h3 className="text-base font-semibold text-[#172033] dark:text-white">
+      <h3 className="text-base font-semibold text-[var(--text-primary)]">
         {title}
       </h3>
       {description && (
-        <p className="text-sm text-[#64748B] dark:text-surface-400 mt-1.5 max-w-sm">
+        <p className="text-sm text-[var(--text-secondary)] mt-1.5 max-w-sm">
           {description}
         </p>
       )}
@@ -36,4 +36,3 @@ export default function EmptyState({
     </div>
   );
 }
-

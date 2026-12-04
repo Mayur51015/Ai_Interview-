@@ -161,13 +161,13 @@ export default function RecruiterCandidatePage() {
       case 'interview':
         return 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/50';
       case 'screening':
-        return 'bg-blue-50 text-[#2563EB] dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/50';
+        return 'bg-[var(--glass-surface-strong)] text-[var(--text-primary)] border border-[var(--glass-border-strong)]';
       case 'on hold':
-        return 'bg-slate-100 text-slate-600 dark:bg-surface-800 dark:text-surface-400 border border-slate-200';
+        return 'bg-[var(--glass-surface)] text-[var(--text-muted)] border border-[var(--glass-border)]';
       case 'hired':
-        return 'bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200/50';
+        return 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border border-[var(--glass-border-strong)]';
       default:
-        return 'bg-slate-100 text-slate-600 dark:bg-surface-800 dark:text-surface-400';
+        return 'bg-[var(--glass-surface)] text-[var(--text-muted)] border border-[var(--glass-border)]';
     }
   };
 
@@ -184,15 +184,15 @@ export default function RecruiterCandidatePage() {
     <div className="flex items-center gap-2">
       <Link
         to="/recruiter/dashboard"
-        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-[#172033] dark:text-white hover:bg-surface-50 transition-colors shadow-2xs"
+        className="glass-button px-3.5 py-2 text-xs font-semibold"
       >
-        <LayoutDashboard className="w-3.5 h-3.5 text-[#2563EB]" />
+        <LayoutDashboard className="w-3.5 h-3.5 text-[var(--text-primary)]" />
         <span>Recruiter Dashboard</span>
       </Link>
 
       <button
         onClick={() => setShowAddModal(true)}
-        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-xs transition-colors"
+        className="btn-primary px-4 py-2 text-xs"
       >
         <Plus className="w-3.5 h-3.5" />
         <span>Add Candidate</span>
@@ -211,44 +211,44 @@ export default function RecruiterCandidatePage() {
 
       {/* 4 Pipeline Stage Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-5 shadow-2xs relative flex items-center justify-between hover:border-surface-300 transition-colors">
+        <div className="glass-card-hover p-5 relative flex items-center justify-between">
           <div>
-            <p className="text-xs text-[#64748B] dark:text-surface-400 font-medium">Registered Candidates</p>
-            <p className="text-2xl font-bold text-[#172033] dark:text-white mt-1">{totalCandidates || 0}</p>
-            <div className="w-16 h-1 bg-[#2563EB] rounded-full mt-2.5" />
+            <p className="text-xs text-[var(--text-muted)] font-medium">Registered Candidates</p>
+            <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{totalCandidates || 0}</p>
+            <div className="w-16 h-1 bg-[var(--btn-primary-bg)] rounded-full mt-2.5" />
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-[#2563EB] flex items-center justify-center shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--glass-hover)] border border-[var(--glass-border)] text-[var(--text-primary)] flex items-center justify-center shadow-xs">
             <Briefcase className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-5 shadow-2xs relative flex items-center justify-between hover:border-surface-300 transition-colors">
+        <div className="glass-card-hover p-5 relative flex items-center justify-between">
           <div>
-            <p className="text-xs text-[#64748B] dark:text-surface-400 font-medium">Screened Round</p>
-            <p className="text-2xl font-bold text-[#172033] dark:text-white mt-1">{Math.max(18, counts.screening + counts.interview)}</p>
-            <div className="w-16 h-1 bg-[#2563EB] rounded-full mt-2.5" />
+            <p className="text-xs text-[var(--text-muted)] font-medium">Screened Round</p>
+            <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{Math.max(18, counts.screening + counts.interview)}</p>
+            <div className="w-16 h-1 bg-[var(--btn-primary-bg)] rounded-full mt-2.5" />
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-[#2563EB] flex items-center justify-center shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--glass-hover)] border border-[var(--glass-border)] text-[var(--text-primary)] flex items-center justify-center shadow-xs">
             <Monitor className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-5 shadow-2xs relative flex items-center justify-between hover:border-surface-300 transition-colors">
+        <div className="glass-card-hover p-5 relative flex items-center justify-between">
           <div>
-            <p className="text-xs text-[#64748B] dark:text-surface-400 font-medium">Interview Scheduled</p>
-            <p className="text-2xl font-bold text-[#172033] dark:text-white mt-1">{Math.max(8, counts.interview)}</p>
-            <div className="w-16 h-1 bg-[#2563EB] rounded-full mt-2.5" />
+            <p className="text-xs text-[var(--text-muted)] font-medium">Interview Scheduled</p>
+            <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{Math.max(8, counts.interview)}</p>
+            <div className="w-16 h-1 bg-[var(--btn-primary-bg)] rounded-full mt-2.5" />
           </div>
           <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-xs">
             <Calendar className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-5 shadow-2xs relative flex items-center justify-between hover:border-surface-300 transition-colors">
+        <div className="glass-card-hover p-5 relative flex items-center justify-between">
           <div>
-            <p className="text-xs text-[#64748B] dark:text-surface-400 font-medium">Offers & Hired</p>
-            <p className="text-2xl font-bold text-[#172033] dark:text-white mt-1">{Math.max(10, counts.offer + counts.hired)}</p>
-            <div className="w-16 h-1 bg-[#2563EB] rounded-full mt-2.5" />
+            <p className="text-xs text-[var(--text-muted)] font-medium">Offers & Hired</p>
+            <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{Math.max(10, counts.offer + counts.hired)}</p>
+            <div className="w-16 h-1 bg-[var(--btn-primary-bg)] rounded-full mt-2.5" />
           </div>
           <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-xs">
             <UserCheck className="w-5 h-5" />
@@ -257,11 +257,11 @@ export default function RecruiterCandidatePage() {
       </div>
 
       {/* Main Candidate Table & Pipeline View */}
-      <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-4">
+      <div className="glass-card p-5 sm:p-6 space-y-4">
         {/* Table Header Controls */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-[#172033] dark:text-white">Active Candidate Pipeline</h2>
+            <h2 className="text-base font-bold text-[var(--text-primary)]">Active Candidate Pipeline</h2>
             <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 mt-0.5">
               <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse" />
               Verified candidates currently practicing ({totalCandidates || candidates.length} candidates)
@@ -276,7 +276,7 @@ export default function RecruiterCandidatePage() {
                 placeholder="Search candidate, role..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-8 pr-3 py-1.5 rounded-lg border border-surface-200 dark:border-surface-700 text-xs text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB] w-48 sm:w-60 bg-surface-50 dark:bg-surface-800"
+                className="input-field !pl-8 !pr-3 !py-1.5 !text-xs !w-48 sm:!w-60"
               />
             </div>
 
@@ -285,8 +285,8 @@ export default function RecruiterCandidatePage() {
               onClick={() => setStageFilter(stageFilter === 'ALL' ? 'Offer' : 'ALL')}
               className={`p-1.5 rounded-lg border transition-colors ${
                 stageFilter !== 'ALL'
-                  ? 'border-[#2563EB] bg-blue-50 text-[#2563EB] dark:bg-blue-950/50 dark:text-blue-300'
-                  : 'border-surface-200 dark:border-surface-700 text-slate-500 hover:bg-surface-50'
+                  ? 'border-[var(--glass-border-strong)] glass-surface-strong text-[var(--text-primary)]'
+                  : 'border-[var(--glass-border)] text-[var(--text-muted)] hover:bg-[var(--glass-hover)]'
               }`}
               title="Toggle filter"
             >
@@ -303,8 +303,8 @@ export default function RecruiterCandidatePage() {
               onClick={() => setStageFilter(st)}
               className={`px-3 py-1.5 rounded-lg font-semibold transition-colors shrink-0 ${
                 stageFilter === st
-                  ? 'bg-[#2563EB] text-white shadow-2xs'
-                  : 'bg-surface-100 dark:bg-surface-800 text-slate-600 dark:text-surface-300 hover:bg-surface-200'
+                  ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-2xs'
+                  : 'glass-surface text-[var(--text-secondary)] hover:bg-[var(--glass-hover)]'
               }`}
             >
               {st === 'ALL' ? `All (${counts.all})` : `${st} (${counts[st.toLowerCase().replace(' ', '')] || 0})`}
@@ -316,13 +316,13 @@ export default function RecruiterCandidatePage() {
         <div className="overflow-x-auto border border-surface-200 dark:border-surface-800 rounded-xl">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-surface-50/70 dark:bg-surface-800/60 border-b border-surface-200 dark:border-surface-800 text-[11px] font-semibold text-[#64748B] dark:text-surface-400">
+              <tr className="glass-surface-subtle border-b border-[var(--glass-border)] text-[11px] font-semibold text-[var(--text-muted)]">
                 <th className="py-2.5 px-3 w-8">
                   <input
                     type="checkbox"
                     checked={selectedCandidates.length === candidates.length && candidates.length > 0}
                     onChange={handleSelectAll}
-                    className="rounded border-slate-300 text-[#2563EB] focus:ring-0 cursor-pointer"
+                    className="rounded border-[var(--glass-border-strong)] accent-[var(--btn-primary-bg)] focus:ring-0 cursor-pointer"
                   />
                 </th>
                 <th className="py-2.5 px-3">Candidate Profile</th>
@@ -354,8 +354,8 @@ export default function RecruiterCandidatePage() {
                     <tr
                       key={cand.id}
                       onClick={() => setInspectCandidate(cand)}
-                      className={`hover:bg-blue-50/40 dark:hover:bg-blue-950/20 transition-colors cursor-pointer ${
-                        isChecked ? 'bg-blue-50/30 dark:bg-blue-950/30' : ''
+                      className={`hover:bg-[var(--glass-hover)] transition-colors cursor-pointer ${
+                        isChecked ? 'bg-[var(--glass-surface-strong)]' : ''
                       }`}
                     >
                       <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
@@ -363,7 +363,7 @@ export default function RecruiterCandidatePage() {
                           type="checkbox"
                           checked={isChecked}
                           onChange={() => handleSelectOne(cand.id)}
-                          className="rounded border-slate-300 text-[#2563EB] focus:ring-0 cursor-pointer"
+                          className="rounded border-[var(--glass-border-strong)] accent-[var(--btn-primary-bg)] focus:ring-0 cursor-pointer"
                         />
                       </td>
                       <td className="py-3 px-3">
@@ -374,14 +374,14 @@ export default function RecruiterCandidatePage() {
                             className="w-7 h-7 rounded-full object-cover shrink-0 border border-surface-200 dark:border-surface-700 shadow-2xs"
                           />
                           <div>
-                            <span className="font-semibold text-[#172033] dark:text-white hover:text-[#2563EB] block">
+                            <span className="font-semibold text-[var(--text-primary)] hover:underline block">
                               {cand.name}
                             </span>
                             <span className="text-[10px] text-slate-400 block">{cand.email}</span>
                           </div>
                         </div>
                       </td>
-                      <td className="py-3 px-3 text-[#64748B] dark:text-surface-400">{cand.role}</td>
+                      <td className="py-3 px-3 text-[var(--text-muted)]">{cand.role}</td>
                       <td className="py-3 px-3">
                         <span
                           className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-wide ${getStageBadge(
@@ -406,8 +406,8 @@ export default function RecruiterCandidatePage() {
                           ))}
                         </div>
                       </td>
-                      <td className="py-3 px-3 text-[#64748B] dark:text-surface-400 whitespace-nowrap">{cand.applied}</td>
-                      <td className="py-3 px-3 text-[#64748B] dark:text-surface-400 whitespace-nowrap">{cand.location}</td>
+                      <td className="py-3 px-3 text-[var(--text-muted)] whitespace-nowrap">{cand.applied}</td>
+                      <td className="py-3 px-3 text-[var(--text-muted)] whitespace-nowrap">{cand.location}</td>
                     </tr>
                   );
                 })
@@ -417,13 +417,13 @@ export default function RecruiterCandidatePage() {
         </div>
 
         {/* Table Pagination Footer */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 text-xs text-[#64748B] dark:text-surface-400">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 text-xs text-[var(--text-muted)]">
           <div className="flex items-center gap-2">
             <span>Showing</span>
             <select
               value={rowsPerPage}
               onChange={(e) => setRowsPerPage(Number(e.target.value))}
-              className="border border-surface-200 dark:border-surface-700 rounded px-1.5 py-0.5 text-xs bg-white dark:bg-surface-800 text-[#172033] dark:text-white"
+              className="border border-[var(--glass-border)] rounded px-1.5 py-0.5 text-xs bg-[var(--glass-surface)] text-[var(--text-primary)]"
             >
               <option value={10}>10</option>
               <option value={20}>20</option>
@@ -441,7 +441,7 @@ export default function RecruiterCandidatePage() {
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
-            <span className="w-6 h-6 rounded bg-[#2563EB] text-white flex items-center justify-center font-semibold text-xs">
+            <span className="w-6 h-6 rounded bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] flex items-center justify-center font-semibold text-xs">
               {currentPage}
             </span>
             <button
@@ -458,18 +458,18 @@ export default function RecruiterCandidatePage() {
       {/* Candidate Profile Inspector Drawer */}
       {inspectCandidate && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-end p-0">
-          <div className="w-full max-w-lg h-full bg-white dark:bg-surface-900 shadow-2xl p-6 flex flex-col justify-between overflow-y-auto animate-slide-left border-l border-surface-200 dark:border-surface-800 space-y-5">
+          <div className="w-full max-w-lg h-full glass-surface-strong shadow-2xl p-6 flex flex-col justify-between overflow-y-auto animate-slide-left border-l border-[var(--glass-border)] space-y-5">
             <div>
               <div className="flex items-start justify-between pb-4 border-b border-surface-200 dark:border-surface-800">
                 <div className="flex items-center gap-3">
                   <img
                     src={inspectCandidate.avatar}
                     alt={inspectCandidate.name}
-                    className="w-14 h-14 rounded-2xl object-cover border-2 border-[#2563EB]/20 shadow-xs"
+                    className="w-14 h-14 rounded-2xl object-cover border-2 border-[var(--glass-border-strong)] shadow-xs"
                   />
                   <div>
-                    <h2 className="text-lg font-bold text-[#172033] dark:text-white">{inspectCandidate.name}</h2>
-                    <p className="text-xs text-[#64748B] dark:text-surface-400">{inspectCandidate.role}</p>
+                    <h2 className="text-lg font-bold text-[var(--text-primary)]">{inspectCandidate.name}</h2>
+                    <p className="text-xs text-[var(--text-muted)]">{inspectCandidate.role}</p>
                     <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 mt-0.5">
                       <MapPin className="w-3 h-3 text-slate-400" />
                       {inspectCandidate.location}
@@ -494,7 +494,7 @@ export default function RecruiterCandidatePage() {
                 <select
                   value={inspectCandidate.stage}
                   onChange={(e) => updateCandidateStage(inspectCandidate.id, e.target.value)}
-                  className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-surface-300 dark:border-surface-700 bg-white dark:bg-surface-800 text-[#172033] dark:text-white"
+                  className="text-xs font-semibold px-3 py-1.5 rounded-lg glass-surface border border-[var(--glass-border)] text-[var(--text-primary)]"
                 >
                   <option value="Screening">Move to Screening</option>
                   <option value="Interview">Move to Interview</option>
@@ -506,25 +506,25 @@ export default function RecruiterCandidatePage() {
 
               <div className="space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-surface-300 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#2563EB]" />
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--text-primary)]" />
                   Candidate AI Skill Competencies
                 </h3>
                 <div className="grid grid-cols-3 gap-2.5">
-                  <div className="p-3 rounded-xl border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-800/80 text-center shadow-2xs">
+                  <div className="p-3 rounded-xl glass-surface-subtle border border-[var(--glass-border)] text-center shadow-2xs">
                     <p className="text-[11px] text-slate-500">Technical</p>
-                    <p className="text-base font-bold text-[#172033] dark:text-white mt-0.5">
+                    <p className="text-base font-bold text-[var(--text-primary)] mt-0.5">
                       {inspectCandidate.breakdown?.tech !== null && inspectCandidate.breakdown?.tech !== undefined ? `${inspectCandidate.breakdown.tech}%` : 'Pending'}
                     </p>
                   </div>
-                  <div className="p-3 rounded-xl border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-800/80 text-center shadow-2xs">
+                  <div className="p-3 rounded-xl glass-surface-subtle border border-[var(--glass-border)] text-center shadow-2xs">
                     <p className="text-[11px] text-slate-500">Communication</p>
-                    <p className="text-base font-bold text-[#172033] dark:text-white mt-0.5">
+                    <p className="text-base font-bold text-[var(--text-primary)] mt-0.5">
                       {inspectCandidate.breakdown?.comm !== null && inspectCandidate.breakdown?.comm !== undefined ? `${inspectCandidate.breakdown.comm}%` : 'Pending'}
                     </p>
                   </div>
-                  <div className="p-3 rounded-xl border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-800/80 text-center shadow-2xs">
+                  <div className="p-3 rounded-xl glass-surface-subtle border border-[var(--glass-border)] text-center shadow-2xs">
                     <p className="text-[11px] text-slate-500">Problem Solving</p>
-                    <p className="text-base font-bold text-[#172033] dark:text-white mt-0.5">
+                    <p className="text-base font-bold text-[var(--text-primary)] mt-0.5">
                       {inspectCandidate.breakdown?.problem !== null && inspectCandidate.breakdown?.problem !== undefined ? `${inspectCandidate.breakdown.problem}%` : 'Pending'}
                     </p>
                   </div>
@@ -539,8 +539,8 @@ export default function RecruiterCandidatePage() {
                 </div>
               </div>
 
-              <div className="mt-4 p-3.5 bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/40 rounded-xl space-y-1">
-                <p className="text-xs font-semibold text-[#1E3A5F] dark:text-blue-300">Evaluator Observation:</p>
+              <div className="mt-4 p-3.5 glass-surface-strong border border-[var(--glass-border)] rounded-xl space-y-1">
+                <p className="text-xs font-semibold text-[var(--text-primary)]">Evaluator Observation:</p>
                 <p className="text-xs text-slate-600 dark:text-surface-400 leading-relaxed">
                   {inspectCandidate.notes || 'Active candidate with verified problem-solving and coding benchmark score.'}
                 </p>
@@ -553,7 +553,7 @@ export default function RecruiterCandidatePage() {
                   setScheduleModal(inspectCandidate);
                   setInspectCandidate(null);
                 }}
-                className="flex-1 py-2.5 rounded-xl text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white flex items-center justify-center gap-1.5 shadow-xs"
+                className="btn-primary flex-1 py-2.5 text-xs"
               >
                 <Calendar className="w-3.5 h-3.5" />
                 <span>Schedule Interview</span>
@@ -573,11 +573,11 @@ export default function RecruiterCandidatePage() {
       {/* Schedule Interview Modal */}
       {scheduleModal && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-surface-900 rounded-2xl p-6 w-full max-w-md shadow-xl border border-surface-200 dark:border-surface-800 animate-scale-in space-y-4">
+          <div className="glass-surface-strong rounded-2xl p-6 w-full max-w-md shadow-2xl border border-[var(--glass-border-strong)] animate-scale-in space-y-4">
             <div className="flex items-start justify-between">
               <div>
-                <h3 className="text-base font-bold text-[#172033] dark:text-white">Schedule Live Interview</h3>
-                <p className="text-xs text-[#64748B] dark:text-surface-400">For {scheduleModal.name} ({scheduleModal.role})</p>
+                <h3 className="text-base font-bold text-[var(--text-primary)]">Schedule Live Interview</h3>
+                <p className="text-xs text-[var(--text-muted)]">For {scheduleModal.name} ({scheduleModal.role})</p>
               </div>
               <button
                 onClick={() => setScheduleModal(null)}
@@ -589,11 +589,11 @@ export default function RecruiterCandidatePage() {
 
             <form onSubmit={handleScheduleSubmit} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-[#172033] dark:text-white mb-1">Interview Format</label>
+                <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1">Interview Format</label>
                 <select
                   value={scheduleForm.type}
                   onChange={(e) => setScheduleForm({ ...scheduleForm, type: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-surface-300 dark:border-surface-700 text-xs bg-white dark:bg-surface-800 text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                  className="input-field !px-3 !py-2 !text-xs"
                 >
                   <option>1-on-1 Technical Mock</option>
                   <option>Live Coding & Architecture</option>
@@ -604,23 +604,23 @@ export default function RecruiterCandidatePage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-white mb-1">Date</label>
+                  <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1">Date</label>
                   <input
                     type="date"
                     required
                     value={scheduleForm.date}
                     onChange={(e) => setScheduleForm({ ...scheduleForm, date: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-surface-300 dark:border-surface-700 text-xs bg-white dark:bg-surface-800 text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                    className="input-field !px-3 !py-2 !text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-white mb-1">Time</label>
+                  <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1">Time</label>
                   <input
                     type="time"
                     required
                     value={scheduleForm.time}
                     onChange={(e) => setScheduleForm({ ...scheduleForm, time: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-surface-300 dark:border-surface-700 text-xs bg-white dark:bg-surface-800 text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                    className="input-field !px-3 !py-2 !text-xs"
                   />
                 </div>
               </div>
@@ -635,7 +635,7 @@ export default function RecruiterCandidatePage() {
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold btn-primary"
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>Send Calendar Invitation</span>
@@ -649,50 +649,50 @@ export default function RecruiterCandidatePage() {
       {/* Add Candidate Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-surface-900 rounded-2xl p-6 w-full max-w-md shadow-xl border border-surface-200 dark:border-surface-800 animate-scale-in">
-            <h3 className="text-base font-bold text-[#172033] dark:text-white mb-4">Add Candidate to Pipeline</h3>
+          <div className="glass-surface-strong rounded-2xl p-6 w-full max-w-md shadow-2xl border border-[var(--glass-border-strong)] animate-scale-in">
+            <h3 className="text-base font-bold text-[var(--text-primary)] mb-4">Add Candidate to Pipeline</h3>
             <form onSubmit={handleAddCandidate} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[#172033] dark:text-white mb-1">Candidate Full Name</label>
+                <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1">Candidate Full Name</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Maya Lin"
                   value={newCandidate.name}
                   onChange={(e) => setNewCandidate({ ...newCandidate, name: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-surface-300 dark:border-surface-700 text-xs bg-white dark:bg-surface-800 text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                  className="input-field !px-3 !py-2 !text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#172033] dark:text-white mb-1">Target Role</label>
+                <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1">Target Role</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Full Stack Engineer"
                   value={newCandidate.role}
                   onChange={(e) => setNewCandidate({ ...newCandidate, role: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-surface-300 dark:border-surface-700 text-xs bg-white dark:bg-surface-800 text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                  className="input-field !px-3 !py-2 !text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#172033] dark:text-white mb-1">Location</label>
+                <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1">Location</label>
                 <input
                   type="text"
                   placeholder="e.g. San Francisco, CA"
                   value={newCandidate.location}
                   onChange={(e) => setNewCandidate({ ...newCandidate, location: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-surface-300 dark:border-surface-700 text-xs bg-white dark:bg-surface-800 text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                  className="input-field !px-3 !py-2 !text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#172033] dark:text-white mb-1">Initial Stage</label>
+                <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1">Initial Stage</label>
                 <select
                   value={newCandidate.stage}
                   onChange={(e) => setNewCandidate({ ...newCandidate, stage: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-surface-300 dark:border-surface-700 text-xs bg-white dark:bg-surface-800 text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                  className="input-field !px-3 !py-2 !text-xs"
                 >
                   <option value="Screening">Screening</option>
                   <option value="Interview">Interview</option>
@@ -712,7 +712,7 @@ export default function RecruiterCandidatePage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+                  className="px-4 py-2 rounded-lg text-xs font-semibold btn-primary"
                 >
                   Save Candidate
                 </button>

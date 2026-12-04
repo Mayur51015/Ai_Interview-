@@ -93,7 +93,7 @@ export default function EvidenceCitation({
     return (
       <div className={`space-y-1 ${className}`}>
         <div className="flex items-center justify-between gap-1.5 flex-wrap">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] dark:text-surface-400">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
             Verified Citation
           </span>
           {badgeConfig && (
@@ -107,11 +107,11 @@ export default function EvidenceCitation({
             </span>
           )}
         </div>
-        <p className="text-[11px] italic text-[#334155] dark:text-surface-300 line-clamp-3 leading-relaxed">
+        <p className="text-[11px] italic text-[var(--text-secondary)] line-clamp-3 leading-relaxed">
           &ldquo;{text}&rdquo;
         </p>
         {showExplanation && explanation && explanation !== text && (
-          <p className="text-[10px] text-[#64748B] dark:text-surface-400 leading-normal line-clamp-2">
+          <p className="text-[10px] text-[var(--text-muted)] leading-normal line-clamp-2">
             {explanation}
           </p>
         )}
@@ -121,17 +121,17 @@ export default function EvidenceCitation({
 
   return (
     <div
-      className={`bg-surface-50 dark:bg-surface-800/60 border-l-4 ${
+      className={`glass-surface-subtle border-l-4 ${
         isVerified
           ? 'border-l-emerald-500 dark:border-l-emerald-400'
           : isPartial
           ? 'border-l-amber-500 dark:border-l-amber-400'
-          : 'border-l-primary-500 dark:border-l-primary-400'
-      } border-y border-r border-surface-200 dark:border-surface-700/50 rounded-r-xl p-3.5 shadow-2xs space-y-2 ${className}`}
+          : 'border-l-[var(--text-primary)]'
+      } border-y border-r border-[var(--glass-border)] rounded-r-xl p-3.5 shadow-2xs space-y-2 ${className}`}
     >
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-[#172033] dark:text-surface-200">
-          <Quote className="w-3.5 h-3.5 text-primary-500 shrink-0" />
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+          <Quote className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0" />
           <span>Verbatim Candidate Citation</span>
         </div>
         {badgeConfig && (
@@ -145,13 +145,13 @@ export default function EvidenceCitation({
         )}
       </div>
 
-      <p className="text-xs sm:text-sm text-[#334155] dark:text-surface-200 italic font-serif leading-relaxed">
+      <p className="text-xs sm:text-sm text-[var(--text-secondary)] italic font-serif leading-relaxed">
         &ldquo;{text}&rdquo;
       </p>
 
       {showExplanation && explanation && explanation !== text && (
-        <div className="pt-1.5 border-t border-surface-200/60 dark:border-surface-700/40 text-[11px] text-[#64748B] dark:text-surface-400 flex items-start gap-1.5">
-          <Info className="w-3.5 h-3.5 text-[#64748B] dark:text-surface-400 shrink-0 mt-0.5" />
+        <div className="pt-1.5 border-t border-[var(--glass-border)] text-[11px] text-[var(--text-muted)] flex items-start gap-1.5">
+          <Info className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 mt-0.5" />
           <span className="leading-normal">{explanation}</span>
         </div>
       )}

@@ -3,6 +3,26 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  optimizeDeps: {
+    entries: ['index.html', 'src/main.jsx', 'src/pages/**/*.jsx'],
+    include: [
+      'react',
+      'react-dom',
+      'react-dom/client',
+      'react/jsx-dev-runtime',
+      'react/jsx-runtime',
+      'react-router-dom',
+      'axios',
+      '@supabase/supabase-js',
+      'framer-motion',
+      'lucide-react',
+      'react-hot-toast',
+      'react-icons/fc',
+      'react-icons/hi',
+      'react-icons/ri',
+      'socket.io-client',
+    ],
+  },
   build: {
     rollupOptions: {
       output: {

@@ -372,10 +372,10 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
 
   if (error) {
     return (
-      <Card className="border-danger-200 dark:border-danger-800">
+      <Card className="border-red-200 dark:border-red-800">
         <CardContent className="p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-danger-600 flex-shrink-0 mt-0.5" />
+            <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
             <div>
               <h3 className="text-sm font-semibold text-surface-900 dark:text-white">
                 Sync Preview Unavailable
@@ -394,11 +394,11 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
   if (syncResult) {
     const s = syncResult.appliedSummary || {};
     return (
-      <Card className="border-success-300 dark:border-success-800 bg-success-50/40 dark:bg-success-900/10">
+      <Card className="border-emerald-300 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/20">
         <CardContent className="p-6 sm:p-8 space-y-5">
           <div className="flex items-start gap-3">
-            <div className="w-11 h-11 rounded-xl bg-success-100 dark:bg-success-900/30 flex items-center justify-center flex-shrink-0">
-              <CheckCircle2 className="w-6 h-6 text-success-600 dark:text-success-400" />
+            <div className="w-11 h-11 rounded-xl bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center flex-shrink-0">
+              <CheckCircle2 className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -416,30 +416,30 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-3 rounded-xl bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800">
+            <div className="p-3 rounded-xl glass-surface-strong">
               <p className="text-[11px] uppercase tracking-wider text-surface-500 font-semibold">Skills Added</p>
               <p className="text-xl font-bold text-surface-900 dark:text-white mt-0.5">{s.skillsAdded || 0}</p>
             </div>
-            <div className="p-3 rounded-xl bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800">
+            <div className="p-3 rounded-xl glass-surface-strong">
               <p className="text-[11px] uppercase tracking-wider text-surface-500 font-semibold">Experience / Proj</p>
               <p className="text-xl font-bold text-surface-900 dark:text-white mt-0.5">
                 {(s.workExperienceAdded || 0) + (s.workExperienceUpdated || 0) + (s.projectsAdded || 0) + (s.projectsUpdated || 0)}
               </p>
             </div>
-            <div className="p-3 rounded-xl bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800">
+            <div className="p-3 rounded-xl glass-surface-strong">
               <p className="text-[11px] uppercase tracking-wider text-surface-500 font-semibold">Edu / Certs / More</p>
               <p className="text-xl font-bold text-surface-900 dark:text-white mt-0.5">
                 {(s.educationAdded || 0) + (s.educationUpdated || 0) + (s.certificationsAdded || 0) + (s.achievementsAdded || 0) + (s.languagesAdded || 0) + (s.domainsAdded || 0)}
               </p>
             </div>
-            <div className="p-3 rounded-xl bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800">
+            <div className="p-3 rounded-xl glass-surface-strong">
               <p className="text-[11px] uppercase tracking-wider text-surface-500 font-semibold">Duplicates Skipped</p>
               <p className="text-xl font-bold text-surface-900 dark:text-white mt-0.5">{s.skippedDuplicates || 0}</p>
             </div>
           </div>
 
           {syncResult.syncStatus?.mysqlSynced === false && (
-            <div className="p-3 rounded-lg bg-warning-50 border border-warning-200 text-xs text-warning-800 flex items-center gap-2">
+            <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200 flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 flex-shrink-0" />
               <span>
                 Your MongoDB profile was updated cleanly, and the secondary MySQL summary sync flagged an automatic retry due to transient connectivity.
@@ -467,7 +467,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
   return (
     <div className="space-y-6">
       {/* Protection & Summary Banner */}
-      <Card className="border-primary-200 dark:border-primary-800/60 bg-gradient-to-br from-primary-50/60 via-white to-white dark:from-primary-950/20 dark:via-surface-900 dark:to-surface-900">
+      <Card className="glass-card-strong">
         <CardContent className="p-5 sm:p-6 space-y-4">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div className="space-y-1">
@@ -486,26 +486,26 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
             </div>
 
             <div className="flex flex-wrap gap-2 text-xs">
-              <span className="px-2.5 py-1 rounded-full bg-success-50 text-success-700 border border-success-200 font-medium">
+              <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 font-medium">
                 {counts.newItems} New
               </span>
-              <span className="px-2.5 py-1 rounded-full bg-surface-100 text-surface-700 border border-surface-200 font-medium">
+              <span className="px-2.5 py-1 rounded-full bg-[var(--glass-hover)] text-[var(--text-secondary)] border border-[var(--glass-border)] font-medium">
                 {counts.duplicatesDetected} Duplicates
               </span>
               {counts.conflictsDetected > 0 && (
-                <span className="px-2.5 py-1 rounded-full bg-warning-50 text-warning-700 border border-warning-200 font-medium">
+                <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800 font-medium">
                   {counts.conflictsDetected} Conflicts
                 </span>
               )}
               {counts.uncertainItems > 0 && (
-                <span className="px-2.5 py-1 rounded-full bg-warning-50 text-warning-700 border border-warning-200 font-medium">
+                <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800 font-medium">
                   {counts.uncertainItems} Uncertain
                 </span>
               )}
             </div>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 flex items-start gap-2.5">
+          <div className="p-3.5 rounded-xl glass-surface-subtle flex items-start gap-2.5">
             <Shield className="w-4 h-4 text-primary-600 flex-shrink-0 mt-0.5" />
             <div className="text-xs text-surface-600 dark:text-surface-300 space-y-1">
               <p className="font-semibold text-surface-800 dark:text-surface-100">
@@ -520,9 +520,9 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
           </div>
 
           {(preview.isPartial || uncertainFields.length > 0) && (
-            <div className="p-3.5 rounded-xl bg-warning-50/70 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-800 flex items-start gap-2.5">
-              <AlertTriangle className="w-4 h-4 text-warning-600 flex-shrink-0 mt-0.5" />
-              <div className="text-xs text-warning-900 dark:text-warning-200 space-y-1">
+            <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+              <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
                 <p className="font-semibold">
                   {preview.isPartial
                     ? 'Partial extraction completed — review flagged items carefully before applying.'
@@ -530,8 +530,12 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                 </p>
                 {uncertainFields.length > 0 && (
                   <ul className="list-disc list-inside space-y-0.5 text-[11px]">
-                    {uncertainFields.slice(0, 4).map((u, idx) => (
-                      <li key={idx}>{u.message || `${u.field}: needs manual verification`}</li>
+                    {uncertainFields.slice(0, 6).map((u, idx) => (
+                      <li key={idx}>
+                        {u.reason
+                          ? `${u.field}${u.value ? ` (${u.value})` : ''}: ${u.reason}`
+                          : (u.message || `${u.field}: needs manual verification`)}
+                      </li>
                     ))}
                   </ul>
                 )}
@@ -573,7 +577,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-3.5 rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/40">
+              <div className="p-3.5 rounded-xl glass-surface-subtle">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-surface-500 mb-1">
                   Current Profile ({diff.summary.existingSource || 'none'})
                 </p>
@@ -599,7 +603,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
                     formState.summaryDecision === 'keep_existing'
                       ? 'bg-primary-600 text-white border-primary-600'
-                      : 'bg-white dark:bg-surface-800 text-surface-700 dark:text-surface-300 border-surface-200 dark:border-surface-700'
+                      : 'bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] border-[var(--glass-border)]'
                   }`}
                 >
                   Keep Existing
@@ -612,7 +616,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
                     formState.summaryDecision === 'apply_extracted'
                       ? 'bg-primary-600 text-white border-primary-600'
-                      : 'bg-white dark:bg-surface-800 text-surface-700 dark:text-surface-300 border-surface-200 dark:border-surface-700'
+                      : 'bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] border-[var(--glass-border)]'
                   }`}
                 >
                   Use Extracted Summary
@@ -624,7 +628,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition inline-flex items-center gap-1 ${
                   formState.summaryDecision === 'custom'
                     ? 'bg-primary-600 text-white border-primary-600'
-                    : 'bg-white dark:bg-surface-800 text-surface-700 dark:text-surface-300 border-surface-200 dark:border-surface-700'
+                    : 'bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] border-[var(--glass-border)]'
                 }`}
               >
                 <Edit3 className="w-3 h-3" /> Edit Custom
@@ -636,7 +640,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                 rows={3}
                 value={formState.customSummaryText}
                 onChange={(e) => setFormState((p) => ({ ...p, customSummaryText: e.target.value }))}
-                className="w-full rounded-xl border border-surface-300 dark:border-surface-700 bg-white dark:bg-surface-900 px-3 py-2 text-xs text-surface-800 dark:text-surface-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                className="input-field !py-2 !text-xs"
                 placeholder="Write a tailored professional summary..."
               />
             )}
@@ -672,8 +676,8 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                         onClick={() => toggleStringSelection('approvedSkills', sk.name)}
                         className={`px-2.5 py-1 rounded-full text-xs font-medium border transition inline-flex items-center gap-1 ${
                           selected
-                            ? 'bg-success-50 text-success-800 border-success-300 dark:bg-success-900/30 dark:text-success-200 dark:border-success-700'
-                            : 'bg-surface-100 text-surface-500 border-surface-200 line-through dark:bg-surface-800 dark:text-surface-400 dark:border-surface-700'
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-700'
+                            : 'bg-[var(--glass-surface)] text-[var(--text-muted)] border-[var(--glass-border)] line-through'
                         }`}
                       >
                         {selected ? <Plus className="w-3 h-3" /> : <Ban className="w-3 h-3" />}
@@ -685,7 +689,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                     <span
                       key={`dup_${catKey}_${dup.name}`}
                       title={`Already on profile as ${dup.existingName}`}
-                      className="px-2.5 py-1 rounded-full text-xs bg-surface-100 dark:bg-surface-800 text-surface-500 dark:text-surface-400 border border-surface-200 dark:border-surface-700 inline-flex items-center gap-1"
+                      className="px-2.5 py-1 rounded-full text-xs bg-[var(--glass-surface)] text-[var(--text-muted)] border border-[var(--glass-border)] inline-flex items-center gap-1"
                     >
                       <CheckCircle2 className="w-3 h-3 text-surface-400" />
                       {dup.name} (existing)
@@ -708,7 +712,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                 }
               }}
               placeholder="Add another verified skill (e.g. GraphQL, Leadership)..."
-              className="flex-1 max-w-xs rounded-lg border border-surface-300 dark:border-surface-700 bg-white dark:bg-surface-900 px-3 py-1.5 text-xs text-surface-800 dark:text-surface-200"
+              className="flex-1 max-w-xs input-field !py-1.5 !text-xs"
             />
             <Button variant="secondary" size="sm" onClick={handleAddCustomSkill} className="gap-1">
               <Plus className="w-3.5 h-3.5" /> Add
@@ -736,7 +740,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
               return (
                 <div
                   key={item.tempId}
-                  className="p-4 rounded-xl border border-surface-200 dark:border-surface-700 space-y-3 bg-white dark:bg-surface-900"
+                  className="p-4 rounded-xl glass-surface-strong space-y-3"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
                     <div>
@@ -752,8 +756,21 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                       <p className="text-xs text-surface-500 mt-0.5">
                         {sel.edited?.duration || item.extracted.duration || [item.extracted.startDate, item.extracted.endDate].filter(Boolean).join(' - ') || 'Dates unspecified'}
                       </p>
+                      {item.existing && (
+                        <div className="mt-2 p-2.5 rounded-lg glass-surface-subtle text-[11px] text-[var(--text-secondary)]">
+                          <span className="font-semibold text-surface-800 dark:text-surface-100">Existing on profile ({item.existingSource || 'manual'}):</span>{' '}
+                          {item.existing.title} @ {item.existing.company} ({item.existing.duration || 'dates unspecified'})
+                        </div>
+                      )}
+                      {Array.isArray(item.extracted?.responsibilities) && item.extracted.responsibilities.length > 0 && (
+                        <ul className="mt-1.5 list-disc list-inside text-[11px] text-surface-600 dark:text-surface-400 space-y-0.5">
+                          {item.extracted.responsibilities.slice(0, 3).map((r, rIdx) => (
+                            <li key={rIdx}>{r}</li>
+                          ))}
+                        </ul>
+                      )}
                       {item.uncertainReason && (
-                        <p className="text-xs text-warning-700 dark:text-warning-300 mt-1 flex items-center gap-1">
+                        <p className="text-xs text-amber-700 dark:text-amber-300 mt-1 flex items-center gap-1">
                           <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
                           {item.uncertainReason}
                         </p>
@@ -763,7 +780,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                     <div className="flex flex-wrap items-center gap-1.5">
                       {item.existing && (
                         <Button
-                          size="xs"
+                          size="sm"
                           variant={sel.decision === 'keep_existing' ? 'primary' : 'outline'}
                           onClick={() => updateSectionDecision('workExperience', item.tempId, 'keep_existing')}
                         >
@@ -771,7 +788,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                         </Button>
                       )}
                       <Button
-                        size="xs"
+                        size="sm"
                         variant={sel.decision === 'approve' || sel.decision === 'apply_extracted' ? 'primary' : 'outline'}
                         onClick={() =>
                           updateSectionDecision(
@@ -784,7 +801,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                         {item.existing ? 'Use Resume Version' : 'Include'}
                       </Button>
                       <Button
-                        size="xs"
+                        size="sm"
                         variant="ghost"
                         onClick={() => toggleSectionEdit('workExperience', item.tempId)}
                         className="gap-1"
@@ -792,7 +809,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                         <Edit3 className="w-3 h-3" /> {sel.isEditing ? 'Done' : 'Edit'}
                       </Button>
                       <Button
-                        size="xs"
+                        size="sm"
                         variant={sel.decision === 'reject' ? 'danger' : 'ghost'}
                         onClick={() => updateSectionDecision('workExperience', item.tempId, 'reject')}
                       >
@@ -802,41 +819,41 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                   </div>
 
                   {sel.isEditing && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-surface-100 dark:border-surface-800">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--glass-border)]">
                       <input
                         type="text"
                         value={sel.edited?.title || ''}
                         onChange={(e) => updateSectionEditedField('workExperience', item.tempId, 'title', e.target.value)}
                         placeholder="Job Title"
-                        className="rounded-lg border border-surface-300 dark:border-surface-700 px-2.5 py-1.5 text-xs bg-white dark:bg-surface-950"
+                        className="input-field !w-auto !px-2.5 !py-1.5 !text-xs"
                       />
                       <input
                         type="text"
                         value={sel.edited?.company || ''}
                         onChange={(e) => updateSectionEditedField('workExperience', item.tempId, 'company', e.target.value)}
                         placeholder="Company Name"
-                        className="rounded-lg border border-surface-300 dark:border-surface-700 px-2.5 py-1.5 text-xs bg-white dark:bg-surface-950"
+                        className="input-field !w-auto !px-2.5 !py-1.5 !text-xs"
                       />
                       <input
                         type="text"
                         value={sel.edited?.startDate || ''}
                         onChange={(e) => updateSectionEditedField('workExperience', item.tempId, 'startDate', e.target.value)}
                         placeholder="Start Date (e.g. Jan 2022)"
-                        className="rounded-lg border border-surface-300 dark:border-surface-700 px-2.5 py-1.5 text-xs bg-white dark:bg-surface-950"
+                        className="input-field !w-auto !px-2.5 !py-1.5 !text-xs"
                       />
                       <input
                         type="text"
                         value={sel.edited?.endDate || ''}
                         onChange={(e) => updateSectionEditedField('workExperience', item.tempId, 'endDate', e.target.value)}
                         placeholder="End Date (e.g. Present)"
-                        className="rounded-lg border border-surface-300 dark:border-surface-700 px-2.5 py-1.5 text-xs bg-white dark:bg-surface-950"
+                        className="input-field !w-auto !px-2.5 !py-1.5 !text-xs"
                       />
                       <textarea
                         rows={2}
                         value={sel.edited?.responsibilitiesText || ''}
                         onChange={(e) => updateSectionEditedField('workExperience', item.tempId, 'responsibilitiesText', e.target.value)}
                         placeholder="Key responsibilities (one per line)"
-                        className="sm:col-span-2 rounded-lg border border-surface-300 dark:border-surface-700 px-2.5 py-1.5 text-xs bg-white dark:bg-surface-950"
+                        className="sm:col-span-2 input-field !px-2.5 !py-1.5 !text-xs"
                       />
                     </div>
                   )}
@@ -863,7 +880,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
               return (
                 <div
                   key={item.tempId}
-                  className="p-4 rounded-xl border border-surface-200 dark:border-surface-700 space-y-2.5"
+                  className="p-4 rounded-xl glass-surface-subtle space-y-2.5"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
                     <div className="space-y-1">
@@ -876,8 +893,14 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                       <p className="text-xs text-surface-600 dark:text-surface-400">
                         {sel.edited?.description || item.extracted.description || 'No description extracted.'}
                       </p>
+                      {item.existing && (
+                        <div className="p-2 rounded-lg glass-surface-subtle text-[11px] text-[var(--text-secondary)]">
+                          <span className="font-semibold text-surface-800 dark:text-surface-100">Existing description ({item.existingSource || 'manual'}):</span>{' '}
+                          {item.existing.description || 'None'}
+                        </div>
+                      )}
                       {item.uncertainReason && (
-                        <p className="text-xs text-warning-700 dark:text-warning-300 flex items-center gap-1">
+                        <p className="text-xs text-amber-700 dark:text-amber-300 flex items-center gap-1">
                           <AlertTriangle className="w-3.5 h-3.5" /> {item.uncertainReason}
                         </p>
                       )}
@@ -885,7 +908,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                     <div className="flex flex-wrap items-center gap-1.5 flex-shrink-0">
                       {item.existing && (
                         <Button
-                          size="xs"
+                          size="sm"
                           variant={sel.decision === 'keep_existing' ? 'primary' : 'outline'}
                           onClick={() => updateSectionDecision('projects', item.tempId, 'keep_existing')}
                         >
@@ -893,7 +916,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                         </Button>
                       )}
                       <Button
-                        size="xs"
+                        size="sm"
                         variant={sel.decision === 'approve' || sel.decision === 'apply_extracted' ? 'primary' : 'outline'}
                         onClick={() =>
                           updateSectionDecision('projects', item.tempId, item.existing ? 'apply_extracted' : 'approve')
@@ -902,14 +925,14 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                         {item.existing ? 'Replace' : 'Include'}
                       </Button>
                       <Button
-                        size="xs"
+                        size="sm"
                         variant="ghost"
                         onClick={() => toggleSectionEdit('projects', item.tempId)}
                       >
                         {sel.isEditing ? 'Done' : 'Edit'}
                       </Button>
                       <Button
-                        size="xs"
+                        size="sm"
                         variant={sel.decision === 'reject' ? 'danger' : 'ghost'}
                         onClick={() => updateSectionDecision('projects', item.tempId, 'reject')}
                       >
@@ -918,27 +941,27 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                     </div>
                   </div>
                   {sel.isEditing && (
-                    <div className="grid grid-cols-1 gap-2.5 pt-2 border-t border-surface-100 dark:border-surface-800">
+                    <div className="grid grid-cols-1 gap-2.5 pt-2 border-t border-[var(--glass-border)]">
                       <input
                         type="text"
                         value={sel.edited?.title || ''}
                         onChange={(e) => updateSectionEditedField('projects', item.tempId, 'title', e.target.value)}
                         placeholder="Project Title"
-                        className="rounded-lg border border-surface-300 dark:border-surface-700 px-2.5 py-1.5 text-xs bg-white dark:bg-surface-950"
+                        className="input-field !w-auto !px-2.5 !py-1.5 !text-xs"
                       />
                       <textarea
                         rows={2}
                         value={sel.edited?.description || ''}
                         onChange={(e) => updateSectionEditedField('projects', item.tempId, 'description', e.target.value)}
                         placeholder="Project Description"
-                        className="rounded-lg border border-surface-300 dark:border-surface-700 px-2.5 py-1.5 text-xs bg-white dark:bg-surface-950"
+                        className="input-field !w-auto !px-2.5 !py-1.5 !text-xs"
                       />
                       <input
                         type="text"
                         value={sel.edited?.technologiesText || ''}
                         onChange={(e) => updateSectionEditedField('projects', item.tempId, 'technologiesText', e.target.value)}
                         placeholder="Technologies (comma-separated)"
-                        className="rounded-lg border border-surface-300 dark:border-surface-700 px-2.5 py-1.5 text-xs bg-white dark:bg-surface-950"
+                        className="input-field !w-auto !px-2.5 !py-1.5 !text-xs"
                       />
                     </div>
                   )}
@@ -965,7 +988,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                   const sel = formState.education[item.tempId] || {};
                   const badge = STATUS_BADGE[item.status] || STATUS_BADGE.NEW;
                   return (
-                    <div key={item.tempId} className="p-3.5 rounded-xl border border-surface-200 dark:border-surface-700 space-y-2">
+                    <div key={item.tempId} className="p-3.5 rounded-xl glass-surface-subtle space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -978,23 +1001,37 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                             {sel.edited?.institution || item.extracted.institution} ·{' '}
                             {sel.edited?.graduationYear || item.extracted.graduationYear || item.extracted.year || 'Year missing'}
                           </p>
+                          {item.existing && (
+                            <p className="text-[11px] text-surface-500 mt-0.5">
+                              Existing: {item.existing.degree} · {item.existing.graduationYear || item.existing.year || 'Year N/A'}
+                            </p>
+                          )}
                           {item.uncertainReason && (
-                            <p className="text-[11px] text-warning-700 mt-0.5">{item.uncertainReason}</p>
+                            <p className="text-[11px] text-amber-700 dark:text-amber-300 mt-0.5">{item.uncertainReason}</p>
                           )}
                         </div>
-                        <div className="flex items-center gap-1">
+                        <div className="flex flex-wrap items-center gap-1">
+                          {item.existing && (
+                            <Button
+                              size="sm"
+                              variant={sel.decision === 'keep_existing' ? 'primary' : 'outline'}
+                              onClick={() => updateSectionDecision('education', item.tempId, 'keep_existing')}
+                            >
+                              Keep Existing
+                            </Button>
+                          )}
                           <Button
-                            size="xs"
+                            size="sm"
                             variant={sel.decision === 'approve' || sel.decision === 'apply_extracted' ? 'primary' : 'outline'}
                             onClick={() => updateSectionDecision('education', item.tempId, item.existing ? 'apply_extracted' : 'approve')}
                           >
-                            Include
+                            {item.existing ? 'Replace' : 'Include'}
                           </Button>
-                          <Button size="xs" variant="ghost" onClick={() => toggleSectionEdit('education', item.tempId)}>
+                          <Button size="sm" variant="ghost" onClick={() => toggleSectionEdit('education', item.tempId)}>
                             {sel.isEditing ? 'Done' : 'Edit'}
                           </Button>
                           <Button
-                            size="xs"
+                            size="sm"
                             variant={sel.decision === 'reject' ? 'danger' : 'ghost'}
                             onClick={() => updateSectionDecision('education', item.tempId, 'reject')}
                           >
@@ -1003,34 +1040,34 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                         </div>
                       </div>
                       {sel.isEditing && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-surface-100">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[var(--glass-border)]">
                           <input
                             type="text"
                             value={sel.edited?.degree || ''}
                             onChange={(e) => updateSectionEditedField('education', item.tempId, 'degree', e.target.value)}
                             placeholder="Degree"
-                            className="rounded-lg border border-surface-300 px-2 py-1 text-xs"
+                            className="input-field !w-auto !px-2 !py-1 !text-xs"
                           />
                           <input
                             type="text"
                             value={sel.edited?.institution || ''}
                             onChange={(e) => updateSectionEditedField('education', item.tempId, 'institution', e.target.value)}
                             placeholder="Institution"
-                            className="rounded-lg border border-surface-300 px-2 py-1 text-xs"
+                            className="input-field !w-auto !px-2 !py-1 !text-xs"
                           />
                           <input
                             type="text"
                             value={sel.edited?.graduationYear || ''}
                             onChange={(e) => updateSectionEditedField('education', item.tempId, 'graduationYear', e.target.value)}
                             placeholder="Graduation Year (e.g. 2024)"
-                            className="rounded-lg border border-surface-300 px-2 py-1 text-xs"
+                            className="input-field !w-auto !px-2 !py-1 !text-xs"
                           />
                           <input
                             type="text"
                             value={sel.edited?.gpaOrScore || ''}
                             onChange={(e) => updateSectionEditedField('education', item.tempId, 'gpaOrScore', e.target.value)}
                             placeholder="GPA / Score (optional)"
-                            className="rounded-lg border border-surface-300 px-2 py-1 text-xs"
+                            className="input-field !w-auto !px-2 !py-1 !text-xs"
                           />
                         </div>
                       )}
@@ -1054,7 +1091,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                   const sel = formState.certifications[item.tempId] || {};
                   const badge = STATUS_BADGE[item.status] || STATUS_BADGE.NEW;
                   return (
-                    <div key={item.tempId} className="p-3.5 rounded-xl border border-surface-200 dark:border-surface-700 space-y-2">
+                    <div key={item.tempId} className="p-3.5 rounded-xl glass-surface-subtle space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -1068,22 +1105,31 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                             {(sel.edited?.year || item.extracted.year) ? ` · ${sel.edited?.year || item.extracted.year}` : ''}
                           </p>
                           {item.uncertainReason && (
-                            <p className="text-[11px] text-warning-700 mt-0.5">{item.uncertainReason}</p>
+                            <p className="text-[11px] text-amber-700 dark:text-amber-300 mt-0.5">{item.uncertainReason}</p>
                           )}
                         </div>
-                        <div className="flex items-center gap-1">
+                        <div className="flex flex-wrap items-center gap-1">
+                          {item.existing && (
+                            <Button
+                              size="sm"
+                              variant={sel.decision === 'keep_existing' ? 'primary' : 'outline'}
+                              onClick={() => updateSectionDecision('certifications', item.tempId, 'keep_existing')}
+                            >
+                              Keep Existing
+                            </Button>
+                          )}
                           <Button
-                            size="xs"
+                            size="sm"
                             variant={sel.decision === 'approve' || sel.decision === 'apply_extracted' ? 'primary' : 'outline'}
                             onClick={() => updateSectionDecision('certifications', item.tempId, item.existing ? 'apply_extracted' : 'approve')}
                           >
-                            Include
+                            {item.existing ? 'Replace' : 'Include'}
                           </Button>
-                          <Button size="xs" variant="ghost" onClick={() => toggleSectionEdit('certifications', item.tempId)}>
+                          <Button size="sm" variant="ghost" onClick={() => toggleSectionEdit('certifications', item.tempId)}>
                             {sel.isEditing ? 'Done' : 'Edit'}
                           </Button>
                           <Button
-                            size="xs"
+                            size="sm"
                             variant={sel.decision === 'reject' ? 'danger' : 'ghost'}
                             onClick={() => updateSectionDecision('certifications', item.tempId, 'reject')}
                           >
@@ -1092,20 +1138,34 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                         </div>
                       </div>
                       {sel.isEditing && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-surface-100">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[var(--glass-border)]">
                           <input
                             type="text"
                             value={sel.edited?.name || ''}
                             onChange={(e) => updateSectionEditedField('certifications', item.tempId, 'name', e.target.value)}
                             placeholder="Certification Name"
-                            className="rounded-lg border border-surface-300 px-2 py-1 text-xs"
+                            className="input-field !w-auto !px-2 !py-1 !text-xs"
                           />
                           <input
                             type="text"
                             value={sel.edited?.issuer || ''}
                             onChange={(e) => updateSectionEditedField('certifications', item.tempId, 'issuer', e.target.value)}
                             placeholder="Issuer"
-                            className="rounded-lg border border-surface-300 px-2 py-1 text-xs"
+                            className="input-field !w-auto !px-2 !py-1 !text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={sel.edited?.year || ''}
+                            onChange={(e) => updateSectionEditedField('certifications', item.tempId, 'year', e.target.value)}
+                            placeholder="Year (e.g. 2024)"
+                            className="input-field !w-auto !px-2 !py-1 !text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={sel.edited?.credentialUrl || ''}
+                            onChange={(e) => updateSectionEditedField('certifications', item.tempId, 'credentialUrl', e.target.value)}
+                            placeholder="Credential URL (optional)"
+                            className="input-field !w-auto !px-2 !py-1 !text-xs"
                           />
                         </div>
                       )}
@@ -1147,7 +1207,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                         className={`px-2.5 py-1 rounded-lg text-xs border transition ${
                           selected
                             ? 'bg-primary-50 text-primary-800 border-primary-300'
-                            : 'bg-surface-100 text-surface-500 border-surface-200 line-through'
+                            : 'bg-[var(--glass-surface)] text-[var(--text-muted)] border-[var(--glass-border)] line-through'
                         }`}
                       >
                         {ach}
@@ -1174,7 +1234,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                         className={`px-2.5 py-1 rounded-full text-xs border transition ${
                           selected
                             ? 'bg-primary-50 text-primary-800 border-primary-300'
-                            : 'bg-surface-100 text-surface-500 border-surface-200 line-through'
+                            : 'bg-[var(--glass-surface)] text-[var(--text-muted)] border-[var(--glass-border)] line-through'
                         }`}
                       >
                         {lang}
@@ -1201,7 +1261,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                         className={`px-2.5 py-1 rounded-full text-xs border transition ${
                           selected
                             ? 'bg-primary-50 text-primary-800 border-primary-300'
-                            : 'bg-surface-100 text-surface-500 border-surface-200 line-through'
+                            : 'bg-[var(--glass-surface)] text-[var(--text-muted)] border-[var(--glass-border)] line-through'
                         }`}
                       >
                         {dom}
@@ -1222,7 +1282,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                     const sel = formState.socialLinks[linkKey] || {};
                     const useExtracted = sel.decision === 'approve' || sel.decision === 'apply_extracted';
                     return (
-                      <div key={linkKey} className="p-3 rounded-xl border border-surface-200 text-xs space-y-1.5">
+                      <div key={linkKey} className="p-3 rounded-xl glass-surface-subtle text-xs space-y-1.5">
                         <div className="flex items-center justify-between">
                           <span className="font-semibold capitalize">{linkKey}</span>
                           <Badge variant={STATUS_BADGE[info.status]?.variant || 'neutral'} size="sm">
@@ -1247,7 +1307,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                           className={`w-full py-1 rounded-md border text-[11px] font-medium ${
                             useExtracted
                               ? 'bg-primary-600 text-white border-primary-600'
-                              : 'bg-surface-50 text-surface-700 border-surface-200'
+                              : 'bg-[var(--glass-surface)] text-[var(--text-secondary)] border-[var(--glass-border)]'
                           }`}
                         >
                           {useExtracted ? 'Will Update Link' : 'Keep Existing Link'}
@@ -1263,7 +1323,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
       )}
 
       {/* Save Sticky Action Bar */}
-      <div className="sticky bottom-4 z-10 p-4 rounded-2xl bg-white/95 dark:bg-surface-900/95 backdrop-blur border border-primary-200 dark:border-primary-800 shadow-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="sticky bottom-4 z-10 p-4 rounded-2xl glass-surface-strong flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="text-xs text-surface-600 dark:text-surface-300">
           Ready to apply approved changes from <strong>Resume v{preview.versionNumber}</strong>. Existing manual records and personal contact fields are safe.
         </div>

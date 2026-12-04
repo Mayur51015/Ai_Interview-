@@ -259,7 +259,7 @@ export default function EvaluationReportPage() {
         </div>
 
         {/* Score Card Banner */}
-        <Card className="border border-surface-200 dark:border-surface-800 shadow-sm overflow-hidden">
+        <Card className="glass-card overflow-hidden">
           <CardContent className="p-6">
             <div className="flex flex-col md:flex-row items-center justify-between gap-6">
               <div className="text-center md:text-left">
@@ -309,11 +309,11 @@ export default function EvaluationReportPage() {
 
         {/* Phase 6.4: Dual Perspective Scorecard (AI Engine + Expert Interviewer) */}
         {aiReport.dualScorecard?.hasDualEvaluation && (
-          <Card className="border-indigo-200 dark:border-indigo-800 bg-gradient-to-br from-indigo-50/30 to-purple-50/20 dark:from-indigo-950/20 dark:to-surface-900 shadow-sm">
+          <Card className="glass-card-strong">
             <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-surface-200 dark:border-surface-800 pb-4">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="p-1.5 rounded-lg bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-300">
+                  <span className="p-1.5 rounded-lg bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border)]">
                     <HiOutlineSparkles className="w-5 h-5" />
                   </span>
                   <div>
@@ -347,21 +347,21 @@ export default function EvaluationReportPage() {
             <CardContent className="p-6 space-y-6">
               {/* Scorecard Comparison Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="p-4 rounded-xl bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-center">
+                <div className="p-4 rounded-xl glass-surface-subtle border border-[var(--glass-border)] text-center">
                   <p className="text-xs font-semibold text-surface-500 uppercase tracking-wider">AI Overall Score</p>
                   <p className="text-3xl font-extrabold text-primary-600 mt-1">
                     {aiReport.dualScorecard.overallComparison?.aiOverallScore}/10
                   </p>
                   <span className="text-[10px] text-surface-400">Objective Grounded Rubric</span>
                 </div>
-                <div className="p-4 rounded-xl bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-center">
+                <div className="p-4 rounded-xl glass-surface-subtle border border-[var(--glass-border)] text-center">
                   <p className="text-xs font-semibold text-surface-500 uppercase tracking-wider">Expert Evaluator Score</p>
-                  <p className="text-3xl font-extrabold text-indigo-600 mt-1">
+                  <p className="text-3xl font-extrabold text-[var(--text-primary)] mt-1">
                     {aiReport.dualScorecard.overallComparison?.humanOverallScore}/10
                   </p>
                   <span className="text-[10px] text-surface-400">Practitioner Judgment</span>
                 </div>
-                <div className="p-4 rounded-xl bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-center">
+                <div className="p-4 rounded-xl glass-surface-subtle border border-[var(--glass-border)] text-center">
                   <p className="text-xs font-semibold text-surface-500 uppercase tracking-wider">Score Variance</p>
                   <p className="text-3xl font-extrabold text-amber-600 mt-1">
                     &plusmn;{aiReport.dualScorecard.overallComparison?.variance} pts
@@ -389,9 +389,9 @@ export default function EvaluationReportPage() {
                             <th className="py-2.5 px-3 text-center">Alignment</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-surface-200 dark:divide-surface-700/60 bg-white dark:bg-surface-800">
+                        <tbody className="divide-y divide-[var(--glass-border)] glass-surface-subtle">
                           {aiReport.dualScorecard.criteriaComparison.map((crit) => (
-                            <tr key={crit.criterionId || crit.label} className="hover:bg-surface-50 dark:hover:bg-surface-750">
+                            <tr key={crit.criterionId || crit.label} className="hover:bg-[var(--glass-hover)]">
                               <td className="py-2.5 px-3 font-medium text-surface-800 dark:text-surface-200">
                                 {crit.label}
                               </td>
@@ -401,7 +401,7 @@ export default function EvaluationReportPage() {
                               <td className="py-2.5 px-3 text-center font-bold text-primary-600">
                                 {crit.aiScore}/10
                               </td>
-                              <td className="py-2.5 px-3 text-center font-bold text-indigo-600">
+                              <td className="py-2.5 px-3 text-center font-bold text-[var(--text-primary)]">
                                 {crit.humanScore}/10
                               </td>
                               <td className="py-2.5 px-3 text-center font-semibold">
@@ -428,8 +428,8 @@ export default function EvaluationReportPage() {
 
               {/* Synthesized Narrative */}
               {aiReport.dualScorecard.synthesizedSummary && (
-                <div className="p-4 rounded-xl bg-surface-50 dark:bg-surface-850 border border-surface-200 dark:border-surface-700 text-xs sm:text-sm text-surface-700 dark:text-surface-300 leading-relaxed">
-                  <p className="font-bold text-surface-900 dark:text-white mb-1 uppercase tracking-wider text-[11px]">
+                <div className="p-4 rounded-xl glass-surface-subtle border border-[var(--glass-border)] text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                  <p className="font-bold text-[var(--text-primary)] mb-1 uppercase tracking-wider text-[11px]">
                     Synthesized Reviewer Consensus:
                   </p>
                   <p>{aiReport.dualScorecard.synthesizedSummary}</p>
@@ -438,8 +438,8 @@ export default function EvaluationReportPage() {
 
               {/* Expert Interviewer Qualitative Feedback */}
               {aiReport.humanScorecard?.detailedFeedback && (
-                <div className="p-4 rounded-xl bg-indigo-50/40 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-800 text-xs sm:text-sm text-surface-800 dark:text-surface-200 leading-relaxed italic">
-                  <p className="font-bold text-indigo-700 dark:text-indigo-300 mb-1 not-italic uppercase tracking-wider text-[11px]">
+                <div className="p-4 rounded-xl glass-surface-strong border border-[var(--glass-border-strong)] text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed italic">
+                  <p className="font-bold text-[var(--text-primary)] mb-1 not-italic uppercase tracking-wider text-[11px]">
                     Expert Practitioner Notes ({aiReport.humanScorecard?.interviewerName || 'Industry Expert'}):
                   </p>
                   <p>&ldquo;{aiReport.humanScorecard.detailedFeedback}&rdquo;</p>
@@ -934,7 +934,7 @@ export default function EvaluationReportPage() {
         <Card>
           <CardContent className="p-4 flex items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-full bg-indigo-100 dark:bg-indigo-950/60 flex items-center justify-center text-indigo-600 font-bold shrink-0">
+              <div className="w-12 h-12 rounded-full bg-[var(--glass-hover)] border border-[var(--glass-border)] flex items-center justify-center text-[var(--text-primary)] font-bold shrink-0">
                 <HiOutlineBriefcase className="w-6 h-6" />
               </div>
               <div>
@@ -958,7 +958,7 @@ export default function EvaluationReportPage() {
       {/* -------------------------------------------------- */}
       {evaluation ? (
         <div className="space-y-6">
-          <Card className="border-primary-200 dark:border-primary-800 bg-gradient-to-br from-white to-primary-50/20 dark:from-surface-900 dark:to-primary-950/20">
+          <Card className="glass-card-strong">
             <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-surface-200 dark:border-surface-800 pb-4">
               <div>
                 <CardTitle className="text-lg">Recruiter Performance Evaluation</CardTitle>
@@ -969,24 +969,24 @@ export default function EvaluationReportPage() {
             <CardContent className="p-6 space-y-6">
               {/* Scorecard Meters */}
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-                <div className="p-4 rounded-xl bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-center shadow-xs">
+                <div className="p-4 rounded-xl glass-surface-subtle border border-[var(--glass-border)] text-center shadow-xs">
                   <p className="text-xs font-semibold text-surface-500 uppercase">Overall Readiness</p>
                   <p className="text-3xl font-extrabold text-primary-600 mt-1">{evaluation.overallScore}</p>
                   <span className="text-[10px] text-surface-400">out of 10.0</span>
                 </div>
-                <div className="p-4 rounded-xl bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-center shadow-xs">
+                <div className="p-4 rounded-xl glass-surface-subtle border border-[var(--glass-border)] text-center shadow-xs">
                   <p className="text-xs font-semibold text-surface-500 uppercase">Technical Knowledge</p>
                   <p className="text-3xl font-extrabold text-emerald-600 mt-1">{evaluation.technicalScore}</p>
                   <span className="text-[10px] text-surface-400">40% weight</span>
                 </div>
-                <div className="p-4 rounded-xl bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-center shadow-xs">
+                <div className="p-4 rounded-xl glass-surface-subtle border border-[var(--glass-border)] text-center shadow-xs">
                   <p className="text-xs font-semibold text-surface-500 uppercase">Problem Solving</p>
-                  <p className="text-3xl font-extrabold text-blue-600 mt-1">{evaluation.problemSolvingScore}</p>
+                  <p className="text-3xl font-extrabold text-[var(--text-primary)] mt-1">{evaluation.problemSolvingScore}</p>
                   <span className="text-[10px] text-surface-400">30% weight</span>
                 </div>
-                <div className="p-4 rounded-xl bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-center shadow-xs">
+                <div className="p-4 rounded-xl glass-surface-subtle border border-[var(--glass-border)] text-center shadow-xs">
                   <p className="text-xs font-semibold text-surface-500 uppercase">Communication</p>
-                  <p className="text-3xl font-extrabold text-indigo-600 mt-1">{evaluation.communicationScore}</p>
+                  <p className="text-3xl font-extrabold text-[var(--text-primary)] mt-1">{evaluation.communicationScore}</p>
                   <span className="text-[10px] text-surface-400">30% weight</span>
                 </div>
               </div>
@@ -1023,7 +1023,7 @@ export default function EvaluationReportPage() {
               </div>
 
               {/* Actionable Feedback Box */}
-              <div className="p-5 rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 space-y-2">
+              <div className="p-5 rounded-xl border border-[var(--glass-border)] glass-surface-subtle space-y-2">
                 <p className="text-xs font-bold uppercase tracking-wider text-surface-500">Interviewer&apos;s Actionable Guidance</p>
                 <p className="text-sm text-surface-800 dark:text-surface-200 whitespace-pre-line leading-relaxed italic">
                   &ldquo;{evaluation.actionableFeedback}&rdquo;
@@ -1109,7 +1109,7 @@ export default function EvaluationReportPage() {
                       onClick={() => setRecommendation(rec.id)}
                       className={`p-3 rounded-xl border text-xs font-bold transition-all ${
                         recommendation === rec.id
-                          ? `${rec.color} bg-surface-100 dark:bg-surface-800 shadow-sm ring-2 ring-primary-500`
+                          ? `${rec.color} glass-surface-strong shadow-sm ring-2 ring-[var(--btn-primary-bg)]`
                           : 'border-surface-200 dark:border-surface-700 text-surface-500 hover:bg-surface-50 dark:hover:bg-surface-800'
                       }`}
                     >
@@ -1125,7 +1125,7 @@ export default function EvaluationReportPage() {
                   type="text"
                   value={strengthsInput}
                   onChange={(e) => setStrengthsInput(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  className="input-field"
                   placeholder="e.g. Clean async architecture, Solid React hooks knowledge"
                 />
               </div>
@@ -1136,7 +1136,7 @@ export default function EvaluationReportPage() {
                   type="text"
                   value={growthAreasInput}
                   onChange={(e) => setGrowthAreasInput(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  className="input-field"
                   placeholder="e.g. Distributed caching, Complex query optimization"
                 />
               </div>
@@ -1148,7 +1148,7 @@ export default function EvaluationReportPage() {
                   value={actionableFeedback}
                   onChange={(e) => setActionableFeedback(e.target.value)}
                   required
-                  className="w-full p-4 rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 font-sans"
+                  className="input-field !p-4 font-sans"
                   placeholder="Provide concrete examples, suggested readings, or design patterns that will help the candidate excel in future interviews..."
                 />
               </div>
@@ -1216,7 +1216,7 @@ export default function EvaluationReportPage() {
         </Card>
       ) : !isRecruiterUser ? (
         /* Fresher has NOT reviewed recruiter yet -> Show Review Form */
-        <Card className="border-indigo-200 dark:border-indigo-800 bg-indigo-50/20 dark:bg-indigo-950/20">
+        <Card className="glass-card-strong">
           <CardHeader>
             <Badge variant="primary" size="sm">Your Feedback Matters</Badge>
             <CardTitle className="mt-2 text-base">Rate Your Recruiter</CardTitle>
@@ -1253,7 +1253,7 @@ export default function EvaluationReportPage() {
                   <select
                     value={punctualityRating}
                     onChange={(e) => setPunctualityRating(parseInt(e.target.value, 10))}
-                    className="w-full p-2 text-xs rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800"
+                    className="input-field !p-2 !text-xs"
                   >
                     {[5, 4, 3, 2, 1].map((n) => (
                       <option key={n} value={n}>{n} Stars</option>
@@ -1266,7 +1266,7 @@ export default function EvaluationReportPage() {
                   <select
                     value={helpfulnessRating}
                     onChange={(e) => setHelpfulnessRating(parseInt(e.target.value, 10))}
-                    className="w-full p-2 text-xs rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800"
+                    className="input-field !p-2 !text-xs"
                   >
                     {[5, 4, 3, 2, 1].map((n) => (
                       <option key={n} value={n}>{n} Stars</option>
@@ -1279,7 +1279,7 @@ export default function EvaluationReportPage() {
                   <select
                     value={feedbackQualityRating}
                     onChange={(e) => setFeedbackQualityRating(parseInt(e.target.value, 10))}
-                    className="w-full p-2 text-xs rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800"
+                    className="input-field !p-2 !text-xs"
                   >
                     {[5, 4, 3, 2, 1].map((n) => (
                       <option key={n} value={n}>{n} Stars</option>
@@ -1295,7 +1295,7 @@ export default function EvaluationReportPage() {
                   value={reviewText}
                   onChange={(e) => setReviewText(e.target.value)}
                   placeholder="Share details about what went well or how the interviewer conducted the mock..."
-                  className="w-full p-3 rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500 font-sans"
+                  className="input-field !p-3 !text-xs font-sans"
                 />
               </div>
 

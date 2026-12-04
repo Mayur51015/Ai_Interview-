@@ -16,7 +16,7 @@ export function Tabs({ value, onValueChange, children, className = '' }) {
 export function TabList({ children, className = '' }) {
   return (
     <div
-      className={`flex items-center gap-1 border-b border-surface-200 dark:border-surface-800 pb-px ${className}`}
+      className={`flex items-center gap-1 overflow-x-auto border-b border-[var(--glass-border)] pb-px ${className}`}
       role="tablist"
     >
       {children}
@@ -34,10 +34,10 @@ export function TabTrigger({ value, children, className = '' }) {
       role="tab"
       aria-selected={isActive}
       onClick={() => setActiveTab(value)}
-      className={`px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px flex items-center gap-2 ${
+      className={`px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-colors border-b-2 -mb-px flex items-center gap-2 ${
         isActive
-          ? 'border-primary-600 text-primary-600 dark:border-primary-400 dark:text-primary-400'
-          : 'border-transparent text-surface-500 hover:text-surface-800 dark:hover:text-surface-200 hover:border-surface-300 dark:hover:border-surface-700'
+          ? 'border-[var(--text-primary)] text-[var(--text-primary)] font-semibold'
+          : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--glass-border-strong)]'
       } ${className}`}
     >
       {children}

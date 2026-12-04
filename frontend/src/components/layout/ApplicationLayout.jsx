@@ -4,24 +4,30 @@ import { Menu } from 'lucide-react';
 import Sidebar from './Sidebar';
 
 /**
- * Enterprise Application Shell
- * Authenticated Layout with Left Sidebar as the SOLE primary navigation system.
- * Zero horizontal navbar.
- * Supports both {children} and React Router <Outlet />.
+ * Obsidian Glass Authenticated Portal Shell
+ * Preserves the collapsible left sidebar architecture rendered as a floating translucent glass dock.
  */
 export default function ApplicationLayout({ children }) {
   const [isCollapsed, setIsCollapsed] = useState(() => {
-    return localStorage.getItem('mavi-sidebar-collapsed') === 'true';
+    try {
+      return localStorage.getItem('mavi-sidebar-collapsed') === 'true';
+    } catch {
+      return false;
+    }
   });
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
-    localStorage.setItem('mavi-sidebar-collapsed', String(isCollapsed));
+    try {
+      localStorage.setItem('mavi-sidebar-collapsed', String(isCollapsed));
+    } catch {
+      // Ignore storage failures
+    }
   }, [isCollapsed]);
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] dark:bg-surface-950 text-[#172033] dark:text-surface-100 flex transition-colors duration-200">
-      {/* 1. Sole Primary Left Sidebar Navigation */}
+    <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex transition-colors duration-200">
+      {/* 1. Floating Translucent Left Sidebar Navigation */}
       <Sidebar
         isCollapsed={isCollapsed}
         setIsCollapsed={setIsCollapsed}
@@ -34,7 +40,7 @@ export default function ApplicationLayout({ children }) {
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
-          className="p-2.5 rounded-xl bg-white dark:bg-surface-800 text-[#1E3A5F] dark:text-blue-400 shadow-md border border-surface-200 dark:border-surface-700 hover:bg-surface-50 focus:outline-none transition-transform active:scale-95"
+          className="p-2.5 rounded-xl glass-surface-strong text-[var(--text-primary)] hover:bg-[var(--glass-hover)] focus:outline-none transition-transform active:scale-95"
           aria-label="Open navigation menu"
           title="Open navigation menu"
         >
@@ -45,10 +51,10 @@ export default function ApplicationLayout({ children }) {
       {/* 3. Main Content Canvas */}
       <div
         className={`flex-1 flex flex-col min-w-0 transition-all duration-200 ${
-          isCollapsed ? 'md:ml-[72px]' : 'md:ml-[250px]'
+          isCollapsed ? 'md:ml-[88px]' : 'md:ml-[264px]'
         }`}
       >
-        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-6 md:pt-6">
+        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-8 md:pt-6">
           {children || <Outlet context={{ isCollapsed, openMobileMenu: () => setMobileOpen(true) }} />}
         </main>
       </div>

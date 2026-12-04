@@ -130,12 +130,12 @@ export default function CandidateDashboard({
           title="Candidate Preparation Workspace"
           subtitle="Practice role-tailored technical and behavioral mock interviews."
         />
-        <div className="bg-white dark:bg-surface-900 border border-red-200 dark:border-red-900/50 rounded-2xl p-8 text-center max-w-lg mx-auto shadow-sm">
+        <div className="glass-card border-red-500/30 p-8 text-center max-w-lg mx-auto">
           <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <h2 className="text-lg font-bold text-[#172033] dark:text-white mb-2">
+          <h2 className="text-lg font-bold text-[var(--text-primary)] mb-2">
             Unable to Load Workspace Data
           </h2>
-          <p className="text-sm text-[#64748B] dark:text-surface-400 mb-6">
+          <p className="text-sm text-[var(--text-secondary)] mb-6">
             We encountered a connection issue while fetching your candidate dashboard data.
           </p>
           <button
@@ -143,7 +143,7 @@ export default function CandidateDashboard({
               setFetchError(null);
               loadAllCandidateData();
             }}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#2563EB] hover:bg-blue-700 transition-colors shadow-xs"
+            className="btn-primary px-5 py-2.5 rounded-xl text-sm font-semibold"
           >
             <RefreshCw className="w-4 h-4" />
             <span>Retry Connection</span>
@@ -167,17 +167,17 @@ export default function CandidateDashboard({
         <button
           onClick={() => loadAllCandidateData(true)}
           disabled={loading || refreshing}
-          className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-surface-600 dark:text-surface-300 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 hover:border-[#2563EB] hover:text-[#2563EB] transition-colors shadow-2xs"
+          className="self-start sm:self-auto glass-button px-3 py-1.5 rounded-xl text-xs font-semibold"
           title="Refresh authentic statistics"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-[#2563EB]' : ''}`} />
+          <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-[var(--text-primary)]' : ''}`} />
           <span>{refreshing ? 'Syncing...' : 'Refresh Stats'}</span>
         </button>
       </div>
 
       {/* Synchronization Pending State Banner */}
       {isSyncPending && (
-        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl p-3.5 flex items-center gap-3 text-xs text-amber-800 dark:text-amber-200 animate-fade-in">
+        <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl p-3.5 flex items-center gap-3 text-xs text-amber-800 dark:text-amber-200 animate-fade-in">
           <RefreshCw className="w-4 h-4 animate-spin text-amber-600 dark:text-amber-400 shrink-0" />
           <div>
             <strong>Synchronization Pending:</strong> Recent profile attributes are being synchronized with the relational datastore. Your practice sessions, resume scoring, and mock interviews are active and unrestricted.

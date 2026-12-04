@@ -89,15 +89,15 @@ export default function AdminRecruiterPage() {
         </div>
 
         {/* Status Filter Tabs */}
-        <div className="flex items-center gap-1 bg-surface-100 dark:bg-surface-800 p-1 rounded-xl text-xs font-medium border border-surface-200 dark:border-surface-700">
+        <div className="flex items-center gap-1 glass-surface p-1 rounded-xl text-xs font-medium border border-[var(--glass-border)]">
           {['pending', 'verified', 'rejected', ''].map((s) => (
             <button
               key={s}
               onClick={() => setStatusFilter(s)}
               className={`px-3 py-1.5 rounded-lg capitalize transition-colors ${
                 statusFilter === s
-                  ? 'bg-white dark:bg-surface-700 text-surface-900 dark:text-surface-100 shadow-sm font-semibold'
-                  : 'text-surface-500 hover:text-surface-900 dark:hover:text-surface-200'
+                  ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-sm font-semibold'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
               {s || 'All'}
@@ -109,21 +109,21 @@ export default function AdminRecruiterPage() {
       {/* Metric Cards */}
       {stats && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
-          <div className="p-4 bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-xl">
-            <p className="text-xs text-surface-500">Pending Review</p>
+          <div className="p-4 glass-card rounded-xl">
+            <p className="text-xs text-[var(--text-muted)]">Pending Review</p>
             <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">{stats.recruiters?.pending || 0}</p>
           </div>
-          <div className="p-4 bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-xl">
-            <p className="text-xs text-surface-500">Verified Recruiters</p>
+          <div className="p-4 glass-card rounded-xl">
+            <p className="text-xs text-[var(--text-muted)]">Verified Recruiters</p>
             <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{stats.recruiters?.verified || 0}</p>
           </div>
-          <div className="p-4 bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-xl">
-            <p className="text-xs text-surface-500">Currently Online</p>
-            <p className="text-2xl font-bold text-primary-600 dark:text-primary-400 mt-1">{stats.recruiters?.online || 0}</p>
+          <div className="p-4 glass-card rounded-xl">
+            <p className="text-xs text-[var(--text-muted)]">Currently Online</p>
+            <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{stats.recruiters?.online || 0}</p>
           </div>
-          <div className="p-4 bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-xl">
-            <p className="text-xs text-surface-500">Total Platform Users</p>
-            <p className="text-2xl font-bold text-surface-900 dark:text-surface-100 mt-1">{stats.users?.total || 0}</p>
+          <div className="p-4 glass-card rounded-xl">
+            <p className="text-xs text-[var(--text-muted)]">Total Platform Users</p>
+            <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{stats.users?.total || 0}</p>
           </div>
         </div>
       )}
@@ -131,17 +131,17 @@ export default function AdminRecruiterPage() {
       {loading ? (
         <LoadingSpinner size="lg" text="Loading recruiter applications..." />
       ) : recruiters.length === 0 ? (
-        <div className="p-12 text-center bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl">
-          <HiOutlineUser className="text-4xl text-surface-300 mx-auto mb-3" />
-          <h3 className="text-lg font-semibold text-surface-700 dark:text-surface-300">No recruiters found</h3>
-          <p className="text-sm text-surface-400 mt-1">There are no recruiter applications matching status '{statusFilter || 'all'}'.</p>
+        <div className="p-12 text-center glass-card rounded-2xl">
+          <HiOutlineUser className="text-4xl text-[var(--text-muted)] mx-auto mb-3" />
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">No recruiters found</h3>
+          <p className="text-sm text-[var(--text-muted)] mt-1">There are no recruiter applications matching status '{statusFilter || 'all'}'.</p>
         </div>
       ) : (
         <div className="space-y-4">
           {recruiters.map((rec) => (
             <div
               key={rec.id}
-              className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6"
+              className="glass-card rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-6"
             >
               <div className="space-y-2 flex-1">
                 <div className="flex items-center gap-3 flex-wrap">

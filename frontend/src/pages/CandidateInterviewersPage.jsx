@@ -334,16 +334,16 @@ export default function CandidateInterviewersPage() {
   return (
     <div className="space-y-6 pb-12">
       {/* ─── Hero Banner ───────────────────────────────────────────────────── */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-primary-900 via-primary-800 to-indigo-900 text-white p-6 sm:p-8 shadow-xl">
+      <div className="relative overflow-hidden rounded-2xl glass-surface-strong p-6 sm:p-8">
         <div className="relative z-10 max-w-3xl space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-xs font-semibold text-emerald-300 border border-emerald-400/30">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 backdrop-blur-md text-xs font-semibold text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
             <Sparkles className="w-3.5 h-3.5" />
             100% Free Human Mock Interviews • Zero Charges
           </div>
-          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
+          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
             MaVi Expert Interviewers
           </h1>
-          <p className="text-sm sm:text-base text-surface-200 leading-relaxed">
+          <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
             Practice 1-on-1 live technical, architecture, and behavioral mock interviews with verified
             industry engineers, team leads, and hiring managers. Receive authentic feedback and advance your career.
           </p>
@@ -353,8 +353,8 @@ export default function CandidateInterviewersPage() {
               onClick={() => setActiveTab('discover')}
               className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all shadow-sm ${
                 activeTab === 'discover'
-                  ? 'bg-white text-primary-900 shadow-md'
-                  : 'bg-white/10 hover:bg-white/20 text-white'
+                  ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-md'
+                  : 'glass-button'
               }`}
             >
               Browse Interviewers
@@ -363,8 +363,8 @@ export default function CandidateInterviewersPage() {
               onClick={() => setActiveTab('my-bookings')}
               className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all shadow-sm flex items-center gap-2 ${
                 activeTab === 'my-bookings'
-                  ? 'bg-white text-primary-900 shadow-md'
-                  : 'bg-white/10 hover:bg-white/20 text-white'
+                  ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-md'
+                  : 'glass-button'
               }`}
             >
               My Bookings
@@ -376,20 +376,16 @@ export default function CandidateInterviewersPage() {
             </button>
           </div>
         </div>
-
-        {/* Decorative background shapes */}
-        <div className="absolute right-0 top-0 -mt-10 -mr-10 w-96 h-96 bg-primary-500/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute right-32 bottom-0 w-64 h-64 bg-indigo-500/20 rounded-full blur-2xl pointer-events-none" />
       </div>
 
       {/* ─── TAB 1: DISCOVER INTERVIEWERS ──────────────────────────────────── */}
       {activeTab === 'discover' && (
         <div className="space-y-6">
           {/* Search & Filter Toolbar */}
-          <Card className="border border-surface-200 dark:border-surface-800 shadow-sm bg-white dark:bg-surface-900">
+          <Card className="glass-card">
             <CardContent className="p-4 sm:p-6 space-y-4">
               {/* Career Track Filter Switcher */}
-              <div className="flex flex-wrap items-center gap-2 pb-2 border-b border-surface-100 dark:border-surface-800">
+              <div className="flex flex-wrap items-center gap-2 pb-2 border-b border-[var(--glass-border)]">
                 <span className="text-xs font-bold text-surface-500 uppercase tracking-wider mr-1">Career Track:</span>
                 {[
                   { id: 'ALL', label: 'All Tracks' },
@@ -402,8 +398,8 @@ export default function CandidateInterviewersPage() {
                     onClick={() => { setCareerTrack(tr.id); setPage(1); }}
                     className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
                       careerTrack === tr.id
-                        ? 'bg-primary-600 text-white shadow-xs'
-                        : 'bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-400 hover:bg-surface-200 dark:hover:bg-surface-700'
+                        ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-xs'
+                        : 'bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] border border-[var(--glass-border)] hover:bg-[var(--glass-hover)]'
                     }`}
                   >
                     {tr.label}
@@ -420,7 +416,7 @@ export default function CandidateInterviewersPage() {
                     value={search}
                     onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                     placeholder="Search by interviewer name, title, or company..."
-                    className="w-full pl-10 pr-4 py-2 text-sm bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-none transition-all"
+                    className="w-full pl-10 pr-4 input-field !py-2"
                   />
                 </div>
 
@@ -429,7 +425,7 @@ export default function CandidateInterviewersPage() {
                   <select
                     value={selectedType}
                     onChange={(e) => { setSelectedType(e.target.value); setPage(1); }}
-                    className="w-full px-3 py-2 text-sm bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-none transition-all"
+                    className="input-field !py-2"
                   >
                     {INTERVIEW_TYPES.map((t) => (
                       <option key={t} value={t}>{t}</option>
@@ -442,7 +438,7 @@ export default function CandidateInterviewersPage() {
                   <select
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-none transition-all"
+                    className="input-field !py-2"
                   >
                     <option value="rating">Highest Rated</option>
                     <option value="experience">Most Experienced</option>
@@ -464,7 +460,7 @@ export default function CandidateInterviewersPage() {
                     className={`px-3 py-1 rounded-lg text-xs font-medium shrink-0 transition-all ${
                       selectedSkill === sk
                         ? 'bg-primary-600 text-white shadow-xs'
-                        : 'bg-surface-100 dark:bg-surface-800 hover:bg-surface-200 dark:hover:bg-surface-700 text-surface-600 dark:text-surface-300'
+                        : 'bg-[var(--glass-surface-strong)] hover:bg-[var(--glass-hover)] text-[var(--text-secondary)]'
                     }`}
                   >
                     {sk}
@@ -478,11 +474,11 @@ export default function CandidateInterviewersPage() {
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {[1, 2, 3, 4, 5, 6].map((i) => (
-                <div key={i} className="h-64 rounded-2xl bg-surface-100 dark:bg-surface-800 animate-pulse border border-surface-200 dark:border-surface-700" />
+                <div key={i} className="h-64 rounded-2xl bg-[var(--glass-hover)] animate-pulse border border-[var(--glass-border)]" />
               ))}
             </div>
           ) : interviewers.length === 0 ? (
-            <div className="text-center py-16 bg-white dark:bg-surface-900 rounded-2xl border border-surface-200 dark:border-surface-800 p-8 space-y-4">
+            <div className="text-center py-16 glass-card p-8 space-y-4">
               <div className="w-16 h-16 rounded-full bg-primary-50 dark:bg-primary-900/30 text-primary-600 flex items-center justify-center mx-auto">
                 <UserCheck className="w-8 h-8" />
               </div>
@@ -510,7 +506,7 @@ export default function CandidateInterviewersPage() {
               {interviewers.map((intv) => (
                 <Card
                   key={intv.id}
-                  className="flex flex-col justify-between hover:shadow-lg transition-all duration-200 border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 rounded-2xl overflow-hidden group"
+                  className="flex flex-col justify-between glass-card-hover overflow-hidden group"
                 >
                   <CardContent className="p-6 space-y-4">
                     {/* Header: Avatar, Name, Verification, Badge */}
@@ -563,7 +559,7 @@ export default function CandidateInterviewersPage() {
                       {intv.skills.slice(0, 4).map((sk) => (
                         <span
                           key={sk.skillName}
-                          className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300 border border-surface-200/60 dark:border-surface-700"
+                          className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] border border-[var(--glass-border)]"
                         >
                           {sk.skillName}
                         </span>
@@ -576,7 +572,7 @@ export default function CandidateInterviewersPage() {
                     </div>
 
                     {/* Rating & Availability Status */}
-                    <div className="pt-2 border-t border-surface-100 dark:border-surface-800 flex items-center justify-between text-xs">
+                    <div className="pt-2 border-t border-[var(--glass-border)] flex items-center justify-between text-xs">
                       <div className="flex items-center gap-1.5">
                         <div className="flex items-center text-amber-500 font-bold">
                           <Star className="w-3.5 h-3.5 fill-amber-400 mr-0.5" />
@@ -601,10 +597,10 @@ export default function CandidateInterviewersPage() {
                   </CardContent>
 
                   {/* Card Actions */}
-                  <div className="p-4 bg-surface-50/70 dark:bg-surface-800/40 border-t border-surface-100 dark:border-surface-800 grid grid-cols-2 gap-2">
+                  <div className="p-4 bg-[var(--glass-surface-subtle)] border-t border-[var(--glass-border)] grid grid-cols-2 gap-2">
                     <button
                       onClick={() => handleViewProfile(intv)}
-                      className="w-full py-2 px-3 text-xs font-semibold rounded-xl border border-surface-200 dark:border-surface-700 hover:bg-surface-100 dark:hover:bg-surface-800 text-surface-700 dark:text-surface-200 transition-all text-center"
+                      className="glass-button w-full py-2 px-3 text-xs font-semibold rounded-xl text-center"
                     >
                       View Profile
                     </button>
@@ -663,11 +659,11 @@ export default function CandidateInterviewersPage() {
           {loadingBookings ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="h-24 rounded-2xl bg-surface-100 dark:bg-surface-800 animate-pulse border border-surface-200 dark:border-surface-700" />
+                <div key={i} className="h-24 rounded-2xl bg-[var(--glass-hover)] animate-pulse border border-[var(--glass-border)]" />
               ))}
             </div>
           ) : myBookings.length === 0 ? (
-            <div className="text-center py-16 bg-white dark:bg-surface-900 rounded-2xl border border-surface-200 dark:border-surface-800 p-8 space-y-4">
+            <div className="text-center py-16 glass-card p-8 space-y-4">
               <div className="w-16 h-16 rounded-full bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 flex items-center justify-center mx-auto">
                 <Calendar className="w-8 h-8" />
               </div>
@@ -686,7 +682,7 @@ export default function CandidateInterviewersPage() {
               {myBookings.map((bk) => (
                 <Card
                   key={bk.id}
-                  className="border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 rounded-2xl overflow-hidden hover:shadow-md transition-all"
+                  className="glass-card-hover overflow-hidden"
                 >
                   <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     {/* Left: Interviewer Avatar & Details */}
@@ -775,13 +771,13 @@ export default function CandidateInterviewersPage() {
                   {/* Reschedule Proposal Banner */}
                   {bk.status === 'reschedule_requested' && bk.reschedule && (
                     <div className="px-5 pb-4 pt-0">
-                      <div className="p-3.5 rounded-xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-xs space-y-2">
-                        <div className="font-semibold text-purple-900 dark:text-purple-200 flex items-center gap-1.5">
-                          <Clock className="w-4 h-4 text-purple-600 shrink-0" />
+                      <div className="p-3.5 rounded-xl bg-[var(--glass-hover)] border border-[var(--glass-border-strong)] text-xs space-y-2">
+                        <div className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+                          <Clock className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
                           <span>Proposed New Schedule: <strong>{bk.reschedule.proposedDate}</strong> at <strong>{bk.reschedule.proposedStartTime} - {bk.reschedule.proposedEndTime}</strong></span>
                         </div>
                         {bk.reschedule.notes && (
-                          <p className="text-purple-700 dark:text-purple-300 italic">Notes: "{bk.reschedule.notes}"</p>
+                          <p className="text-[var(--text-secondary)] italic">Notes: "{bk.reschedule.notes}"</p>
                         )}
                         {bk.reschedule.requestedBy !== user?.id ? (
                           <div className="flex items-center gap-2 pt-1">
@@ -799,7 +795,7 @@ export default function CandidateInterviewersPage() {
                             </button>
                           </div>
                         ) : (
-                          <div className="text-xs text-purple-600 dark:text-purple-400 font-medium">
+                          <div className="text-xs text-[var(--text-secondary)] font-medium">
                             You proposed this reschedule. Waiting for interviewer response.
                           </div>
                         )}
@@ -1101,7 +1097,7 @@ export default function CandidateInterviewersPage() {
                 value={prepNotes}
                 onChange={(e) => setPrepNotes(e.target.value)}
                 placeholder="Target company, specific topics you want to practice, or resume link..."
-                className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-none"
+                className="input-field !py-2 !text-xs"
               />
             </div>
 
@@ -1147,7 +1143,7 @@ export default function CandidateInterviewersPage() {
                 min={new Date().toISOString().split('T')[0]}
                 value={candidateRescheduleData.proposedDate}
                 onChange={(e) => setCandidateRescheduleData({ ...candidateRescheduleData, proposedDate: e.target.value })}
-                className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-none"
+                className="input-field !py-2 !text-xs"
               />
             </div>
 
@@ -1161,7 +1157,7 @@ export default function CandidateInterviewersPage() {
                   required
                   value={candidateRescheduleData.proposedStartTime.substring(0, 5)}
                   onChange={(e) => setCandidateRescheduleData({ ...candidateRescheduleData, proposedStartTime: `${e.target.value}:00` })}
-                  className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-none"
+                  className="input-field !py-2 !text-xs"
                 />
               </div>
               <div className="space-y-1">
@@ -1173,7 +1169,7 @@ export default function CandidateInterviewersPage() {
                   required
                   value={candidateRescheduleData.proposedEndTime.substring(0, 5)}
                   onChange={(e) => setCandidateRescheduleData({ ...candidateRescheduleData, proposedEndTime: `${e.target.value}:00` })}
-                  className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-none"
+                  className="input-field !py-2 !text-xs"
                 />
               </div>
             </div>
@@ -1187,7 +1183,7 @@ export default function CandidateInterviewersPage() {
                 value={candidateRescheduleData.notes}
                 onChange={(e) => setCandidateRescheduleData({ ...candidateRescheduleData, notes: e.target.value })}
                 placeholder="E.g., exam conflict, college lab scheduled at original time..."
-                className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-none"
+                className="input-field !py-2 !text-xs"
               />
             </div>
 
@@ -1254,7 +1250,7 @@ export default function CandidateInterviewersPage() {
                 value={reviewText}
                 onChange={(e) => setReviewText(e.target.value)}
                 placeholder="What did you learn? How helpful was the interviewer's technical feedback?"
-                className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-none"
+                className="input-field !py-2 !text-xs"
               />
             </div>
 
@@ -1277,9 +1273,9 @@ function StatusBadge({ status }) {
   const map = {
     pending: { label: 'Requested', bg: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300' },
     accepted: { label: 'Confirmed', bg: 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300' },
-    in_progress: { label: 'In Progress', bg: 'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-950/60 dark:text-blue-300 animate-pulse' },
-    completed: { label: 'Completed', bg: 'bg-surface-100 text-surface-800 border-surface-300 dark:bg-surface-800 dark:text-surface-300' },
-    reschedule_requested: { label: 'Reschedule Proposed', bg: 'bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-950/60 dark:text-purple-300' },
+    in_progress: { label: 'In Progress', bg: 'bg-[var(--glass-hover)] text-[var(--text-primary)] border-[var(--glass-border-strong)] animate-pulse' },
+    completed: { label: 'Completed', bg: 'bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] border-[var(--glass-border)]' },
+    reschedule_requested: { label: 'Reschedule Proposed', bg: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25' },
     rejected: { label: 'Declined', bg: 'bg-red-100 text-red-800 border-red-300 dark:bg-red-950/60 dark:text-red-300' },
     no_show: { label: 'No Show', bg: 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300' },
     cancelled: { label: 'Cancelled', bg: 'bg-surface-100 text-surface-500 border-surface-200 dark:bg-surface-800 dark:text-surface-400' },

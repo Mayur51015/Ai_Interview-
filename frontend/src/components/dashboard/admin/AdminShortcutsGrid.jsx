@@ -69,7 +69,7 @@ export default function AdminShortcutsGrid() {
 
   return (
     <div className="space-y-3">
-      <h2 className="text-base font-bold text-[#172033] dark:text-white tracking-tight">
+      <h2 className="text-base font-bold text-[var(--text-primary)] tracking-tight">
         Administrative Command Center
       </h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -79,28 +79,28 @@ export default function AdminShortcutsGrid() {
             <Link
               key={i}
               to={sc.link}
-              className="p-4 rounded-2xl border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 hover:border-[#2563EB]/50 hover:shadow-xs transition-all flex flex-col justify-between group space-y-3"
+              className="glass-card-hover p-4 flex flex-col justify-between group space-y-3"
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-[#2563EB] flex items-center justify-center shadow-2xs group-hover:bg-[#2563EB] group-hover:text-white transition-colors">
+                  <div className="w-8 h-8 rounded-xl bg-[var(--glass-hover)] border border-[var(--glass-border)] text-[var(--text-primary)] flex items-center justify-center shadow-2xs group-hover:bg-[var(--btn-primary-bg)] group-hover:text-[var(--btn-primary-text)] transition-colors">
                     <Icon className="w-4 h-4" />
                   </div>
-                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-surface-100 dark:bg-surface-800 text-[#64748B] dark:text-surface-300">
+                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[var(--glass-surface)] border border-[var(--glass-border)] text-[var(--text-muted)]">
                     {sc.badge}
                   </span>
                 </div>
                 <div>
-                  <h3 className="text-xs font-bold text-[#172033] dark:text-white group-hover:text-[#2563EB] transition-colors">
+                  <h3 className="text-xs font-bold text-[var(--text-primary)] transition-colors">
                     {sc.title}
                   </h3>
-                  <p className="text-[11px] text-[#64748B] dark:text-surface-400 mt-0.5 leading-relaxed">
+                  <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-relaxed">
                     {sc.description}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1 text-[11px] font-semibold text-[#2563EB] pt-1">
+              <div className="flex items-center gap-1 text-[11px] font-semibold text-[var(--text-primary)] pt-1">
                 <span>Manage</span>
                 <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
               </div>

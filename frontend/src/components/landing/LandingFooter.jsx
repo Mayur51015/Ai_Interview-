@@ -49,7 +49,7 @@ export default function LandingFooter({ logo, isAuthenticated }) {
   ];
 
   return (
-    <footer className="bg-white border-t border-surface-200 text-[#475569]">
+    <footer className="bg-[var(--bg-primary)] border-t border-[var(--glass-border)] text-[var(--text-secondary)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
           {/* Brand Column */}
@@ -57,16 +57,16 @@ export default function LandingFooter({ logo, isAuthenticated }) {
             <div className="flex items-center gap-2.5">
               {logo}
               <div>
-                <p className="font-display text-base font-bold text-[#172033] tracking-tight">
+                <p className="font-display text-base font-bold text-[var(--text-primary)] tracking-tight">
                   MaVi AI Interview
                 </p>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#2563EB]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                   Career Intelligence Platform
                 </p>
               </div>
             </div>
 
-            <p className="text-sm text-[#475569] leading-relaxed max-w-sm">
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-sm">
               Prepare Smarter. Practice Better. Get Interview-Ready. Structured AI and expert-guided interview preparation for freshers and experienced professionals.
             </p>
 
@@ -77,7 +77,7 @@ export default function LandingFooter({ logo, isAuthenticated }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="MaVi AI Interview on GitHub"
-                className="w-9 h-9 rounded-lg border border-surface-200 bg-[#F8FAFC] hover:bg-white hover:border-[#2563EB]/40 text-[#475569] hover:text-[#1E3A5F] flex items-center justify-center transition-colors"
+                className="w-9 h-9 rounded-lg border border-[var(--glass-border)] bg-[var(--glass-surface)] hover:bg-[var(--glass-hover)] hover:border-[var(--glass-border-strong)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors"
               >
                 <RiGithubFill className="w-4 h-4" />
               </a>
@@ -85,7 +85,7 @@ export default function LandingFooter({ logo, isAuthenticated }) {
                 type="button"
                 onClick={() => setActiveDocKey('contact')}
                 aria-label="Connect via LinkedIn / Platform Contact"
-                className="w-9 h-9 rounded-lg border border-surface-200 bg-[#F8FAFC] hover:bg-white hover:border-[#2563EB]/40 text-[#475569] hover:text-[#1E3A5F] flex items-center justify-center transition-colors"
+                className="w-9 h-9 rounded-lg border border-[var(--glass-border)] bg-[var(--glass-surface)] hover:bg-[var(--glass-hover)] hover:border-[var(--glass-border-strong)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors"
               >
                 <RiLinkedinFill className="w-4 h-4" />
               </button>
@@ -93,7 +93,7 @@ export default function LandingFooter({ logo, isAuthenticated }) {
                 type="button"
                 onClick={() => setActiveDocKey('contact')}
                 aria-label="Connect via X / Platform Updates"
-                className="w-9 h-9 rounded-lg border border-surface-200 bg-[#F8FAFC] hover:bg-white hover:border-[#2563EB]/40 text-[#475569] hover:text-[#1E3A5F] flex items-center justify-center transition-colors"
+                className="w-9 h-9 rounded-lg border border-[var(--glass-border)] bg-[var(--glass-surface)] hover:bg-[var(--glass-hover)] hover:border-[var(--glass-border-strong)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors"
               >
                 <RiTwitterXLine className="w-4 h-4" />
               </button>
@@ -101,7 +101,7 @@ export default function LandingFooter({ logo, isAuthenticated }) {
                 type="button"
                 onClick={() => setActiveDocKey('contact')}
                 aria-label="Contact MaVi AI Interview"
-                className="w-9 h-9 rounded-lg border border-surface-200 bg-[#F8FAFC] hover:bg-white hover:border-[#2563EB]/40 text-[#475569] hover:text-[#1E3A5F] flex items-center justify-center transition-colors"
+                className="w-9 h-9 rounded-lg border border-[var(--glass-border)] bg-[var(--glass-surface)] hover:bg-[var(--glass-hover)] hover:border-[var(--glass-border-strong)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors"
               >
                 <Mail className="w-4 h-4" />
               </button>
@@ -109,7 +109,7 @@ export default function LandingFooter({ logo, isAuthenticated }) {
                 href="#product"
                 onClick={scrollToSection('product')}
                 aria-label="MaVi Platform Overview"
-                className="w-9 h-9 rounded-lg border border-surface-200 bg-[#F8FAFC] hover:bg-white hover:border-[#2563EB]/40 text-[#475569] hover:text-[#1E3A5F] flex items-center justify-center transition-colors"
+                className="w-9 h-9 rounded-lg border border-[var(--glass-border)] bg-[var(--glass-surface)] hover:bg-[var(--glass-hover)] hover:border-[var(--glass-border-strong)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors"
               >
                 <Globe className="w-4 h-4" />
               </a>
@@ -118,7 +118,7 @@ export default function LandingFooter({ logo, isAuthenticated }) {
 
           {/* Product Column */}
           <div className="md:col-span-3 space-y-3.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#172033]">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
               Product
             </h3>
             <ul className="space-y-2.5 text-sm">
@@ -126,7 +126,7 @@ export default function LandingFooter({ logo, isAuthenticated }) {
                 <li key={item.label}>
                   <Link
                     to={item.to}
-                    className="hover:text-[#2563EB] transition-colors"
+                    className="hover:text-[var(--text-primary)] transition-colors"
                   >
                     {item.label}
                   </Link>
@@ -137,7 +137,7 @@ export default function LandingFooter({ logo, isAuthenticated }) {
 
           {/* About Column */}
           <div className="md:col-span-2 space-y-3.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#172033]">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
               About
             </h3>
             <ul className="space-y-2.5 text-sm">
@@ -146,7 +146,7 @@ export default function LandingFooter({ logo, isAuthenticated }) {
                   <a
                     href={item.href}
                     onClick={scrollToSection(item.id)}
-                    className="hover:text-[#2563EB] transition-colors"
+                    className="hover:text-[var(--text-primary)] transition-colors"
                   >
                     {item.label}
                   </a>
@@ -157,7 +157,7 @@ export default function LandingFooter({ logo, isAuthenticated }) {
 
           {/* Resources & Legal Column */}
           <div className="md:col-span-2 space-y-3.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#172033]">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
               Legal & Support
             </h3>
             <ul className="space-y-2.5 text-sm">
@@ -165,7 +165,7 @@ export default function LandingFooter({ logo, isAuthenticated }) {
                 <button
                   type="button"
                   onClick={() => setActiveDocKey('contact')}
-                  className="hover:text-[#2563EB] transition-colors text-left"
+                  className="hover:text-[var(--text-primary)] transition-colors text-left"
                 >
                   Contact
                 </button>
@@ -174,7 +174,7 @@ export default function LandingFooter({ logo, isAuthenticated }) {
                 <button
                   type="button"
                   onClick={() => setActiveDocKey('privacy')}
-                  className="hover:text-[#2563EB] transition-colors text-left"
+                  className="hover:text-[var(--text-primary)] transition-colors text-left"
                 >
                   Privacy Policy
                 </button>
@@ -183,18 +183,18 @@ export default function LandingFooter({ logo, isAuthenticated }) {
                 <button
                   type="button"
                   onClick={() => setActiveDocKey('terms')}
-                  className="hover:text-[#2563EB] transition-colors text-left"
+                  className="hover:text-[var(--text-primary)] transition-colors text-left"
                 >
                   Terms
                 </button>
               </li>
               <li>
-                <Link to="/login" className="hover:text-[#2563EB] transition-colors">
+                <Link to="/login" className="hover:text-[var(--text-primary)] transition-colors">
                   Sign In
                 </Link>
               </li>
               <li>
-                <Link to="/register" className="hover:text-[#2563EB] transition-colors">
+                <Link to="/register" className="hover:text-[var(--text-primary)] transition-colors">
                   Get Started
                 </Link>
               </li>
@@ -203,7 +203,7 @@ export default function LandingFooter({ logo, isAuthenticated }) {
         </div>
 
         {/* Bottom Copyright Row */}
-        <div className="mt-12 pt-6 border-t border-surface-200 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#64748B]">
+        <div className="mt-12 pt-6 border-t border-[var(--glass-border)] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[var(--text-muted)]">
           <p>
             © {new Date().getFullYear()} MaVi AI Interview. All rights reserved.
           </p>
@@ -211,21 +211,21 @@ export default function LandingFooter({ logo, isAuthenticated }) {
             <button
               type="button"
               onClick={() => setActiveDocKey('privacy')}
-              className="hover:text-[#172033] transition-colors"
+              className="hover:text-[var(--text-primary)] transition-colors"
             >
               Privacy Policy
             </button>
             <button
               type="button"
               onClick={() => setActiveDocKey('terms')}
-              className="hover:text-[#172033] transition-colors"
+              className="hover:text-[var(--text-primary)] transition-colors"
             >
               Terms
             </button>
             <button
               type="button"
               onClick={() => setActiveDocKey('contact')}
-              className="hover:text-[#172033] transition-colors"
+              className="hover:text-[var(--text-primary)] transition-colors"
             >
               Contact
             </button>
@@ -239,41 +239,41 @@ export default function LandingFooter({ logo, isAuthenticated }) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="landing-legal-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/45 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-md"
           onClick={() => setActiveDocKey(null)}
         >
           <div
-            className="w-full max-w-lg rounded-2xl bg-white border border-surface-200 shadow-lg p-6 sm:p-7 space-y-4"
+            className="w-full max-w-lg glass-card p-6 sm:p-7 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-4 border-b border-surface-100 pb-4">
+            <div className="flex items-start justify-between gap-4 border-b border-[var(--glass-border)] pb-4">
               <div>
-                <h4 id="landing-legal-modal-title" className="font-display text-lg font-bold text-[#172033]">
+                <h4 id="landing-legal-modal-title" className="font-display text-lg font-bold text-[var(--text-primary)]">
                   {activeDoc.title}
                 </h4>
-                <p className="text-xs text-[#64748B] mt-0.5">{activeDoc.subtitle}</p>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">{activeDoc.subtitle}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveDocKey(null)}
                 aria-label="Close modal"
-                className="p-1.5 rounded-lg text-[#64748B] hover:text-[#172033] hover:bg-surface-100 transition-colors"
+                className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-hover)] transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-3 text-sm text-[#475569] leading-relaxed">
+            <div className="space-y-3 text-sm text-[var(--text-secondary)] leading-relaxed">
               {activeDoc.body.map((paragraph) => (
                 <p key={paragraph}>{paragraph}</p>
               ))}
             </div>
 
-            <div className="pt-3 border-t border-surface-100 flex items-center justify-end gap-2">
+            <div className="pt-3 border-t border-[var(--glass-border)] flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setActiveDocKey(null)}
-                className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#1E3A5F] hover:bg-[#172E4C] text-white transition-colors"
+                className="btn-primary px-4 py-2 rounded-lg text-xs font-semibold"
               >
                 Close
               </button>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 import MaViLogo from '../common/MaViLogo';
+import ThemeToggle from '../common/ThemeToggle';
 import {
   LayoutDashboard,
   FileText,
@@ -13,7 +14,6 @@ import {
   Compass,
   Users,
   ChevronLeft,
-  ChevronRight,
   LogOut,
   Settings,
   Camera,
@@ -28,14 +28,10 @@ import { useAuth } from '../../context/AuthContext';
 import AvatarModal from '../common/AvatarModal';
 
 /**
- * Enterprise Left Sidebar Navigation
+ * Obsidian Glass Left Sidebar Navigation
  * Sole primary navigation system for authenticated layouts.
- * Supports:
- * - 3 Canonical Roles: CANDIDATE, RECRUITER, ADMIN
- * - Expanded (250px) and Collapsed (72px) modes
- * - Active route styling, badges, and floating tooltips
- * - Mobile slide-out drawer
- * - Persistent footer with avatar upload, settings, and sign out
+ * Features translucent glass styling, collapsible desktop dock (72px / 248px),
+ * mobile slide-out drawer, theme switcher, and persistent profile footer.
  */
 export default function Sidebar({
   isCollapsed,
@@ -53,7 +49,6 @@ export default function Sidebar({
     navigate('/login');
   };
 
-  // Resolve the active role strictly to one of the 3 supported roles
   const userRoles = (user?.roles || [user?.role || 'Candidate']).map((r) =>
     typeof r === 'string' ? r.toLowerCase() : ''
   );
@@ -65,7 +60,6 @@ export default function Sidebar({
     activeRole = 'RECRUITER';
   }
 
-  // 1. Candidate Navigation
   const candidateNav = [
     { label: 'Dashboard', path: '/fresher/dashboard', icon: LayoutDashboard },
     { label: 'Expert Interviewers', path: '/candidate/interviewers', icon: Award, badge: 'Free' },
@@ -77,7 +71,6 @@ export default function Sidebar({
     { label: 'Community', path: '/community', icon: MessageSquare },
   ];
 
-  // 2. Recruiter Navigation
   const recruiterNav = [
     { label: 'Recruiter Dashboard', path: '/recruiter/dashboard', icon: LayoutDashboard },
     { label: 'Interviewer Workspace', path: '/interviewer/dashboard', icon: Award },
@@ -88,7 +81,6 @@ export default function Sidebar({
     { label: 'Candidate Community', path: '/community', icon: MessageSquare },
   ];
 
-  // 3. Admin Navigation
   const adminNav = [
     { label: 'Control Center', path: '/admin/dashboard', icon: LayoutDashboard },
     { label: 'User Directory', path: '/admin/users', icon: Users },
@@ -113,11 +105,13 @@ export default function Sidebar({
   const initial = displayName.charAt(0).toUpperCase();
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-white dark:bg-surface-900 border-r border-surface-200 dark:border-surface-800 select-none">
+    <div className="flex flex-col h-full glass-surface-strong md:rounded-2xl overflow-hidden select-none">
       {/* Brand Header */}
-      <div className={`h-16 border-b border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 shrink-0 flex items-center ${
-        isCollapsed ? 'justify-center px-2' : 'justify-between px-3.5'
-      }`}>
+      <div
+        className={`h-16 border-b border-[var(--glass-border)] shrink-0 flex items-center ${
+          isCollapsed ? 'justify-center px-2' : 'justify-between px-3.5'
+        }`}
+      >
         {!isCollapsed ? (
           <>
             <Link
@@ -134,12 +128,11 @@ export default function Sidebar({
             </Link>
 
             <div className="flex items-center gap-1">
-              {/* Desktop Collapse Toggle */}
               {setIsCollapsed && (
                 <button
                   type="button"
                   onClick={() => setIsCollapsed(true)}
-                  className="hidden md:flex p-1.5 rounded-lg text-[#64748B] hover:text-[#172033] dark:hover:text-white hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+                  className="hidden md:flex p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-hover)] transition-colors"
                   title="Collapse sidebar"
                   aria-label="Collapse sidebar"
                 >
@@ -147,12 +140,11 @@ export default function Sidebar({
                 </button>
               )}
 
-              {/* Mobile Close Drawer Button */}
               {setMobileOpen && (
                 <button
                   type="button"
                   onClick={() => setMobileOpen(false)}
-                  className="md:hidden p-1.5 rounded-lg text-surface-400 hover:text-surface-700 dark:hover:text-surface-200 hover:bg-surface-100 transition-colors"
+                  className="md:hidden p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-hover)] transition-colors"
                   aria-label="Close sidebar drawer"
                 >
                   <X className="w-5 h-5" />
@@ -164,7 +156,7 @@ export default function Sidebar({
           <button
             type="button"
             onClick={() => setIsCollapsed(false)}
-            className="w-10 h-10 rounded-xl flex items-center justify-center shadow-2xs hover:bg-surface-100 dark:hover:bg-surface-800 transition-all p-1"
+            className="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-[var(--glass-hover)] transition-all p-1"
             title="Expand sidebar"
             aria-label="Expand sidebar"
           >
@@ -179,32 +171,18 @@ export default function Sidebar({
 
       {/* Role Indicator Banner */}
       {!isCollapsed ? (
-        <div className="px-4 py-2.5 bg-surface-50 dark:bg-surface-800/60 border-b border-surface-200 dark:border-surface-800/80 shrink-0 flex items-center justify-between">
-          <span className="text-[10px] uppercase font-bold tracking-wider text-[#64748B] dark:text-surface-400">
-            Role Portal
+        <div className="px-4 py-2.5 glass-surface-subtle border-b border-[var(--glass-border)] shrink-0 flex items-center justify-between">
+          <span className="text-[10px] uppercase font-bold tracking-wider text-[var(--text-muted)]">
+            Workspace
           </span>
-          <span
-            className={`px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase ${
-              activeRole === 'ADMIN'
-                ? 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300'
-                : activeRole === 'RECRUITER'
-                ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
-                : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-            }`}
-          >
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border)]">
             {activeRole}
           </span>
         </div>
       ) : (
-        <div className="py-2 flex justify-center border-b border-surface-200 dark:border-surface-800/80 shrink-0">
+        <div className="py-2 flex justify-center border-b border-[var(--glass-border)] shrink-0">
           <div
-            className={`w-2.5 h-2.5 rounded-full ${
-              activeRole === 'ADMIN'
-                ? 'bg-purple-600'
-                : activeRole === 'RECRUITER'
-                ? 'bg-blue-600'
-                : 'bg-emerald-600'
-            }`}
+            className="w-2.5 h-2.5 rounded-full bg-[var(--text-primary)] opacity-80"
             title={`Active Role: ${activeRole}`}
           />
         </div>
@@ -222,8 +200,8 @@ export default function Sidebar({
               className={({ isActive }) =>
                 `group relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-all duration-150 ${
                   isActive
-                    ? 'bg-[#1E3A5F]/10 dark:bg-primary-950/50 text-[#1E3A5F] dark:text-white font-semibold border-l-4 border-[#2563EB] shadow-2xs'
-                    : 'text-[#64748B] dark:text-surface-400 hover:text-[#172033] dark:hover:text-white hover:bg-surface-100 dark:hover:bg-surface-800'
+                    ? 'bg-[var(--glass-hover)] text-[var(--text-primary)] font-semibold border border-[var(--glass-border-strong)] shadow-2xs'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-hover)] border border-transparent'
                 } ${isCollapsed ? 'justify-center px-0' : ''}`
               }
             >
@@ -234,18 +212,18 @@ export default function Sidebar({
               )}
 
               {!isCollapsed && item.badge && (
-                <span className="px-1.5 py-0.5 text-[9px] font-bold uppercase rounded tracking-wider bg-[#2563EB]/10 text-[#2563EB] dark:bg-blue-950/60 dark:text-blue-300">
+                <span className="px-1.5 py-0.5 text-[9px] font-bold uppercase rounded-full tracking-wider bg-[var(--glass-surface-subtle)] text-[var(--text-secondary)] border border-[var(--glass-border)]">
                   {item.badge}
                 </span>
               )}
 
               {/* Tooltip for Collapsed Sidebar */}
               {isCollapsed && (
-                <div className="fixed left-[76px] hidden group-hover:flex items-center z-50 pointer-events-none">
-                  <div className="px-3 py-1.5 text-xs font-semibold text-white bg-[#102033] rounded-lg shadow-xl whitespace-nowrap border border-slate-700/50 flex items-center gap-2">
+                <div className="fixed left-[92px] hidden group-hover:flex items-center z-50 pointer-events-none">
+                  <div className="px-3 py-1.5 text-xs font-semibold glass-surface-strong text-[var(--text-primary)] rounded-xl whitespace-nowrap flex items-center gap-2">
                     <span>{item.label}</span>
                     {item.badge && (
-                      <span className="px-1.5 py-0.2 text-[9px] font-bold uppercase rounded bg-[#2563EB] text-white">
+                      <span className="px-1.5 py-0.2 text-[9px] font-bold uppercase rounded-full bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]">
                         {item.badge}
                       </span>
                     )}
@@ -257,56 +235,58 @@ export default function Sidebar({
         })}
       </nav>
 
+      {/* Theme Switcher Row */}
+      <div className={`px-3 py-2 border-t border-[var(--glass-border)] shrink-0 flex ${isCollapsed ? 'justify-center' : 'justify-center'}`}>
+        <ThemeToggle variant={isCollapsed ? 'icon' : 'segmented'} />
+      </div>
+
       {/* User Footer Profile & Settings */}
       {!isCollapsed ? (
-        <div className="p-3 border-t border-surface-200 dark:border-surface-800 bg-surface-50/70 dark:bg-surface-800/40 shrink-0">
+        <div className="p-3 border-t border-[var(--glass-border)] glass-surface-subtle shrink-0">
           <div className="flex items-center justify-between gap-2.5">
-            {/* Clickable Avatar to change picture */}
             <div className="relative group shrink-0">
               <button
                 type="button"
                 onClick={() => setAvatarModalOpen(true)}
-                className="relative block rounded-xl overflow-hidden focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                className="relative block rounded-xl overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-current/30"
                 title="Change profile picture"
               >
                 {displayAvatar ? (
                   <img
                     src={displayAvatar}
                     alt={displayName}
-                    className="w-9 h-9 rounded-xl object-cover border border-surface-200 shrink-0 shadow-xs group-hover:opacity-85 transition-opacity"
+                    className="w-9 h-9 rounded-xl object-cover border border-[var(--glass-border)] shrink-0 group-hover:opacity-85 transition-opacity"
                   />
                 ) : (
-                  <div className="w-9 h-9 rounded-xl bg-[#1E3A5F] text-white flex items-center justify-center font-bold text-xs shrink-0 uppercase shadow-xs">
+                  <div className="w-9 h-9 rounded-xl bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] flex items-center justify-center font-bold text-xs shrink-0 uppercase">
                     {initial}
                   </div>
                 )}
-                <span className="absolute inset-0 bg-black/40 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                <span className="absolute inset-0 bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                   <Camera className="w-3 h-3" />
                 </span>
               </button>
             </div>
 
-            {/* User Details with direct link to /profile */}
             <Link
               to="/profile"
               onClick={() => setMobileOpen && setMobileOpen(false)}
               className="min-w-0 flex-1 group/user"
               title="View & Edit Profile"
             >
-              <p className="text-xs font-semibold text-[#172033] dark:text-white truncate group-hover/user:text-[#2563EB] transition-colors">
+              <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
                 {displayName}
               </p>
-              <p className="text-[11px] text-[#64748B] dark:text-surface-400 truncate">
+              <p className="text-[11px] text-[var(--text-muted)] truncate">
                 {displayEmail}
               </p>
             </Link>
 
-            {/* Action Icons: Settings & Logout */}
             <div className="flex items-center gap-1 shrink-0">
               <Link
                 to="/settings"
                 onClick={() => setMobileOpen && setMobileOpen(false)}
-                className="p-1.5 text-[#64748B] hover:text-[#2563EB] dark:hover:text-blue-400 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-700 transition-colors"
+                className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-lg hover:bg-[var(--glass-hover)] transition-colors"
                 title="Account Settings"
                 aria-label="Account Settings"
               >
@@ -316,7 +296,7 @@ export default function Sidebar({
               <button
                 type="button"
                 onClick={handleLogout}
-                className="p-1.5 text-[#64748B] hover:text-[#DC2626] dark:hover:text-red-400 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-700 transition-colors"
+                className="p-1.5 text-[var(--text-muted)] hover:text-red-500 rounded-lg hover:bg-[var(--glass-hover)] transition-colors"
                 title="Sign Out"
                 aria-label="Sign Out"
               >
@@ -326,27 +306,27 @@ export default function Sidebar({
           </div>
         </div>
       ) : (
-        <div className="p-2 border-t border-surface-200 dark:border-surface-800 bg-surface-50/70 dark:bg-surface-800/40 shrink-0 flex flex-col items-center gap-2">
+        <div className="p-2 border-t border-[var(--glass-border)] glass-surface-subtle shrink-0 flex flex-col items-center gap-2">
           <div className="relative group">
             <Link
               to="/profile"
               className="block"
-              title={`${displayName} (${activeRole}) - Settings`}
+              title={`${displayName} (${activeRole})`}
             >
               {displayAvatar ? (
                 <img
                   src={displayAvatar}
                   alt={displayName}
-                  className="w-8 h-8 rounded-xl object-cover border border-surface-200 shadow-xs hover:ring-2 hover:ring-[#2563EB] transition-all"
+                  className="w-8 h-8 rounded-xl object-cover border border-[var(--glass-border)] hover:ring-2 hover:ring-current/30 transition-all"
                 />
               ) : (
-                <div className="w-8 h-8 rounded-xl bg-[#1E3A5F] text-white flex items-center justify-center font-bold text-xs uppercase shadow-xs hover:ring-2 hover:ring-[#2563EB] transition-all">
+                <div className="w-8 h-8 rounded-xl bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] flex items-center justify-center font-bold text-xs uppercase">
                   {initial}
                 </div>
               )}
             </Link>
-            <div className="fixed left-[76px] hidden group-hover:flex items-center z-50 pointer-events-none">
-              <div className="px-3 py-1.5 text-xs font-semibold text-white bg-[#102033] rounded-lg shadow-xl whitespace-nowrap border border-slate-700/50">
+            <div className="fixed left-[92px] hidden group-hover:flex items-center z-50 pointer-events-none">
+              <div className="px-3 py-1.5 text-xs font-semibold glass-surface-strong text-[var(--text-primary)] rounded-xl whitespace-nowrap">
                 {displayName} ({activeRole})
               </div>
             </div>
@@ -355,21 +335,15 @@ export default function Sidebar({
           <button
             type="button"
             onClick={handleLogout}
-            className="p-1.5 text-[#64748B] hover:text-[#DC2626] rounded-lg hover:bg-surface-100 transition-colors group relative"
+            className="p-1.5 text-[var(--text-muted)] hover:text-red-500 rounded-lg hover:bg-[var(--glass-hover)] transition-colors group relative"
             title="Sign Out"
             aria-label="Sign Out"
           >
             <LogOut className="w-4 h-4" />
-            <div className="fixed left-[76px] hidden group-hover:flex items-center z-50 pointer-events-none">
-              <div className="px-2.5 py-1 text-xs font-semibold text-white bg-rose-900 rounded-md shadow-xl whitespace-nowrap">
-                Sign Out
-              </div>
-            </div>
           </button>
         </div>
       )}
 
-      {/* Profile Picture Change Modal */}
       <AvatarModal
         isOpen={avatarModalOpen}
         onClose={() => setAvatarModalOpen(false)}
@@ -379,10 +353,10 @@ export default function Sidebar({
 
   return (
     <>
-      {/* Desktop Fixed Sidebar */}
+      {/* Desktop Fixed Floating Glass Sidebar */}
       <aside
-        className={`hidden md:block fixed top-0 left-0 bottom-0 z-40 transition-all duration-200 ${
-          isCollapsed ? 'w-[72px]' : 'w-[250px]'
+        className={`hidden md:block fixed top-3 left-3 bottom-3 z-40 transition-all duration-200 ${
+          isCollapsed ? 'w-[72px]' : 'w-[244px]'
         }`}
       >
         {sidebarContent}
@@ -392,7 +366,7 @@ export default function Sidebar({
       {mobileOpen && (
         <div className="md:hidden fixed inset-0 z-50 flex">
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-black/65 backdrop-blur-sm transition-opacity"
             onClick={() => setMobileOpen(false)}
           />
           <div className="relative w-72 max-w-[85vw] h-full z-10 animate-slide-right">

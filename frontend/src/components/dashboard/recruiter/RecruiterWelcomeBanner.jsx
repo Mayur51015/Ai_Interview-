@@ -23,43 +23,43 @@ export default function RecruiterWelcomeBanner({ user, recruiterProfile }) {
   const isRejected = verificationStatus === 'rejected';
 
   return (
-    <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-6 shadow-xs space-y-4">
+    <div className="glass-card p-6 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         {/* Recruiter Information */}
         <div className="space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-blue-50 text-[#1E3A5F] dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/50 flex items-center gap-1">
-              <Building2 className="w-3 h-3 text-[#2563EB]" />
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[var(--glass-surface-strong)] text-[var(--text-primary)] border border-[var(--glass-border)] flex items-center gap-1">
+              <Building2 className="w-3 h-3 text-[var(--text-primary)]" />
               {company}
             </span>
 
             {isVerified && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/50 flex items-center gap-1">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
                 <ShieldCheck className="w-3 h-3" />
                 Verified Recruiter
               </span>
             )}
 
             {isPending && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/50 flex items-center gap-1">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 flex items-center gap-1">
                 <AlertTriangle className="w-3 h-3" />
                 Verification Pending
               </span>
             )}
 
             {isRejected && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/50 flex items-center gap-1">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 flex items-center gap-1">
                 <ShieldAlert className="w-3 h-3" />
                 Verification Rejected
               </span>
             )}
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#172033] dark:text-white tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight">
             Welcome, {displayName}
           </h1>
 
-          <p className="text-xs sm:text-sm text-[#64748B] dark:text-surface-400">
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
             {jobTitle} at {company} • Real-time recruitment operations and interview evaluations
           </p>
         </div>
@@ -68,10 +68,10 @@ export default function RecruiterWelcomeBanner({ user, recruiterProfile }) {
         <div className="shrink-0">
           <Link
             to="/recruiter/onboarding"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 text-[#172033] dark:text-white hover:bg-surface-100 transition-colors shadow-2xs"
+            className="glass-button px-4 py-2 text-xs font-semibold"
           >
             <span>Verification Profile</span>
-            <ExternalLink className="w-3.5 h-3.5 text-[#64748B]" />
+            <ExternalLink className="w-3.5 h-3.5 text-[var(--text-muted)]" />
           </Link>
         </div>
       </div>

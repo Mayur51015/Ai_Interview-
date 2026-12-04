@@ -102,7 +102,7 @@ export default function AdminAnalyticsPage() {
             </button>
             <button
               onClick={handleExportJSON}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-100 dark:bg-surface-800 hover:bg-surface-200 dark:hover:bg-surface-700 text-surface-800 dark:text-surface-200 text-xs font-medium border border-surface-200 dark:border-surface-700 transition shadow-xs"
+              className="glass-button px-3 py-1.5 text-xs font-medium"
             >
               <Download className="w-3.5 h-3.5" />
               Export Report
@@ -114,7 +114,7 @@ export default function AdminAnalyticsPage() {
       {/* KPI Overview Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Interviews */}
-        <div className="bg-white dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 p-4 shadow-xs">
+        <div className="glass-card p-4">
           <div className="flex items-center justify-between text-surface-500 dark:text-surface-400 mb-2">
             <span className="text-xs font-medium uppercase tracking-wider">Total Mock Sessions</span>
             <div className="p-1.5 rounded-lg bg-primary-50 dark:bg-primary-950/40 text-primary-600 dark:text-primary-400">
@@ -133,7 +133,7 @@ export default function AdminAnalyticsPage() {
         </div>
 
         {/* Completion Rate */}
-        <div className="bg-white dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 p-4 shadow-xs">
+        <div className="glass-card p-4">
           <div className="flex items-center justify-between text-surface-500 dark:text-surface-400 mb-2">
             <span className="text-xs font-medium uppercase tracking-wider">Interview Completion Rate</span>
             <div className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
@@ -153,14 +153,14 @@ export default function AdminAnalyticsPage() {
         </div>
 
         {/* Recruiter Verification Rate */}
-        <div className="bg-white dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 p-4 shadow-xs">
+        <div className="glass-card p-4">
           <div className="flex items-center justify-between text-surface-500 dark:text-surface-400 mb-2">
             <span className="text-xs font-medium uppercase tracking-wider">Recruiter Approval Rate</span>
-            <div className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
+            <div className="p-1.5 rounded-lg bg-[var(--glass-hover)] border border-[var(--glass-border)] text-[var(--text-primary)]">
               <ShieldCheck className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+          <div className="text-2xl font-bold text-[var(--text-primary)]">
             {loading ? '...' : `${verificationRate}%`}
           </div>
           <p className="text-[11px] text-surface-500 mt-1">
@@ -169,7 +169,7 @@ export default function AdminAnalyticsPage() {
         </div>
 
         {/* Pending Recruiter Approvals */}
-        <div className="bg-white dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 p-4 shadow-xs">
+        <div className="glass-card p-4">
           <div className="flex items-center justify-between text-surface-500 dark:text-surface-400 mb-2">
             <span className="text-xs font-medium uppercase tracking-wider">Pending Review Queue</span>
             <div className="p-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400">
@@ -252,7 +252,7 @@ export default function AdminAnalyticsPage() {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="text-sm font-semibold text-surface-900 dark:text-surface-100 flex items-center gap-2">
-                  <PieChart className="w-4 h-4 text-secondary-500" />
+                  <PieChart className="w-4 h-4 text-[var(--text-primary)]" />
                   Interview Session Lifecycle
                 </h3>
                 <p className="text-xs text-surface-500 mt-0.5">Status breakdown across all requested mock sessions</p>
@@ -283,8 +283,8 @@ export default function AdminAnalyticsPage() {
                     label: 'Live / In Progress',
                     key: 'in_progress',
                     count: analytics.interviewBreakdown?.in_progress || 0,
-                    color: 'bg-blue-500',
-                    textColor: 'text-blue-700 dark:text-blue-400',
+                    color: 'bg-[var(--btn-primary-bg)]',
+                    textColor: 'text-[var(--text-primary)]',
                   },
                   {
                     label: 'Scheduled / Accepted',
@@ -340,7 +340,7 @@ export default function AdminAnalyticsPage() {
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-sm font-semibold text-surface-900 dark:text-surface-100 flex items-center gap-2">
-              <Layers className="w-4 h-4 text-purple-500" />
+              <Layers className="w-4 h-4 text-[var(--text-primary)]" />
               Candidate Domain & Technical Role Demand
             </h3>
             <p className="text-xs text-surface-500 mt-0.5">Most frequently selected target positions for mock interviews</p>
@@ -359,7 +359,7 @@ export default function AdminAnalyticsPage() {
             {analytics.roleDistribution.map((r, idx) => (
               <div
                 key={r.role || `role-dist-${idx}`}
-                className="p-3.5 rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-50/60 dark:bg-surface-800/40 flex items-center justify-between"
+                className="p-3.5 rounded-xl border border-[var(--glass-border)] glass-surface-subtle flex items-center justify-between"
               >
                 <div className="min-w-0">
                   <p className="font-medium text-xs text-surface-900 dark:text-surface-100 truncate">

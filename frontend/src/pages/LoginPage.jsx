@@ -82,10 +82,10 @@ export default function LoginPage() {
             <div className="flex justify-center mb-4">
               <MaViLogo size="lg" showWordmark={false} to="/" />
             </div>
-            <h1 className="text-2xl font-display font-bold text-surface-900 dark:text-white">
+            <h1 className="text-2xl font-display font-bold text-[var(--text-primary)]">
               Welcome back to MaVi
             </h1>
-            <p className="text-surface-500 dark:text-surface-400 text-sm mt-1">
+            <p className="text-[var(--text-secondary)] text-sm mt-1">
               Sign in to continue to your account.
             </p>
           </div>
@@ -95,20 +95,21 @@ export default function LoginPage() {
             type="button"
             onClick={handleGoogleLogin}
             disabled={googleLoading || loading}
-            className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl border border-surface-300 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 hover:bg-surface-100 dark:hover:bg-surface-700 text-surface-900 dark:text-white text-sm font-medium transition-colors mb-5"
+            className="glass-button w-full py-2.5 px-4 text-sm font-medium mb-5"
           >
             <FcGoogle className="text-lg" />
             {googleLoading ? 'Redirecting to Google...' : 'Continue with Google'}
           </button>
 
-          <div className="relative flex items-center justify-center mb-5">
-            <div className="border-t border-surface-200 dark:border-surface-800 w-full" />
-            <span className="bg-white dark:bg-surface-900 px-3 text-xs text-surface-400 uppercase font-medium">Or</span>
+          <div className="relative flex items-center gap-3 mb-5">
+            <div className="border-t border-[var(--glass-border)] flex-1" />
+            <span className="text-xs text-[var(--text-muted)] uppercase font-medium">Or</span>
+            <div className="border-t border-[var(--glass-border)] flex-1" />
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label htmlFor="login-email" className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1.5">
+              <label htmlFor="login-email" className="block text-sm font-medium text-[var(--text-secondary)] mb-1.5">
                 Email address
               </label>
               <input
@@ -124,12 +125,12 @@ export default function LoginPage() {
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="login-password" className="block text-sm font-medium text-surface-700 dark:text-surface-300">
+                <label htmlFor="login-password" className="block text-sm font-medium text-[var(--text-secondary)]">
                   Password
                 </label>
                 <Link
                   to="/forgot-password"
-                  className="text-xs text-primary-600 dark:text-primary-400 hover:underline"
+                  className="text-xs font-medium text-[var(--text-primary)] hover:underline"
                 >
                   Forgot password?
                 </Link>
@@ -151,7 +152,7 @@ export default function LoginPage() {
             >
               {loading ? (
                 <span className="flex items-center justify-center gap-2">
-                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                   Signing in...
                 </span>
               ) : (
@@ -160,10 +161,10 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-8 pt-6 border-t border-surface-200 dark:border-surface-800 text-center">
-            <p className="text-sm text-surface-500 dark:text-surface-400">
+          <div className="mt-8 pt-6 border-t border-[var(--glass-border)] text-center">
+            <p className="text-sm text-[var(--text-secondary)]">
               Don&apos;t have an account?{' '}
-              <Link to="/register" className="text-primary-600 dark:text-primary-400 font-semibold hover:underline">
+              <Link to="/register" className="text-[var(--text-primary)] font-semibold hover:underline">
                 Create an account
               </Link>
             </p>

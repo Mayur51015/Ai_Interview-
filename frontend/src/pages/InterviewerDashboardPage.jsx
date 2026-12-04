@@ -426,7 +426,7 @@ export default function InterviewerDashboardPage() {
   return (
     <div className="space-y-6 pb-12">
       {/* ─── Top Header Banner ────────────────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-2xl bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 shadow-sm">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-2xl glass-card">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-extrabold text-surface-900 dark:text-white">
@@ -443,7 +443,7 @@ export default function InterviewerDashboardPage() {
 
         {/* Availability Toggle */}
         {dashboard?.isRegistered && isVerified && (
-          <div className="flex items-center gap-1.5 p-1 rounded-xl bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 shrink-0">
+          <div className="flex items-center gap-1.5 p-1 rounded-xl glass-surface border border-[var(--glass-border)] shrink-0">
             {['available', 'busy', 'offline'].map((st) => (
               <button
                 key={st}
@@ -469,8 +469,8 @@ export default function InterviewerDashboardPage() {
       {dashboard?.isRegistered && (
         <div className="space-y-3">
           {isApplicant && (
-            <div className="p-4 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-300 dark:border-blue-800 text-blue-800 dark:text-blue-200 flex items-start gap-3">
-              <FileText className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+            <div className="p-4 rounded-2xl glass-surface-strong border border-[var(--glass-border-strong)] text-[var(--text-primary)] flex items-start gap-3">
+              <FileText className="w-5 h-5 text-[var(--text-primary)] shrink-0 mt-0.5" />
               <div className="space-y-1 text-xs sm:text-sm flex-1">
                 <span className="font-bold">Application Draft Saved</span>
                 <p className="text-surface-600 dark:text-surface-300 text-xs">
@@ -478,7 +478,7 @@ export default function InterviewerDashboardPage() {
                 </p>
                 <button
                   onClick={() => setActiveTab('profile')}
-                  className="text-xs font-bold text-blue-700 dark:text-blue-300 underline mt-1 block"
+                  className="text-xs font-bold text-[var(--text-primary)] underline mt-1 block"
                 >
                   Complete & Submit Application
                 </button>
@@ -547,7 +547,7 @@ export default function InterviewerDashboardPage() {
       {/* ─── Metric Cards ──────────────────────────────────────────────────── */}
       {dashboard?.isRegistered && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 rounded-2xl">
+          <Card className="glass-card rounded-2xl">
             <CardContent className="p-5 flex items-center justify-between">
               <div>
                 <p className="text-xs font-medium text-surface-500">Pending Requests</p>
@@ -561,7 +561,7 @@ export default function InterviewerDashboardPage() {
             </CardContent>
           </Card>
 
-          <Card className="border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 rounded-2xl">
+          <Card className="glass-card rounded-2xl">
             <CardContent className="p-5 flex items-center justify-between">
               <div>
                 <p className="text-xs font-medium text-surface-500">Upcoming Interviews</p>
@@ -575,7 +575,7 @@ export default function InterviewerDashboardPage() {
             </CardContent>
           </Card>
 
-          <Card className="border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 rounded-2xl">
+          <Card className="glass-card rounded-2xl">
             <CardContent className="p-5 flex items-center justify-between">
               <div>
                 <p className="text-xs font-medium text-surface-500">Completed Sessions</p>
@@ -589,7 +589,7 @@ export default function InterviewerDashboardPage() {
             </CardContent>
           </Card>
 
-          <Card className="border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 rounded-2xl">
+          <Card className="glass-card rounded-2xl">
             <CardContent className="p-5 flex items-center justify-between">
               <div>
                 <p className="text-xs font-medium text-surface-500">Mentor Rating</p>
@@ -648,7 +648,7 @@ export default function InterviewerDashboardPage() {
       {/* ─── TAB 1: OVERVIEW & INCOMING REQUESTS ────────────────────────────── */}
       {activeTab === 'overview' && (
         !isVerified ? (
-          <div className="p-8 rounded-2xl bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 text-center space-y-3">
+          <div className="p-8 rounded-2xl glass-surface-subtle border border-[var(--glass-border)] text-center space-y-3">
             <ShieldAlert className="w-10 h-10 text-amber-500 mx-auto" />
             <h3 className="text-sm font-bold text-surface-900 dark:text-white">
               Interviewer Verification Required
@@ -672,7 +672,7 @@ export default function InterviewerDashboardPage() {
             </div>
 
             {bookings.filter((b) => b.status === 'pending').length === 0 ? (
-              <div className="p-6 rounded-2xl bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 text-center text-xs text-surface-400">
+              <div className="p-6 rounded-2xl glass-card text-center text-xs text-[var(--text-muted)]">
                 No pending requests. New candidate mock interview requests will appear here.
               </div>
             ) : (
@@ -682,7 +682,7 @@ export default function InterviewerDashboardPage() {
                   .map((bk) => (
                     <Card
                       key={bk.id}
-                      className="border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 rounded-2xl overflow-hidden shadow-xs"
+                      className="glass-card rounded-2xl overflow-hidden shadow-xs"
                     >
                       <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div className="flex items-start gap-3.5 min-w-0">
@@ -748,7 +748,7 @@ export default function InterviewerDashboardPage() {
             </h3>
 
             {bookings.filter((b) => ['accepted', 'in_progress'].includes(b.status)).length === 0 ? (
-              <div className="p-6 rounded-2xl bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 text-center text-xs text-surface-400">
+              <div className="p-6 rounded-2xl glass-card text-center text-xs text-[var(--text-muted)]">
                 No upcoming confirmed sessions.
               </div>
             ) : (
@@ -758,7 +758,7 @@ export default function InterviewerDashboardPage() {
                   .map((bk) => (
                     <Card
                       key={bk.id}
-                      className="border border-emerald-200 dark:border-emerald-950/60 bg-white dark:bg-surface-900 rounded-2xl overflow-hidden shadow-xs"
+                      className="glass-card border border-emerald-500/30 rounded-2xl overflow-hidden shadow-xs"
                     >
                       <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div className="flex items-start gap-3.5 min-w-0">
@@ -820,7 +820,7 @@ export default function InterviewerDashboardPage() {
       {/* ─── TAB 2: AVAILABILITY RULES CONFIGURATION ────────────────────────── */}
       {activeTab === 'availability' && (
         !isVerified ? (
-          <div className="p-8 rounded-2xl bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 text-center space-y-3">
+          <div className="p-8 rounded-2xl glass-surface-subtle border border-[var(--glass-border)] text-center space-y-3">
             <ShieldAlert className="w-10 h-10 text-amber-500 mx-auto" />
             <h3 className="text-sm font-bold text-surface-900 dark:text-white">
               Verification Required to Configure Availability
@@ -834,7 +834,7 @@ export default function InterviewerDashboardPage() {
           </div>
         ) : (
         <div className="space-y-6">
-          <Card className="border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 rounded-2xl">
+          <Card className="glass-card rounded-2xl">
             <CardHeader>
               <CardTitle className="text-base font-bold text-surface-900 dark:text-white flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-primary-500" />
@@ -854,7 +854,7 @@ export default function InterviewerDashboardPage() {
                   <select
                     value={newRule.dayOfWeek}
                     onChange={(e) => setNewRule({ ...newRule, dayOfWeek: parseInt(e.target.value, 10) })}
-                    className="w-full mt-1 px-3 py-1.5 text-xs bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg"
+                    className="input-field mt-1 !px-3 !py-1.5 !text-xs"
                   >
                     {DAYS_OF_WEEK.map((d) => (
                       <option key={d.value} value={d.value}>{d.label}</option>
@@ -870,7 +870,7 @@ export default function InterviewerDashboardPage() {
                     type="time"
                     value={newRule.startTime.substring(0, 5)}
                     onChange={(e) => setNewRule({ ...newRule, startTime: `${e.target.value}:00` })}
-                    className="w-full mt-1 px-3 py-1.5 text-xs bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg"
+                    className="input-field mt-1 !px-3 !py-1.5 !text-xs"
                   />
                 </div>
 
@@ -882,7 +882,7 @@ export default function InterviewerDashboardPage() {
                     type="time"
                     value={newRule.endTime.substring(0, 5)}
                     onChange={(e) => setNewRule({ ...newRule, endTime: `${e.target.value}:00` })}
-                    className="w-full mt-1 px-3 py-1.5 text-xs bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg"
+                    className="input-field mt-1 !px-3 !py-1.5 !text-xs"
                   />
                 </div>
 
@@ -893,7 +893,7 @@ export default function InterviewerDashboardPage() {
                   <select
                     value={newRule.durationMinutes}
                     onChange={(e) => setNewRule({ ...newRule, durationMinutes: parseInt(e.target.value, 10) })}
-                    className="w-full mt-1 px-3 py-1.5 text-xs bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg"
+                    className="input-field mt-1 !px-3 !py-1.5 !text-xs"
                   >
                     <option value={30}>30 mins</option>
                     <option value={45}>45 mins</option>
@@ -957,7 +957,7 @@ export default function InterviewerDashboardPage() {
 
       {/* ─── TAB 3: INTERVIEWER PROFILE EDITING ────────────────────────────── */}
       {activeTab === 'profile' && (
-        <Card className="border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 rounded-2xl">
+        <Card className="glass-card rounded-2xl">
           <CardHeader>
             <CardTitle className="text-base font-bold text-surface-900 dark:text-white">
               Professional Interviewer Profile & Credentials
@@ -1039,7 +1039,7 @@ export default function InterviewerDashboardPage() {
                     value={profileForm.designation}
                     onChange={(e) => setProfileForm({ ...profileForm, designation: e.target.value })}
                     placeholder="e.g. Senior Software Engineer"
-                    className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                    className="input-field !px-3 !py-2 !text-xs"
                   />
                 </div>
 
@@ -1052,7 +1052,7 @@ export default function InterviewerDashboardPage() {
                     value={profileForm.companyName}
                     onChange={(e) => setProfileForm({ ...profileForm, companyName: e.target.value })}
                     placeholder="e.g. Google, Amazon, or Tech Enterprise"
-                    className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                    className="input-field !px-3 !py-2 !text-xs"
                   />
                 </div>
               </div>
@@ -1069,7 +1069,7 @@ export default function InterviewerDashboardPage() {
                     required
                     value={profileForm.experienceYears}
                     onChange={(e) => setProfileForm({ ...profileForm, experienceYears: e.target.value })}
-                    className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                    className="input-field !px-3 !py-2 !text-xs"
                   />
                 </div>
 
@@ -1083,7 +1083,7 @@ export default function InterviewerDashboardPage() {
                     value={profileForm.headline}
                     onChange={(e) => setProfileForm({ ...profileForm, headline: e.target.value })}
                     placeholder="e.g. Distributed Systems & High-Throughput Microservices Specialist"
-                    className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                    className="input-field !px-3 !py-2 !text-xs"
                   />
                 </div>
               </div>
@@ -1098,7 +1098,7 @@ export default function InterviewerDashboardPage() {
                   value={profileForm.bio}
                   onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })}
                   placeholder="Describe your background, domains you specialize in, and how you conduct mock sessions..."
-                  className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                  className="input-field !px-3 !py-2 !text-xs"
                 />
               </div>
 
@@ -1111,7 +1111,7 @@ export default function InterviewerDashboardPage() {
                   value={profileForm.skills}
                   onChange={(e) => setProfileForm({ ...profileForm, skills: e.target.value })}
                   placeholder="React, Node.js, Python, System Design, Docker, SQL, Redis"
-                  className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                  className="input-field !px-3 !py-2 !text-xs"
                 />
               </div>
 
@@ -1124,7 +1124,7 @@ export default function InterviewerDashboardPage() {
                   value={profileForm.educationCertifications}
                   onChange={(e) => setProfileForm({ ...profileForm, educationCertifications: e.target.value })}
                   placeholder="e.g. B.Tech Computer Science, AWS Certified Solutions Architect, PMP"
-                  className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                  className="input-field !px-3 !py-2 !text-xs"
                 />
               </div>
 
@@ -1139,7 +1139,7 @@ export default function InterviewerDashboardPage() {
                     max={168}
                     value={profileForm.minNoticeHours}
                     onChange={(e) => setProfileForm({ ...profileForm, minNoticeHours: parseInt(e.target.value, 10) || 24 })}
-                    className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                    className="input-field !px-3 !py-2 !text-xs"
                   />
                 </div>
 
@@ -1153,7 +1153,7 @@ export default function InterviewerDashboardPage() {
                     max={90}
                     value={profileForm.maxHorizonDays}
                     onChange={(e) => setProfileForm({ ...profileForm, maxHorizonDays: parseInt(e.target.value, 10) || 14 })}
-                    className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                    className="input-field !px-3 !py-2 !text-xs"
                   />
                 </div>
               </div>
@@ -1168,7 +1168,7 @@ export default function InterviewerDashboardPage() {
                     value={profileForm.linkedinUrl}
                     onChange={(e) => setProfileForm({ ...profileForm, linkedinUrl: e.target.value })}
                     placeholder="https://linkedin.com/in/username"
-                    className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                    className="input-field !px-3 !py-2 !text-xs"
                   />
                 </div>
 
@@ -1181,7 +1181,7 @@ export default function InterviewerDashboardPage() {
                     value={profileForm.githubUrl}
                     onChange={(e) => setProfileForm({ ...profileForm, githubUrl: e.target.value })}
                     placeholder="https://github.com/username"
-                    className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                    className="input-field !px-3 !py-2 !text-xs"
                   />
                 </div>
               </div>
@@ -1227,7 +1227,7 @@ export default function InterviewerDashboardPage() {
                 min={new Date().toISOString().split('T')[0]}
                 value={rescheduleData.proposedDate}
                 onChange={(e) => setRescheduleData({ ...rescheduleData, proposedDate: e.target.value })}
-                className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                className="input-field !px-3 !py-2 !text-xs"
               />
             </div>
 
@@ -1241,7 +1241,7 @@ export default function InterviewerDashboardPage() {
                   required
                   value={rescheduleData.proposedStartTime.substring(0, 5)}
                   onChange={(e) => setRescheduleData({ ...rescheduleData, proposedStartTime: `${e.target.value}:00` })}
-                  className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                  className="input-field !px-3 !py-2 !text-xs"
                 />
               </div>
 
@@ -1254,7 +1254,7 @@ export default function InterviewerDashboardPage() {
                   required
                   value={rescheduleData.proposedEndTime.substring(0, 5)}
                   onChange={(e) => setRescheduleData({ ...rescheduleData, proposedEndTime: `${e.target.value}:00` })}
-                  className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                  className="input-field !px-3 !py-2 !text-xs"
                 />
               </div>
             </div>
@@ -1268,7 +1268,7 @@ export default function InterviewerDashboardPage() {
                 value={rescheduleData.notes}
                 onChange={(e) => setRescheduleData({ ...rescheduleData, notes: e.target.value })}
                 placeholder="Conflict with earlier meeting, proposing evening slot..."
-                className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                className="input-field !px-3 !py-2 !text-xs"
               />
             </div>
 
@@ -1333,7 +1333,7 @@ export default function InterviewerDashboardPage() {
                   required
                   value={evalScores.technicalScore}
                   onChange={(e) => setEvalScores({ ...evalScores, technicalScore: e.target.value })}
-                  className="w-full px-2.5 py-1.5 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg"
+                  className="input-field !px-2.5 !py-1.5 !text-xs"
                 />
               </div>
 
@@ -1349,7 +1349,7 @@ export default function InterviewerDashboardPage() {
                   required
                   value={evalScores.problemSolvingScore}
                   onChange={(e) => setEvalScores({ ...evalScores, problemSolvingScore: e.target.value })}
-                  className="w-full px-2.5 py-1.5 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg"
+                  className="input-field !px-2.5 !py-1.5 !text-xs"
                 />
               </div>
 
@@ -1365,7 +1365,7 @@ export default function InterviewerDashboardPage() {
                   required
                   value={evalScores.communicationScore}
                   onChange={(e) => setEvalScores({ ...evalScores, communicationScore: e.target.value })}
-                  className="w-full px-2.5 py-1.5 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg"
+                  className="input-field !px-2.5 !py-1.5 !text-xs"
                 />
               </div>
 
@@ -1381,7 +1381,7 @@ export default function InterviewerDashboardPage() {
                   required
                   value={evalScores.confidenceScore}
                   onChange={(e) => setEvalScores({ ...evalScores, confidenceScore: e.target.value })}
-                  className="w-full px-2.5 py-1.5 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg"
+                  className="input-field !px-2.5 !py-1.5 !text-xs"
                 />
               </div>
             </div>
@@ -1394,7 +1394,7 @@ export default function InterviewerDashboardPage() {
               <select
                 value={evalScores.recommendation}
                 onChange={(e) => setEvalScores({ ...evalScores, recommendation: e.target.value })}
-                className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                className="input-field !px-3 !py-2 !text-xs"
               >
                 <option value="strong_hire">Strong Hire</option>
                 <option value="hire">Hire</option>
@@ -1413,7 +1413,7 @@ export default function InterviewerDashboardPage() {
                   type="text"
                   value={evalScores.strengths}
                   onChange={(e) => setEvalScores({ ...evalScores, strengths: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                  className="input-field !px-3 !py-2 !text-xs"
                 />
               </div>
 
@@ -1425,7 +1425,7 @@ export default function InterviewerDashboardPage() {
                   type="text"
                   value={evalScores.growthAreas}
                   onChange={(e) => setEvalScores({ ...evalScores, growthAreas: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                  className="input-field !px-3 !py-2 !text-xs"
                 />
               </div>
             </div>
@@ -1440,7 +1440,7 @@ export default function InterviewerDashboardPage() {
                 required
                 value={evalScores.detailedFeedback}
                 onChange={(e) => setEvalScores({ ...evalScores, detailedFeedback: e.target.value })}
-                className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                className="input-field !px-3 !py-2 !text-xs"
               />
             </div>
 
@@ -1453,7 +1453,7 @@ export default function InterviewerDashboardPage() {
                 type="text"
                 value={evalScores.recommendedTopics}
                 onChange={(e) => setEvalScores({ ...evalScores, recommendedTopics: e.target.value })}
-                className="w-full px-3 py-2 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl"
+                className="input-field !px-3 !py-2 !text-xs"
               />
             </div>
 

@@ -1106,7 +1106,7 @@ export default function LiveInterviewPage() {
               onClick={() => setMode('live_connect')}
               className={`flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all ${
                 mode === 'live_connect'
-                  ? 'bg-white dark:bg-surface-900 text-surface-900 dark:text-white shadow-sm'
+                  ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-sm'
                   : 'text-surface-600 dark:text-surface-400 hover:text-surface-900'
               }`}
             >
@@ -1116,7 +1116,7 @@ export default function LiveInterviewPage() {
               onClick={() => setMode('ai_mock')}
               className={`flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all ${
                 mode === 'ai_mock'
-                  ? 'bg-white dark:bg-surface-900 text-surface-900 dark:text-white shadow-sm'
+                  ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-sm'
                   : 'text-surface-600 dark:text-surface-400 hover:text-surface-900'
               }`}
             >
@@ -1154,7 +1154,7 @@ export default function LiveInterviewPage() {
 
       {/* Recruiter / Direct Room Access & Re-entry Banner */}
       {queryRoomId && !metadataError && (
-        <Card className="border-indigo-200 dark:border-indigo-800 bg-indigo-50/30 dark:bg-indigo-950/20">
+        <Card className="glass-card-strong">
           <CardContent className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 flex-wrap">
@@ -1228,7 +1228,7 @@ export default function LiveInterviewPage() {
                     onChange={(e) => setTargetRole(e.target.value)}
                     disabled={isMatching}
                     placeholder="e.g. Full Stack Engineer, Frontend Engineer"
-                    className="w-full px-4 py-2.5 rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-surface-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    className="input-field"
                   />
                 </div>
 
@@ -1266,7 +1266,7 @@ export default function LiveInterviewPage() {
                       onChange={(e) => setSkillsInput(e.target.value)}
                       disabled={isMatching}
                       placeholder="e.g. React, Node.js, SQL"
-                      className="w-full px-4 py-2 rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-surface-900 dark:text-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                      className="input-field !py-2 !text-xs sm:!text-sm"
                     />
                   </div>
                 </div>
@@ -1281,7 +1281,7 @@ export default function LiveInterviewPage() {
                     onChange={(e) => setNotes(e.target.value)}
                     disabled={isMatching}
                     placeholder="e.g. Would love specific focus on distributed system design and API trade-offs."
-                    className="w-full p-3 rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-surface-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 font-sans"
+                    className="input-field !p-3 font-sans"
                   />
                 </div>
 
@@ -1417,7 +1417,7 @@ export default function LiveInterviewPage() {
                 value={setup.role}
                 onChange={(e) => setSetup({ ...setup, role: e.target.value })}
                 placeholder="e.g. Frontend Engineer"
-                className="w-full px-4 py-2.5 rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                className="input-field"
               />
             </div>
 
@@ -1521,7 +1521,7 @@ export default function LiveInterviewPage() {
   const renderActive = () => (
     <div className="max-w-7xl mx-auto space-y-4 animate-fade-in pb-16">
       {/* Top Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 shadow-sm">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl glass-card">
         <div className="flex flex-wrap items-center gap-3">
           {renderLifecycleBadge()}
 
@@ -1663,7 +1663,7 @@ export default function LiveInterviewPage() {
                     You ({userRoleInRoom === 'recruiter' ? 'Interviewer' : 'Candidate'})
                   </span>
                   {isScreenSharing && (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-600 text-white">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white/90 text-[#050505]">
                       Screen Sharing
                     </span>
                   )}
@@ -1714,7 +1714,7 @@ export default function LiveInterviewPage() {
                     {remoteParticipant?.name || (userRoleInRoom === 'recruiter' ? 'Candidate' : 'Interviewer')}
                   </span>
                   {remoteMediaStatus.screen && (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-600 text-white">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white/90 text-[#050505]">
                       Sharing Screen
                     </span>
                   )}
@@ -1732,7 +1732,7 @@ export default function LiveInterviewPage() {
           </div>
 
           {/* DOCKED IN-ROOM CONTROLS BAR (AC-VID-3) */}
-          <div className="p-3 sm:p-4 rounded-2xl border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 flex items-center justify-center gap-3 sm:gap-4 shadow-md flex-wrap">
+          <div className="p-3 sm:p-4 rounded-2xl glass-surface-strong border border-[var(--glass-border-strong)] flex items-center justify-center gap-3 sm:gap-4 shadow-glass flex-wrap">
             {/* Mic Toggle */}
             <button
               onClick={handleToggleAudio}
@@ -1764,7 +1764,7 @@ export default function LiveInterviewPage() {
               onClick={handleToggleScreenShare}
               className={`p-3.5 rounded-full transition-all shadow-sm ${
                 isScreenSharing
-                  ? 'bg-indigo-600 text-white'
+                  ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
                   : 'bg-surface-100 hover:bg-surface-200 dark:bg-surface-800 dark:hover:bg-surface-700 text-surface-800 dark:text-surface-200'
               }`}
               title={isScreenSharing ? 'Stop screen sharing' : 'Share screen'}
@@ -1817,7 +1817,7 @@ export default function LiveInterviewPage() {
                   value={answer}
                   onChange={(e) => setAnswer(e.target.value)}
                   placeholder="Speak into your microphone or type your answer here..."
-                  className="w-full p-3 rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 font-sans"
+                  className="input-field !p-3 font-sans"
                 />
                 <div className="flex items-center justify-between gap-3">
                   <Button
@@ -1862,7 +1862,7 @@ export default function LiveInterviewPage() {
                       onClick={() => setConsoleTab('questions')}
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all ${
                         consoleTab === 'questions'
-                          ? 'bg-white dark:bg-surface-800 text-primary-700 dark:text-primary-300 shadow-xs font-semibold'
+                          ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-xs font-semibold'
                           : 'text-surface-600 dark:text-surface-400 hover:text-surface-900 dark:hover:text-white'
                       }`}
                     >
@@ -1874,7 +1874,7 @@ export default function LiveInterviewPage() {
                       onClick={() => setConsoleTab('notes')}
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all ${
                         consoleTab === 'notes'
-                          ? 'bg-white dark:bg-surface-800 text-primary-700 dark:text-primary-300 shadow-xs font-semibold'
+                          ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-xs font-semibold'
                           : 'text-surface-600 dark:text-surface-400 hover:text-surface-900 dark:hover:text-white'
                       }`}
                     >
@@ -1898,7 +1898,7 @@ export default function LiveInterviewPage() {
                       onClick={() => setConsoleTab('timer')}
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all ${
                         consoleTab === 'timer'
-                          ? 'bg-white dark:bg-surface-800 text-primary-700 dark:text-primary-300 shadow-xs font-semibold'
+                          ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-xs font-semibold'
                           : 'text-surface-600 dark:text-surface-400 hover:text-surface-900 dark:hover:text-white'
                       }`}
                     >
@@ -1930,7 +1930,7 @@ export default function LiveInterviewPage() {
                             className={`p-3.5 rounded-xl border transition-all ${
                               isCurrentlyActive
                                 ? 'border-primary-500 bg-primary-50/50 dark:bg-primary-950/30 ring-1 ring-primary-500'
-                                : 'border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 hover:border-surface-300 dark:hover:border-surface-600'
+                                : 'glass-surface border-[var(--glass-border)] hover:border-[var(--glass-border-strong)]'
                             }`}
                           >
                             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -1982,7 +1982,7 @@ export default function LiveInterviewPage() {
                         value={customQuestionText}
                         onChange={(e) => setCustomQuestionText(e.target.value)}
                         placeholder="Type a custom interview question to push live..."
-                        className="flex-1 px-3.5 py-2 text-xs sm:text-sm rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                        className="input-field !py-2 !text-xs sm:!text-sm flex-1"
                       />
                       <Button type="submit" size="sm" variant="primary" disabled={!customQuestionText.trim()}>
                         <HiOutlinePaperAirplane className="w-3.5 h-3.5 mr-1" /> Push Custom
@@ -2032,7 +2032,7 @@ export default function LiveInterviewPage() {
                       value={privateNotes}
                       onChange={(e) => handleNotesChange(e.target.value)}
                       placeholder="Take private observation notes during the interview: candidate problem decomposition, architectural reasoning, communication clarity, red flags, strengths to highlight in scorecard..."
-                      className="w-full p-3.5 text-xs sm:text-sm font-sans rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-surface-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                      className="input-field !p-3.5 !text-xs sm:!text-sm font-sans"
                     />
                     <p className="text-[11px] text-surface-400">
                       Autosaves automatically every few seconds. These notes will be pre-filled when writing your post-interview scorecard.
@@ -2094,8 +2094,8 @@ export default function LiveInterviewPage() {
 
         {/* Chat Drawer Column */}
         {chatOpen && (
-          <div className="lg:col-span-1 h-[600px] flex flex-col rounded-2xl border border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 shadow-md overflow-hidden animate-slide-left">
-            <div className="p-3.5 border-b border-surface-200 dark:border-surface-800 flex items-center justify-between bg-surface-50 dark:bg-surface-800/50">
+          <div className="lg:col-span-1 h-[600px] flex flex-col rounded-2xl glass-card overflow-hidden animate-slide-left">
+            <div className="p-3.5 border-b border-[var(--glass-border)] flex items-center justify-between glass-surface-subtle">
               <span className="text-xs font-bold uppercase tracking-wider text-surface-900 dark:text-white">
                 In-Room Chat
               </span>
@@ -2140,7 +2140,7 @@ export default function LiveInterviewPage() {
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
                 placeholder="Type a message..."
-                className="flex-1 px-3 py-1.5 rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500"
+                className="input-field !py-1.5 !text-xs flex-1"
               />
               <Button type="submit" size="sm" disabled={!chatInput.trim()}>
                 Send
@@ -2153,7 +2153,7 @@ export default function LiveInterviewPage() {
       {/* End Interview Confirmation Modal */}
       {endModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
-          <div className="bg-white dark:bg-surface-900 rounded-2xl max-w-md w-full p-6 space-y-4 border border-surface-200 dark:border-surface-800 shadow-2xl">
+          <div className="glass-surface-strong rounded-2xl max-w-md w-full p-6 space-y-4 border border-[var(--glass-border-strong)] shadow-2xl">
             <h3 className="text-lg font-bold text-surface-900 dark:text-white">
               End Interview Session?
             </h3>
