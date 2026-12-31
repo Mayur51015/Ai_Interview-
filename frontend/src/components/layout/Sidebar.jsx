@@ -145,6 +145,7 @@ export default function Sidebar({
       group: 'Operations & System',
       items: [
         { label: 'Interview Monitoring', path: '/admin/interviews', icon: Video },
+        { label: 'Assessment Integrity', path: '/admin/assessment-integrity', icon: ShieldAlert },
         { label: 'Evaluation Reports', path: '/reports', icon: FileText },
         { label: 'Security Audit Logs', path: '/admin/audit-logs', icon: Shield },
         { label: 'System Diagnostics', path: '/admin/health', icon: Server },

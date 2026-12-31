@@ -248,6 +248,32 @@ const interviewSchema = new mongoose.Schema(
     duration: {
       type: Number, // in seconds
     },
+    assessmentMode: {
+      type: String,
+      enum: ['practice', 'verified'],
+      default: 'practice',
+      index: true,
+    },
+    integrityAttemptId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'AssessmentAttempt',
+      default: null,
+      index: true,
+    },
+    attemptNumber: {
+      type: Number,
+      default: 1,
+      min: 1,
+    },
+    reassessmentOfInterviewId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Interview',
+      default: null,
+    },
+    serverDeadlineAt: {
+      type: Date,
+      default: null,
+    },
     generationVersion: {
       type: String,
       default: null,

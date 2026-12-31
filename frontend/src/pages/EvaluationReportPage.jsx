@@ -1,10 +1,11 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom';
-import { evaluationAPI, interviewAPI, expertInterviewerAPI } from '../api';
+import { evaluationAPI, interviewAPI, expertInterviewerAPI, integrityAPI } from '../api';
 import { useAuth } from '../context/AuthContext';
 import Card, { CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
+import Modal from '../components/ui/Modal';
 import PageHeader from '../components/layout/PageHeader';
 import EvidenceCitation from '../components/common/EvidenceCitation';
 import TransparentAssessmentCard from '../components/common/TransparentAssessmentCard';
@@ -19,6 +20,7 @@ import {
   HiOutlineUser,
   HiOutlineClock,
   HiOutlineSparkles,
+  HiOutlineShieldCheck,
 } from 'react-icons/hi';
 
 export default function EvaluationReportPage() {
@@ -63,6 +65,39 @@ export default function EvaluationReportPage() {
   const [feedbackQualityRating, setFeedbackQualityRating] = useState(5);
   const [reviewText, setReviewText] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
+
+  // Verified Assessment Reassessment Request Modal State
+  const [reassessModalOpen, setReassessModalOpen] = useState(false);
+  const [reassessReason, setReassessReason] = useState('');
+  const [reassessExplanation, setReassessExplanation] = useState('');
+  const [submittingReassess, setSubmittingReassess] = useState(false);
+
+  const handleSubmitReassessmentRequest = async (e) => {
+    e.preventDefault();
+    const attemptId = aiReport?.integritySummary?._id || aiReport?.interviewId;
+    if (!attemptId) return;
+    if (reassessReason.trim().length < 5) {
+      toast.error('Please enter a brief reason (minimum 5 characters).');
+      return;
+    }
+    setSubmittingReassess(true);
+    try {
+      await integrityAPI.requestReassessment(attemptId, {
+        reason: reassessReason.trim(),
+        candidateExplanation: reassessExplanation.trim(),
+      });
+      toast.success('Reassessment request submitted for administrator review.');
+      setReassessModalOpen(false);
+      setReassessReason('');
+      setReassessExplanation('');
+      const refreshed = await interviewAPI.getReport(activeAiId);
+      setAiReport(refreshed.data?.data?.report || refreshed.data?.data);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to submit reassessment request');
+    } finally {
+      setSubmittingReassess(false);
+    }
+  };
 
   const fetchReport = useCallback(async (reqId) => {
     try {
@@ -525,6 +560,122 @@ export default function EvaluationReportPage() {
           )}
         </div>
 
+        {/* Verified Assessment Integrity & Reassessment Card */}
+        {aiReport.integritySummary && (
+          <Card>
+            <CardContent className="p-5 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <HiOutlineShieldCheck className="w-5 h-5 text-[var(--accent-primary)]" />
+                    <h3 className="text-sm font-bold text-[var(--text-primary)]">
+                      Verified Assessment Integrity &amp; Reassessment · Attempt #{aiReport.integritySummary.attemptNumber || 1}
+                    </h3>
+                    <Badge
+                      variant={
+                        aiReport.integritySummary.reviewStatus === 'VERIFIED' ||
+                        aiReport.integritySummary.reviewStatus === 'REASSESSMENT_APPROVED'
+                          ? 'success'
+                          : aiReport.integritySummary.reviewStatus === 'INVALIDATED'
+                            ? 'error'
+                            : aiReport.integritySummary.reviewStatus === 'UNDER_REVIEW' ||
+                                aiReport.integritySummary.reviewStatus === 'REASSESSMENT_REQUESTED' ||
+                                aiReport.integritySummary.reviewStatus === 'REASSESSMENT_REQUIRED'
+                              ? 'warning'
+                              : 'info'
+                      }
+                    >
+                      {aiReport.integritySummary.reviewStatus}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Signals capture technical or browser interruptions only; administrators review context fairly and never reject candidates from single signals.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {aiReport.integritySummary.adminDecision?.reassessmentSlotAvailable &&
+                    !aiReport.integritySummary.adminDecision?.approvedNewInterviewId && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => navigate(`/interview?reassessmentFrom=${aiReport.integritySummary._id}`)}
+                      >
+                        Launch Approved Reassessment (Attempt #{(aiReport.integritySummary.attemptNumber || 1) + 1})
+                      </Button>
+                    )}
+
+                  {aiReport.integritySummary.adminDecision?.approvedNewInterviewId && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => navigate(`/reports?type=ai&id=${aiReport.integritySummary.adminDecision.approvedNewInterviewId}`)}
+                    >
+                      View New Attempt Report
+                    </Button>
+                  )}
+
+                  {!['VERIFIED', 'REASSESSMENT_APPROVED', 'REASSESSMENT_REQUIRED'].includes(
+                    aiReport.integritySummary.reviewStatus
+                  ) && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setReassessModalOpen(true)}
+                    >
+                      {aiReport.integritySummary.reviewStatus === 'REASSESSMENT_REQUESTED'
+                        ? 'Update Reassessment Request'
+                        : 'Request Reassessment'}
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+                <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-color)]">
+                  <span className="text-[11px] text-[var(--text-muted)] block">Tab Switches</span>
+                  <span className="font-semibold text-[var(--text-primary)]">{aiReport.integritySummary.counters?.tabHiddenCount ?? 0}</span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-color)]">
+                  <span className="text-[11px] text-[var(--text-muted)] block">Fullscreen Exits</span>
+                  <span className="font-semibold text-[var(--text-primary)]">{aiReport.integritySummary.counters?.fullscreenExitCount ?? 0}</span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-color)]">
+                  <span className="text-[11px] text-[var(--text-muted)] block">Screen Share Stops</span>
+                  <span className="font-semibold text-[var(--text-primary)]">{aiReport.integritySummary.counters?.screenShareStopCount ?? 0}</span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-color)]">
+                  <span className="text-[11px] text-[var(--text-muted)] block">Network Interruptions</span>
+                  <span className="font-semibold text-[var(--text-primary)]">{aiReport.integritySummary.counters?.networkDisconnectCount ?? 0}</span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-color)]">
+                  <span className="text-[11px] text-[var(--text-muted)] block">Warnings Issued</span>
+                  <span className="font-semibold text-[var(--text-primary)]">{aiReport.integritySummary.counters?.warningCount ?? 0}</span>
+                </div>
+              </div>
+
+              {aiReport.integritySummary.reassessmentRequest?.reason && (
+                <div className="p-3 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-color)] text-xs">
+                  <span className="font-semibold text-[var(--text-primary)]">Your Reassessment Note: </span>
+                  <span className="text-[var(--text-secondary)]">{aiReport.integritySummary.reassessmentRequest.reason}</span>
+                  {aiReport.integritySummary.reassessmentRequest.candidateExplanation && (
+                    <p className="text-[var(--text-muted)] mt-1">{aiReport.integritySummary.reassessmentRequest.candidateExplanation}</p>
+                  )}
+                </div>
+              )}
+
+              {aiReport.integritySummary.adminDecision?.explanation && (
+                <div className="p-3 rounded-lg bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 text-xs">
+                  <span className="font-semibold text-sky-900 dark:text-sky-200">
+                    Administrator Decision ({aiReport.integritySummary.adminDecision.decision}):{' '}
+                  </span>
+                  <span className="text-[var(--text-primary)]">{aiReport.integritySummary.adminDecision.explanation}</span>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
         {/* Recommendations & Constraints */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {aiReport.recommendations?.length > 0 && (
@@ -709,6 +860,51 @@ export default function EvaluationReportPage() {
             </div>
           </div>
         )}
+
+        <Modal
+          isOpen={reassessModalOpen}
+          onClose={() => !submittingReassess && setReassessModalOpen(false)}
+          title="Request Verified Assessment Reassessment"
+          description="Your original submission and scores remain preserved; if approved by an administrator, a fresh equivalent attempt will be unlocked."
+        >
+          <form onSubmit={handleSubmitReassessmentRequest} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1">
+                Primary Reason <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                className="input-field"
+                placeholder="e.g., Network disconnection, OS notification interruption, browser screen-share reset"
+                value={reassessReason}
+                onChange={(e) => setReassessReason(e.target.value)}
+                required
+                minLength={5}
+                maxLength={300}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1">
+                Additional Explanation (Optional)
+              </label>
+              <textarea
+                className="input-field min-h-[100px]"
+                placeholder="Provide any context about the technical interruption for administrator review..."
+                value={reassessExplanation}
+                onChange={(e) => setReassessExplanation(e.target.value)}
+                maxLength={1500}
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="ghost" onClick={() => setReassessModalOpen(false)} disabled={submittingReassess}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" loading={submittingReassess}>
+                Submit Request
+              </Button>
+            </div>
+          </form>
+        </Modal>
       </div>
     );
   }

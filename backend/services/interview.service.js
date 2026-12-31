@@ -51,6 +51,9 @@ class InterviewService {
       customRoleTitle = undefined,
       customQuestion = undefined,
       blueprintId = null,
+      assessmentMode = 'practice',
+      integrityConsent = null,
+      parentAttempt = null,
     }
   ) {
     const startOverallTime = Date.now();
@@ -103,6 +106,15 @@ class InterviewService {
       const { INTERVIEW_CATEGORIES } = require('../utils/constants');
 
       const candidateProfile = await interviewConfigurationService.getCandidateProfile(userId);
+
+      // Verify preflight consent and monitoring policy upfront before calling AI when in Verified Mode
+      const normalizedMode = assessmentMode === 'verified' ? 'verified' : 'practice';
+      let verifiedPolicy = null;
+      if (normalizedMode === 'verified') {
+        const assessmentIntegrityService = require('./assessmentIntegrity.service');
+        verifiedPolicy = await assessmentIntegrityService.getActivePolicy();
+        assessmentIntegrityService.validateVerifiedPreflight(verifiedPolicy, integrityConsent || {});
+      }
 
       // Optional Feature C Blueprint seeding: load strictly owned blueprint
       let resolvedBlueprint = null;
@@ -322,6 +334,9 @@ class InterviewService {
           userId,
           blueprintId: resolvedBlueprint?._id || null,
           blueprintTitle: resolvedBlueprint?.title || '',
+          assessmentMode: normalizedMode,
+          attemptNumber: parentAttempt ? (parentAttempt.attemptNumber || 1) + 1 : 1,
+          reassessmentOfInterviewId: parentAttempt ? parentAttempt.interviewId : null,
           category,
           role: resolvedRole,
           careerTrack: resolvedTrack || generationResult?.context?.careerTrack || 'UNSPECIFIED',
@@ -355,6 +370,22 @@ class InterviewService {
         ).catch(() => {});
       }
 
+      let verifiedAttempt = null;
+      let verifiedTiming = null;
+      if (normalizedMode === 'verified') {
+        const assessmentIntegrityService = require('./assessmentIntegrity.service');
+        verifiedAttempt = await assessmentIntegrityService.createVerifiedAttempt({
+          userId,
+          interview,
+          consentPayload: integrityConsent || {},
+          policyOverride: verifiedPolicy,
+          parentAttempt,
+        });
+        interview.integrityAttemptId = verifiedAttempt._id;
+        interview.serverDeadlineAt = verifiedAttempt.timing?.serverDeadlineAt || null;
+        verifiedTiming = assessmentIntegrityService.getTimingSnapshot(verifiedAttempt);
+      }
+
       const dbPersistenceLatencyMs = Date.now() - persistenceStart;
       const totalStartLatencyMs = Date.now() - startOverallTime;
       interview.generationMetadata.dbPersistenceLatencyMs = dbPersistenceLatencyMs;
@@ -376,6 +407,7 @@ class InterviewService {
       return {
         interview: this._serializeInterviewSummary(interview),
         currentQuestion: this._serializeQuestionPayload(numberedQuestions[0], interview.totalQuestions),
+        ...(verifiedAttempt ? { attempt: verifiedAttempt, timing: verifiedTiming } : {}),
       };
     } finally {
       this.inFlightStarts.delete(userKey);
@@ -421,6 +453,12 @@ class InterviewService {
       const err = ApiError.badRequest('All questions have been answered. Complete the interview.');
       err.code = 'ALL_QUESTIONS_ANSWERED';
       throw err;
+    }
+
+    let authoritativeTiming = null;
+    if (interview.assessmentMode === 'verified') {
+      const assessmentIntegrityService = require('./assessmentIntegrity.service');
+      authoritativeTiming = await assessmentIntegrityService.assertSubmissionPermitted(userId, interview);
     }
 
     const currentQuestion = interview.questions[currentIndex];
@@ -734,6 +772,7 @@ class InterviewService {
           reason: followUpCheck.reason,
           targetDifficulty: followUpCheck.targetDifficulty,
         } : null,
+        ...(authoritativeTiming ? { timing: authoritativeTiming } : {}),
       };
 
       // Include next question if not the last
@@ -949,6 +988,11 @@ class InterviewService {
       const InterviewSessionLock = require('../models/InterviewSessionLock');
       await InterviewSessionLock.deleteOne({ userId }).catch(() => {});
 
+      if (freshInterview.assessmentMode === 'verified') {
+        const assessmentIntegrityService = require('./assessmentIntegrity.service');
+        await assessmentIntegrityService.markAttemptSubmitted(userId, freshInterview._id).catch(() => {});
+      }
+
       // Update performance metrics
       const overallScore = scorecardData.scores?.overall ?? 0;
       await this._updatePerformanceMetrics(userId, freshInterview, overallScore);
@@ -1097,12 +1141,23 @@ class InterviewService {
       currentIndex >= activeInterview.questions.length;
     const currentQ = isAllAnswered ? null : (activeInterview.questions[currentIndex] || activeInterview.questions[0]);
 
+    let integrityState = null;
+    if (activeInterview.assessmentMode === 'verified') {
+      try {
+        const assessmentIntegrityService = require('./assessmentIntegrity.service');
+        integrityState = await assessmentIntegrityService.getCandidateAttemptState(userId, activeInterview._id);
+      } catch {
+        // Non-fatal fallback
+      }
+    }
+
     return {
       interview: this._serializeInterviewSummary(activeInterview, currentIndex),
       currentQuestion: currentQ ? this._serializeQuestionPayload(currentQ, activeInterview.totalQuestions) : null,
       isAllAnswered,
       isReadyToComplete: isAllAnswered,
       lifecycleState: isAllAnswered ? INTERVIEW_STATUS.ALL_QUESTIONS_ANSWERED : INTERVIEW_STATUS.IN_PROGRESS,
+      ...(integrityState ? { attempt: integrityState.attempt, timing: integrityState.timing, recentEvents: integrityState.recentEvents } : {}),
     };
   }
 
@@ -1116,6 +1171,10 @@ class InterviewService {
       _id: interview._id,
       blueprintId: interview.blueprintId || null,
       blueprintTitle: interview.blueprintTitle || '',
+      assessmentMode: interview.assessmentMode || 'practice',
+      attemptNumber: interview.attemptNumber || 1,
+      integrityAttemptId: interview.integrityAttemptId || null,
+      serverDeadlineAt: interview.serverDeadlineAt || null,
       category: interview.category,
       role: interview.role,
       careerTrack: interview.careerTrack,
@@ -1210,7 +1269,20 @@ class InterviewService {
       throw ApiError.forbidden('You do not have access to this report');
     }
 
-    return report;
+    const reportObj = report.toObject ? report.toObject() : report;
+    try {
+      const AssessmentAttempt = require('../models/AssessmentAttempt');
+      const attempt = await AssessmentAttempt.findOne({ interviewId: reportObj.interviewId })
+        .select('attemptNumber assessmentMode reviewStatus flaggedForAdminReview flagReason counters timing adminDecision reassessmentRequest')
+        .lean();
+      if (attempt) {
+        reportObj.integritySummary = attempt;
+      }
+    } catch {
+      // Non-fatal
+    }
+
+    return reportObj;
   }
 
   /**

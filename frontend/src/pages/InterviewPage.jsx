@@ -1,11 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { interviewAPI, interviewConfigAPI, blueprintAPI } from '../api';
+import { interviewAPI, interviewConfigAPI, blueprintAPI, integrityAPI } from '../api';
 import { INTERVIEW_CATEGORIES, getScoreColor } from '../utils/constants';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import PageHeader from '../components/layout/PageHeader';
 import EvidenceCitation from '../components/common/EvidenceCitation';
 import TransparentAssessmentCard from '../components/common/TransparentAssessmentCard';
+import PreAssessmentInstructions from '../components/interview/PreAssessmentInstructions';
+import VerifiedMonitoringBar from '../components/interview/VerifiedMonitoringBar';
+import useVerifiedProctoring from '../hooks/useVerifiedProctoring';
 import toast from 'react-hot-toast';
 import {
   HiOutlineArrowRight,
@@ -25,7 +28,7 @@ import {
   HiOutlineX,
 } from 'react-icons/hi';
 
-const STATES = { SETUP: 'setup', LOADING: 'loading', ACTIVE: 'active', EVALUATING: 'evaluating', RESULT: 'result', COMPLETE: 'complete' };
+const STATES = { SETUP: 'setup', PREFLIGHT: 'preflight', LOADING: 'loading', ACTIVE: 'active', EVALUATING: 'evaluating', RESULT: 'result', COMPLETE: 'complete' };
 
 const DIFFICULTY_CONFIG = [
   {
@@ -92,14 +95,42 @@ export default function InterviewPage() {
   const [cancelling, setCancelling] = useState(false);
   const [isRefExpanded, setIsRefExpanded] = useState(false);
 
+  // Mode A (practice) vs Mode B (verified) Assessment Integrity state
+  const [assessmentMode, setAssessmentMode] = useState('practice');
+  const [integrityPolicy, setIntegrityPolicy] = useState(null);
+  const [myAttempts, setMyAttempts] = useState([]);
+  const [reassessmentFromAttemptId, setReassessmentFromAttemptId] = useState(null);
+  const [verifiedAttempt, setVerifiedAttempt] = useState(null);
+  const [verifiedTiming, setVerifiedTiming] = useState(null);
+  const [initialScreenStream, setInitialScreenStream] = useState(null);
+  const [initialMediaStream, setInitialMediaStream] = useState(null);
+
+  const completeRef = useRef(null);
+
+  const proctoring = useVerifiedProctoring({
+    enabled: Boolean(
+      (state === STATES.ACTIVE || state === STATES.RESULT || state === STATES.EVALUATING) &&
+        interview?.assessmentMode === 'verified' &&
+        (verifiedAttempt?._id || interview?.integrityAttemptId)
+    ),
+    attemptId: verifiedAttempt?._id || interview?.integrityAttemptId || null,
+    policy: verifiedAttempt?.policySnapshot || integrityPolicy,
+    initialTiming: verifiedTiming,
+    initialScreenStream,
+    initialMediaStream,
+    onTimeExpired: () => completeRef.current?.(),
+  });
+
   // Check for any existing active session and fetch role-aware recommendations on mount
   useEffect(() => {
     let isMounted = true;
     const initInterviewSetup = async () => {
       try {
-        const [activeRes, configRes] = await Promise.allSettled([
+        const [activeRes, configRes, policyRes, myAttemptsRes] = await Promise.allSettled([
           interviewAPI.getActive(),
           interviewConfigAPI.getRecommended(),
+          integrityAPI.getPolicy(),
+          integrityAPI.getMyAttempts(),
         ]);
 
         if (!isMounted) return;
@@ -107,6 +138,27 @@ export default function InterviewPage() {
         if (activeRes.status === 'fulfilled' && activeRes.value?.data?.data?.active) {
           setActiveSession(activeRes.value.data.data.active);
         }
+
+        if (policyRes.status === 'fulfilled' && policyRes.value?.data?.data?.policy) {
+          setIntegrityPolicy(policyRes.value.data.data.policy);
+        }
+
+        let fetchedAttempts = [];
+        if (myAttemptsRes.status === 'fulfilled' && Array.isArray(myAttemptsRes.value?.data?.data?.attempts)) {
+          fetchedAttempts = myAttemptsRes.value.data.data.attempts;
+          setMyAttempts(fetchedAttempts);
+        }
+
+        const searchParams = new URLSearchParams(location.search);
+        const queryReassessmentFrom = searchParams.get('reassessmentFrom');
+        const matchedReassessment = queryReassessmentFrom
+          ? fetchedAttempts.find(
+              (a) =>
+                a._id === queryReassessmentFrom &&
+                ['REASSESSMENT_APPROVED', 'REASSESSMENT_REQUIRED'].includes(a.reviewStatus) &&
+                !a.adminDecision?.approvedNewInterviewId
+            )
+          : null;
 
         if (configRes.status === 'fulfilled' && configRes.value?.data?.data) {
           const cfgData = configRes.value.data.data;
@@ -119,7 +171,7 @@ export default function InterviewPage() {
           const passedRole = location.state?.role;
           const passedCustomQuestion = location.state?.customQuestion;
           const queryBlueprintId =
-            new URLSearchParams(location.search).get('blueprintId') || location.state?.blueprintId || null;
+            searchParams.get('blueprintId') || location.state?.blueprintId || null;
 
           let loadedBlueprint = null;
           if (queryBlueprintId) {
@@ -173,6 +225,20 @@ export default function InterviewPage() {
             }));
           }
         }
+
+        if (matchedReassessment) {
+          const origIv = matchedReassessment.interviewId || {};
+          setReassessmentFromAttemptId(matchedReassessment._id);
+          setAssessmentMode('verified');
+          setSetup((prev) => ({
+            ...prev,
+            category: origIv.category || prev.category,
+            role: origIv.role || prev.role,
+            difficulty: origIv.difficulty || prev.difficulty,
+            totalQuestions: origIv.totalQuestions || prev.totalQuestions,
+            durationMinutes: origIv.targetDurationMinutes || prev.durationMinutes,
+          }));
+        }
       } catch (err) {
         console.debug('Interview bootstrap note:', err.message);
       }
@@ -182,9 +248,38 @@ export default function InterviewPage() {
     return () => { isMounted = false; };
   }, [location.state, location.search]);
 
+  const getDraftKey = (interviewId, qNumber) =>
+    interviewId && qNumber ? `mavi_draft_${interviewId}_${qNumber}` : null;
+
+  const restoreDraftForQuestion = (interviewObj, qObj) => {
+    try {
+      const key = getDraftKey(interviewObj?._id, qObj?.questionNumber);
+      if (key) {
+        const saved = localStorage.getItem(key);
+        if (saved) setAnswer(saved);
+      }
+    } catch {
+      // Ignore storage read issues cleanly
+    }
+  };
+
+  const clearDraftForQuestion = (interviewObj, qObj) => {
+    try {
+      const key = getDraftKey(interviewObj?._id, qObj?.questionNumber);
+      if (key) localStorage.removeItem(key);
+    } catch {
+      // Ignore storage clear issues cleanly
+    }
+  };
+
   const handleResumeActive = () => {
     if (!activeSession) return;
     setInterview(activeSession.interview);
+    if (activeSession.interview?.assessmentMode === 'verified') {
+      setAssessmentMode('verified');
+      setVerifiedAttempt(activeSession.attempt || null);
+      setVerifiedTiming(activeSession.timing || null);
+    }
     const isCompleted =
       activeSession.isAllAnswered ||
       activeSession.interview?.isAllAnswered ||
@@ -195,6 +290,7 @@ export default function InterviewPage() {
       return;
     }
     setQuestion(activeSession.currentQuestion);
+    restoreDraftForQuestion(activeSession.interview, activeSession.currentQuestion);
     setState(STATES.ACTIVE);
   };
 
@@ -203,7 +299,12 @@ export default function InterviewPage() {
     setCancelling(true);
     try {
       await interviewAPI.cancel(activeSession.interview._id);
+      proctoring.stopAllCaptureTracks();
       setActiveSession(null);
+      setVerifiedAttempt(null);
+      setVerifiedTiming(null);
+      setInitialScreenStream(null);
+      setInitialMediaStream(null);
       toast.success('Active interview session cancelled');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to cancel session');
@@ -252,6 +353,32 @@ export default function InterviewPage() {
     }
   };
 
+  const buildStartPayload = (modeOverride = assessmentMode, consentPayload = null) => {
+    const trimmedRole = setup.role.trim();
+    return {
+      category: setup.category,
+      role: trimmedRole,
+      difficulty: setup.difficulty,
+      totalQuestions: Number(setup.totalQuestions),
+      configurationId: setup.configurationId || selectedTypeObj?.id || null,
+      interviewType: setup.interviewType || selectedTypeObj?.interviewTypeId || null,
+      competencies: setup.competencies?.length ? setup.competencies : (selectedTypeObj?.competencies || []),
+      assessmentMode: modeOverride,
+      ...(consentPayload ? { integrityConsent: consentPayload } : {}),
+      ...(setup.blueprintId ? { blueprintId: setup.blueprintId } : {}),
+      ...(setup.customQuestion ? { customQuestion: setup.customQuestion } : {}),
+      ...(selectedTypeObj || setup.interviewType || setup.configurationId
+        ? { durationMinutes: Number(setup.durationMinutes || selectedTypeObj?.defaultDuration || 30) }
+        : { durationMinutes: Number(setup.durationMinutes || 30) }),
+      ...(setup.careerTrack && setup.careerTrack !== 'UNSPECIFIED'
+        ? { careerTrack: setup.careerTrack }
+        : {}),
+      ...(setup.experienceLevel && setup.experienceLevel !== 'UNSPECIFIED'
+        ? { experienceLevel: setup.experienceLevel }
+        : {}),
+    };
+  };
+
   const handleStart = async () => {
     if (activeSession) {
       toast.error('Please resume or cancel your active interview session first.');
@@ -282,34 +409,34 @@ export default function InterviewPage() {
     }
 
     setErrors({});
-    setIsStarting(true);
 
-    const payload = {
-      category: setup.category,
-      role: trimmedRole,
-      difficulty: setup.difficulty,
-      totalQuestions: Number(setup.totalQuestions),
-      configurationId: setup.configurationId || selectedTypeObj?.id || null,
-      interviewType: setup.interviewType || selectedTypeObj?.interviewTypeId || null,
-      competencies: setup.competencies?.length ? setup.competencies : (selectedTypeObj?.competencies || []),
-      ...(setup.blueprintId ? { blueprintId: setup.blueprintId } : {}),
-      ...(setup.customQuestion ? { customQuestion: setup.customQuestion } : {}),
-      ...(selectedTypeObj || setup.interviewType || setup.configurationId
-        ? { durationMinutes: Number(setup.durationMinutes || selectedTypeObj?.defaultDuration || 30) }
-        : {}),
-      ...(setup.careerTrack && setup.careerTrack !== 'UNSPECIFIED'
-        ? { careerTrack: setup.careerTrack }
-        : {}),
-      ...(setup.experienceLevel && setup.experienceLevel !== 'UNSPECIFIED'
-        ? { experienceLevel: setup.experienceLevel }
-        : {}),
-    };
+    // Mode B: Never start timer or activate permissions before explicit Pre-Assessment Instructions
+    if (assessmentMode === 'verified') {
+      if (!integrityPolicy) {
+        try {
+          const pRes = await integrityAPI.getPolicy();
+          setIntegrityPolicy(pRes.data?.data?.policy || {});
+        } catch {
+          setIntegrityPolicy({});
+        }
+      }
+      setStartError(null);
+      setState(STATES.PREFLIGHT);
+      window.scrollTo?.({ top: 0 });
+      return;
+    }
+
+    setIsStarting(true);
+    const payload = buildStartPayload('practice', null);
 
     try {
       setStartError(null);
       const res = await interviewAPI.start(payload);
+      setVerifiedAttempt(null);
+      setVerifiedTiming(null);
       setInterview(res.data.data.interview);
       setQuestion(res.data.data.currentQuestion);
+      restoreDraftForQuestion(res.data.data.interview, res.data.data.currentQuestion);
       setState(STATES.ACTIVE);
     } catch (err) {
       const msg =
@@ -334,7 +461,45 @@ export default function InterviewPage() {
     }
   };
 
+  const handleConfirmedVerifiedStart = async ({ screenStream, mediaStream, consentPayload }) => {
+    setIsStarting(true);
+    try {
+      setStartError(null);
+      const res = reassessmentFromAttemptId
+        ? await integrityAPI.startApprovedReassessment(reassessmentFromAttemptId, consentPayload)
+        : await interviewAPI.start(buildStartPayload('verified', consentPayload));
+
+      const data = res.data?.data || {};
+      setInitialScreenStream(screenStream || null);
+      setInitialMediaStream(mediaStream || null);
+      setVerifiedAttempt(data.attempt || null);
+      setVerifiedTiming(data.timing || null);
+      setReassessmentFromAttemptId(null);
+      setInterview(data.interview);
+      setQuestion(data.currentQuestion);
+      restoreDraftForQuestion(data.interview, data.currentQuestion);
+      setState(STATES.ACTIVE);
+      window.scrollTo?.({ top: 0 });
+    } catch (err) {
+      screenStream?.getTracks?.().forEach((t) => t.stop());
+      mediaStream?.getTracks?.().forEach((t) => t.stop());
+      const msg =
+        err.response?.data?.message || 'Failed to start verified assessment session.';
+      toast.error(msg);
+      setStartError(msg);
+      setState(STATES.SETUP);
+    } finally {
+      setIsStarting(false);
+    }
+  };
+
   const handleSubmit = async () => {
+    if (interview?.assessmentMode === 'verified' && proctoring.isPaused) {
+      toast.error(
+        'Assessment is currently paused due to a mandatory interruption. Resume screen sharing or connectivity to continue.'
+      );
+      return;
+    }
     if (!answer.trim()) return toast.error('Please write your answer');
     const submittedText = answer.trim();
     if (submittedText.length < 5) return toast.error('Answer must be at least 5 characters');
@@ -344,6 +509,10 @@ export default function InterviewPage() {
         answerText: submittedText,
         questionId: question?.questionId || question?._id,
       });
+      clearDraftForQuestion(interview, question);
+      if (res.data?.data?.timing) {
+        proctoring.syncTimingFromResult(res.data.data);
+      }
       setEvaluation({
         ...res.data.data,
         submittedAnswerText: submittedText,
@@ -352,6 +521,11 @@ export default function InterviewPage() {
       setState(STATES.RESULT);
     } catch (err) {
       const msg = err.response?.data?.message || 'Failed to submit answer';
+      if (err.response?.data?.code === 'ASSESSMENT_TIME_EXPIRED') {
+        toast.error('Assessment time expired. Finalizing submitted answers...');
+        handleComplete(interview?._id);
+        return;
+      }
       if (msg.includes('All questions have been answered') || err.response?.data?.code === 'ALL_QUESTIONS_ANSWERED') {
         toast.success('All questions completed. Finalizing evaluation report...');
         handleComplete(interview?._id);
@@ -366,6 +540,7 @@ export default function InterviewPage() {
     if (evaluation.isLastQuestion) { handleComplete(); return; }
     setQuestion(evaluation.nextQuestion);
     setAnswer('');
+    restoreDraftForQuestion(interview, evaluation.nextQuestion);
     setEvaluation(null);
     setIsRefExpanded(false);
     setState(STATES.ACTIVE);
@@ -377,6 +552,11 @@ export default function InterviewPage() {
     setState(STATES.LOADING);
     try {
       const res = await interviewAPI.complete(targetId);
+      proctoring.stopAllCaptureTracks();
+      initialScreenStream?.getTracks?.().forEach((t) => t.stop());
+      initialMediaStream?.getTracks?.().forEach((t) => t.stop());
+      setInitialScreenStream(null);
+      setInitialMediaStream(null);
       setReport(res.data.data.report);
       setActiveSession(null);
       setState(STATES.COMPLETE);
@@ -385,6 +565,19 @@ export default function InterviewPage() {
       setState(STATES.RESULT);
     }
   };
+
+  useEffect(() => {
+    completeRef.current = () => {
+      if (interview?._id) handleComplete(interview._id);
+    };
+  });
+
+  useEffect(() => {
+    return () => {
+      initialScreenStream?.getTracks?.().forEach((t) => t.stop());
+      initialMediaStream?.getTracks?.().forEach((t) => t.stop());
+    };
+  }, [initialScreenStream, initialMediaStream]);
 
   // ── SETUP ──
   if (state === STATES.SETUP) {
@@ -600,6 +793,128 @@ export default function InterviewPage() {
                 </div>
               </div>
             )}
+
+            {/* Assessment Mode Selector (Mode A Practice vs Mode B Verified) */}
+            <div className="space-y-2.5 pb-2 border-b border-[var(--border-color)]">
+              {reassessmentFromAttemptId && (
+                <div className="p-3.5 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <span className="font-semibold text-emerald-800 dark:text-emerald-300">
+                      Approved Reassessment Slot Active:
+                    </span>{' '}
+                    <span className="text-[var(--text-secondary)]">
+                      Launching a fresh equivalent Verified Assessment while preserving your previous attempt untouched.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReassessmentFromAttemptId(null)}
+                    className="text-[var(--text-muted)] hover:text-[var(--text-primary)] underline"
+                  >
+                    Cancel Reassessment Link
+                  </button>
+                </div>
+              )}
+
+              {!reassessmentFromAttemptId && myAttempts.some((a) => a.adminDecision?.reassessmentSlotAvailable && !a.adminDecision?.approvedNewInterviewId) && (
+                <div className="p-3 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-[var(--text-primary)] font-medium">
+                    You have an approved reassessment slot ready to launch.
+                  </span>
+                  {(() => {
+                    const slot = myAttempts.find((a) => a.adminDecision?.reassessmentSlotAvailable && !a.adminDecision?.approvedNewInterviewId);
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const origIv = slot.interviewId || {};
+                          setReassessmentFromAttemptId(slot._id);
+                          setAssessmentMode('verified');
+                          setSetup((prev) => ({
+                            ...prev,
+                            category: origIv.category || prev.category,
+                            role: origIv.role || prev.role,
+                            difficulty: origIv.difficulty || prev.difficulty,
+                            totalQuestions: origIv.totalQuestions || prev.totalQuestions,
+                            durationMinutes: origIv.targetDurationMinutes || prev.durationMinutes,
+                          }));
+                        }}
+                        className="px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-700 text-white font-semibold"
+                      >
+                        Load Reassessment Setup
+                      </button>
+                    );
+                  })()}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between">
+                <div>
+                  <label className="block text-sm font-semibold text-[var(--text-primary)]">
+                    Assessment Mode
+                  </label>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                    Practice freely with zero monitoring or enter Verified Assessment Mode with transparent integrity controls.
+                  </p>
+                </div>
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-color)] text-[var(--text-primary)]">
+                  {assessmentMode === 'verified' ? 'Mode B: Verified' : 'Mode A: Practice'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Assessment Mode">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={assessmentMode === 'practice'}
+                  disabled={isStarting || Boolean(reassessmentFromAttemptId)}
+                  onClick={() => setAssessmentMode('practice')}
+                  className={`p-3.5 rounded-lg text-left border transition-all ${
+                    assessmentMode === 'practice'
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-subtle)] text-[var(--text-primary)] ring-1 ring-[var(--accent-primary)]/30'
+                      : 'border-[var(--border-color)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                  } disabled:opacity-60`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold text-[var(--text-primary)]">
+                      Mode A — Practice Mode
+                    </span>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      Unrestricted
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed">
+                    Free learning experience. No screen sharing, fullscreen lock, or proctoring required.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={assessmentMode === 'verified'}
+                  disabled={isStarting}
+                  onClick={() => setAssessmentMode('verified')}
+                  className={`p-3.5 rounded-lg text-left border transition-all ${
+                    assessmentMode === 'verified'
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-subtle)] text-[var(--text-primary)] ring-1 ring-[var(--accent-primary)]/30'
+                      : 'border-[var(--border-color)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                  } disabled:opacity-60`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+                      <HiOutlineShieldCheck className="w-4 h-4 text-[var(--accent-primary)]" />
+                      <span>Mode B — Verified Assessment</span>
+                    </span>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+                      Monitored
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed">
+                    Includes preflight instructions, explicit consent, server timer, screen-share check, and audit trail.
+                  </p>
+                </button>
+              </div>
+            </div>
 
             {/* 1. Interview Modality Selection */}
             <div>
@@ -927,7 +1242,13 @@ export default function InterviewPage() {
                 ) : (
                   <>
                     <HiOutlineLightningBolt className="w-5 h-5" />
-                    <span>Launch AI Practice Interview ({setup.totalQuestions} Questions · {setup.durationMinutes || 30}m)</span>
+                    <span>
+                      {reassessmentFromAttemptId
+                        ? `Start Reassessment Preflight (${setup.totalQuestions} Questions · ${setup.durationMinutes || 30}m)`
+                        : assessmentMode === 'verified'
+                          ? `Proceed to Verified Assessment Instructions (${setup.totalQuestions} Questions · ${setup.durationMinutes || 30}m)`
+                          : `Launch AI Practice Interview (${setup.totalQuestions} Questions · ${setup.durationMinutes || 30}m)`}
+                    </span>
                   </>
                 )}
               </button>
@@ -985,6 +1306,32 @@ export default function InterviewPage() {
     );
   }
 
+  // ── PREFLIGHT (VERIFIED ASSESSMENT MODE) ──
+  if (state === STATES.PREFLIGHT) {
+    const matchedOrig = reassessmentFromAttemptId
+      ? myAttempts.find((a) => a._id === reassessmentFromAttemptId)
+      : null;
+    const nextAttemptNum = matchedOrig ? (matchedOrig.attemptNumber || 1) + 1 : 1;
+    return (
+      <PreAssessmentInstructions
+        assessmentTitle={`${setup.role || 'AI Assessment'} · ${setup.category}`}
+        durationMinutes={Number(setup.durationMinutes || 30)}
+        totalQuestions={Number(setup.totalQuestions || 5)}
+        attemptNumber={nextAttemptNum}
+        policy={integrityPolicy || {}}
+        isSubmitting={isStarting}
+        onConfirmStart={handleConfirmedVerifiedStart}
+        onSwitchToPractice={() => {
+          setAssessmentMode('practice');
+          setReassessmentFromAttemptId(null);
+          setState(STATES.SETUP);
+          toast.success('Switched to unrestricted Practice Mode.');
+        }}
+        onCancel={() => setState(STATES.SETUP)}
+      />
+    );
+  }
+
   // ── LOADING ──
   if (state === STATES.LOADING) return <LoadingSpinner size="lg" text="Preparing your interview..."/>;
 
@@ -992,6 +1339,24 @@ export default function InterviewPage() {
   if (state === STATES.ACTIVE) return (
     <div className="page-container animate-fade-in">
       <div className="max-w-3xl mx-auto">
+        {interview?.assessmentMode === 'verified' && (
+          <VerifiedMonitoringBar
+            attemptNumber={interview?.attemptNumber || verifiedAttempt?.attemptNumber || 1}
+            remainingSeconds={proctoring.remainingSeconds}
+            screenShareStatus={proctoring.screenShareStatus}
+            fullscreenStatus={proctoring.fullscreenStatus}
+            cameraStatus={proctoring.cameraStatus}
+            microphoneStatus={proctoring.microphoneStatus}
+            networkStatus={proctoring.networkStatus}
+            isPaused={proctoring.isPaused}
+            pauseReason={proctoring.pauseReason}
+            warningCount={proctoring.warningCount}
+            activeWarning={proctoring.activeWarning}
+            onResumeScreenShare={proctoring.resumeScreenShare}
+            onReenterFullscreen={proctoring.reenterFullscreen}
+            onAcknowledgeWarning={proctoring.acknowledgeActiveWarning}
+          />
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div className="flex flex-wrap items-center gap-2">
             <div className="badge-primary">Q{question?.questionNumber || 1}/{question?.totalQuestions || interview?.totalQuestions || 5}</div>
@@ -1030,10 +1395,34 @@ export default function InterviewPage() {
         </div>
         <div className="glass-card p-6">
           <label className="block text-sm font-semibold text-[var(--text-primary)] mb-2">Your Answer</label>
-          <textarea className="input-field min-h-[180px] resize-y" placeholder="Type your answer here..." value={answer} onChange={e=>setAnswer(e.target.value)}/>
+          <textarea
+            className="input-field min-h-[180px] resize-y"
+            placeholder="Type your answer here..."
+            value={answer}
+            onChange={(e) => {
+              const val = e.target.value;
+              setAnswer(val);
+              try {
+                const key = getDraftKey(interview?._id, question?.questionNumber);
+                if (key) localStorage.setItem(key, val);
+              } catch {
+                // Ignore localStorage quota failures cleanly
+              }
+            }}
+          />
           <div className="flex justify-between items-center mt-4">
-            <span className="text-xs text-[var(--text-muted)]">{answer.trim().split(/\s+/).filter(Boolean).length} words</span>
-            <button onClick={handleSubmit} className="btn-primary flex items-center gap-2"><HiOutlineCheck/> Submit Answer</button>
+            <span className="text-xs text-[var(--text-muted)]">
+              {answer.trim().split(/\s+/).filter(Boolean).length} words
+              {interview?.assessmentMode === 'verified' && answer.trim() ? ' · Draft auto-saved locally' : ''}
+            </span>
+            <button
+              onClick={handleSubmit}
+              disabled={interview?.assessmentMode === 'verified' && proctoring.isPaused}
+              className="btn-primary flex items-center gap-2 disabled:opacity-50"
+            >
+              <HiOutlineCheck />
+              {interview?.assessmentMode === 'verified' && proctoring.isPaused ? 'Paused (Resume Sharing)' : 'Submit Answer'}
+            </button>
           </div>
         </div>
       </div>
@@ -1072,6 +1461,24 @@ export default function InterviewPage() {
     return (
       <div className="page-container animate-fade-in pb-16">
         <div className="max-w-4xl mx-auto space-y-6">
+          {interview?.assessmentMode === 'verified' && (
+            <VerifiedMonitoringBar
+              attemptNumber={interview?.attemptNumber || verifiedAttempt?.attemptNumber || 1}
+              remainingSeconds={proctoring.remainingSeconds}
+              screenShareStatus={proctoring.screenShareStatus}
+              fullscreenStatus={proctoring.fullscreenStatus}
+              cameraStatus={proctoring.cameraStatus}
+              microphoneStatus={proctoring.microphoneStatus}
+              networkStatus={proctoring.networkStatus}
+              isPaused={proctoring.isPaused}
+              pauseReason={proctoring.pauseReason}
+              warningCount={proctoring.warningCount}
+              activeWarning={proctoring.activeWarning}
+              onResumeScreenShare={proctoring.resumeScreenShare}
+              onReenterFullscreen={proctoring.reenterFullscreen}
+              onAcknowledgeWarning={proctoring.acknowledgeActiveWarning}
+            />
+          )}
 
           {/* ── 1. Top Progress & Rubric Meta Header ── */}
           <div className="glass-card p-5">
@@ -1551,6 +1958,32 @@ export default function InterviewPage() {
             <p className="text-sm text-[var(--text-secondary)] leading-relaxed">{report.overallFeedback}</p>
           </div>
         </div>
+
+        {(interview?.assessmentMode === 'verified' || report?.integritySummary) && (
+          <div className="glass-card p-5 border-l-4 border-l-sky-500 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <HiOutlineShieldCheck className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                <h3 className="text-sm font-bold text-[var(--text-primary)]">
+                  Verified Assessment Integrity Record · Attempt #{report.integritySummary?.attemptNumber || interview?.attemptNumber || 1}
+                </h3>
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+                  {report.integritySummary?.reviewStatus || 'SUBMITTED'}
+                </span>
+              </div>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Telemetry capture tracks have stopped. Experienced a legitimate technical interruption? You can inspect your integrity summary or request an administrator reassessment review inside the full report.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate(`/reports?type=ai&id=${report.interviewId}`)}
+              className="btn-secondary text-xs px-3.5 py-2 shrink-0"
+            >
+              Inspect Integrity &amp; Reassessment Options
+            </button>
+          </div>
+        )}
 
         {/* Adaptive Assessment Summary (if follow-ups were generated) */}
         {report.adaptiveSummary?.followUpsTriggered > 0 && (

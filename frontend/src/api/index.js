@@ -308,4 +308,28 @@ export const blueprintAPI = {
   delete: (id) => api.delete(`/blueprints/${id}`),
 };
 
+export const integrityAPI = {
+  getPolicy: () => api.get('/integrity/policy'),
+  getMyAttempts: () => api.get('/integrity/my-attempts'),
+  getAttemptState: (attemptId) => api.get(`/integrity/attempts/${encodeURIComponent(attemptId)}/state`),
+  recordEvent: (attemptId, data) => api.post(`/integrity/attempts/${encodeURIComponent(attemptId)}/events`, data),
+  acknowledgeWarning: (attemptId, eventId = null) =>
+    api.post(`/integrity/attempts/${encodeURIComponent(attemptId)}/acknowledge`, { eventId }),
+  requestReassessment: (attemptId, data) =>
+    api.post(`/integrity/attempts/${encodeURIComponent(attemptId)}/request-reassessment`, data),
+  startApprovedReassessment: (attemptId, data) =>
+    api.post(`/integrity/attempts/${encodeURIComponent(attemptId)}/start-reassessment`, data, { timeout: 60000 }),
+
+  // Admin Governance
+  adminUpdatePolicy: (data) => api.put('/integrity/admin/policy', data),
+  adminListAttempts: (params) => api.get('/integrity/admin/attempts', { params }),
+  adminGetAttemptDetail: (attemptId) =>
+    api.get(`/integrity/admin/attempts/${encodeURIComponent(attemptId)}`),
+  adminSubmitDecision: (attemptId, data) =>
+    api.post(`/integrity/admin/attempts/${encodeURIComponent(attemptId)}/decision`, data),
+  adminPurgeAttemptEvidence: (attemptId) =>
+    api.delete(`/integrity/admin/attempts/${encodeURIComponent(attemptId)}/evidence`),
+  adminPurgeExpiredEvidence: () => api.post('/integrity/admin/retention/purge'),
+};
+
 export { liveAPI } from './liveApi';

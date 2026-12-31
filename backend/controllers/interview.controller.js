@@ -30,6 +30,8 @@ class InterviewController {
         customRoleTitle,
         customQuestion,
         blueprintId,
+        assessmentMode,
+        integrityConsent,
       } = req.body;
       const result = await interviewService.startInterview(req.user._id, {
         category,
@@ -49,6 +51,8 @@ class InterviewController {
         customRoleTitle,
         customQuestion,
         blueprintId: blueprintId || null,
+        assessmentMode: assessmentMode || 'practice',
+        integrityConsent: integrityConsent || null,
       });
 
       return ApiResponse.created(res, 'Interview started successfully', result);

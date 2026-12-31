@@ -64,7 +64,8 @@ const errorHandler = (err, req, res, next) => {
       res,
       err.statusCode,
       safeMessage,
-      err.errors ? sanitizeObject(err.errors) : []
+      err.errors ? sanitizeObject(err.errors) : [],
+      err.code || null
     );
   }
 

@@ -37,13 +37,15 @@ class ApiResponse {
    * @param {string} message - Error message
    * @param {array} errors - Field-level errors
    */
-  static error(res, statusCode = 500, message = 'Something went wrong', errors = []) {
-    return res.status(statusCode).json({
+  static error(res, statusCode = 500, message = 'Something went wrong', errors = [], code = null) {
+    const body = {
       success: false,
       statusCode,
       message,
       errors,
-    });
+    };
+    if (code) body.code = code;
+    return res.status(statusCode).json(body);
   }
 }
 

@@ -64,6 +64,14 @@ const startInterviewRules = [
     .optional({ nullable: true })
     .isMongoId()
     .withMessage('Invalid blueprint ID'),
+  body('assessmentMode')
+    .optional()
+    .isIn(['practice', 'verified'])
+    .withMessage('assessmentMode must be practice or verified'),
+  body('integrityConsent')
+    .optional({ nullable: true })
+    .isObject()
+    .withMessage('integrityConsent must be an object'),
 ];
 
 const submitAnswerRules = [

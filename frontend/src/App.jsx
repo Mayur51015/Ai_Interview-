@@ -45,6 +45,7 @@ const CandidateInterviewersPage = lazy(() => import('./pages/CandidateInterviewe
 const InterviewerDashboardPage = lazy(() => import('./pages/InterviewerDashboardPage'));
 const AdminExpertInterviewersPage = lazy(() => import('./pages/AdminExpertInterviewersPage'));
 const AdminReviewQueuePage = lazy(() => import('./pages/AdminReviewQueuePage'));
+const AdminAssessmentIntegrityPage = lazy(() => import('./pages/AdminAssessmentIntegrityPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 function PageLoader() {
@@ -252,6 +253,14 @@ export default function App() {
                 element={
                   <ProtectedRoute rolesAllowed={['ADMIN']}>
                     <AdminReviewQueuePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/assessment-integrity"
+                element={
+                  <ProtectedRoute rolesAllowed={['ADMIN']}>
+                    <AdminAssessmentIntegrityPage />
                   </ProtectedRoute>
                 }
               />
