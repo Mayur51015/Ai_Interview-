@@ -20,7 +20,17 @@ class InterviewQuestionGenerationService {
    * and server-persisted candidate profile (never trusting unvalidated client overrides).
    */
   buildGenerationContext({ validatedConfig = null, candidateProfile = null, requestParams = {} } = {}) {
+    const blueprintContext = requestParams.blueprintContext || null;
+    const blueprintComps = Array.isArray(blueprintContext?.competencies)
+      ? blueprintContext.competencies.filter((c) => typeof c === 'string' && c.trim())
+      : [];
+
     if (validatedConfig && validatedConfig.configurationId) {
+      const baseComps = Array.isArray(validatedConfig.competencies) && validatedConfig.competencies.length > 0
+        ? validatedConfig.competencies
+        : [validatedConfig.geminiCategory || validatedConfig.interviewTypeLabel];
+      const mergedComps = [...new Set([...blueprintComps, ...baseComps])].slice(0, 8);
+
       return {
         mode: 'CONFIGURED',
         configurationId: validatedConfig.configurationId,
@@ -41,12 +51,11 @@ class InterviewQuestionGenerationService {
         functionalDomain: validatedConfig.functionalDomain || validatedConfig.jobFamily || null,
         jobFamily: validatedConfig.jobFamily || validatedConfig.functionalDomain || null,
         questionFormat: validatedConfig.questionFormat || interviewConfigEngine.QUESTION_FORMATS.AUDIO_VIDEO_TEXT.id,
-        competencies: Array.isArray(validatedConfig.competencies) && validatedConfig.competencies.length > 0
-          ? validatedConfig.competencies
-          : [validatedConfig.geminiCategory || validatedConfig.interviewTypeLabel],
+        competencies: mergedComps,
         difficulty: validatedConfig.difficulty || 'beginner',
         durationMinutes: Number(validatedConfig.durationMinutes || 30),
         totalQuestions: Number(validatedConfig.totalQuestions || requestParams.count || 5),
+        blueprintContext,
       };
     }
 
@@ -109,10 +118,11 @@ class InterviewQuestionGenerationService {
       functionalDomain: candidateProfile?.functionalDomain || candidateProfile?.jobFamily || null,
       jobFamily: candidateProfile?.jobFamily || candidateProfile?.functionalDomain || null,
       questionFormat: resolvedFormat,
-      competencies: resolvedCompetencies,
+      competencies: [...new Set([...blueprintComps, ...resolvedCompetencies])].slice(0, 8),
       difficulty: resolvedDifficulty,
       durationMinutes: Number(requestParams.durationMinutes || 30),
       totalQuestions,
+      blueprintContext,
     };
   }
 

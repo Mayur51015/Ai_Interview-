@@ -75,6 +75,9 @@ class AdaptiveEngine {
       (Array.isArray(evaluation.missingEvidence) && evaluation.missingEvidence.length > 0);
     const missingList = evaluation.missingConcepts || evaluation.missingEvidence || [];
     const clarityScore = evaluation.clarity ?? 10.0;
+    const completenessScore = evaluation.completeness ?? 10.0;
+    const isUnverifiedEvidence =
+      evaluation.evidenceValidationStatus === 'UNVERIFIED' && wordCount < 45;
 
     // ── PRIORITY 1: DEEP DIVE (Score >= 8.0) ──────────────────────────────────
     // High mastery takes precedence over minor missing concepts or brevity
@@ -89,8 +92,9 @@ class AdaptiveEngine {
       return {
         shouldFollowUp: true,
         strategy: 'deep_dive',
+        probeFocus: 'alternatives_and_tradeoffs',
         targetDifficulty,
-        reason: 'Priority 1 [deep_dive]: Strong candidate performance; probing edge cases, architectural scale, and trade-offs.',
+        reason: 'Priority 1 [deep_dive]: Strong candidate performance; probing edge cases, alternatives, architectural scale, and trade-offs.',
       };
     }
 
@@ -107,6 +111,7 @@ class AdaptiveEngine {
       return {
         shouldFollowUp: true,
         strategy: 'simplify_foundation',
+        probeFocus: 'core_fundamentals',
         targetDifficulty,
         reason: 'Priority 2 [simplify_foundation]: Candidate struggled with core question; pivoting to scaffolded foundational concepts.',
       };
@@ -118,18 +123,20 @@ class AdaptiveEngine {
       return {
         shouldFollowUp: true,
         strategy: 'probe_missing',
+        probeFocus: score >= 6.0 ? 'implementation_decisions' : 'problem_solving_approach',
         targetDifficulty: baseDifficulty,
         reason: `Priority 3 [probe_missing]: Probing specifically omitted concepts: ${missingList.slice(0, 3).join(', ')}.`,
       };
     }
 
-    // ── PRIORITY 4: CLARIFY AMBIGUITY (Brief < 15 words or Clarity < 6.0) ─────
-    if (wordCount < 15 || clarityScore < 6.0) {
+    // ── PRIORITY 4: CLARIFY AMBIGUITY (Brief < 15 words, Clarity < 6.0, or Vague/Unverified Reasoning)
+    if (wordCount < 15 || clarityScore < 6.0 || isUnverifiedEvidence || completenessScore < 5.5) {
       return {
         shouldFollowUp: true,
         strategy: 'clarify_ambiguity',
+        probeFocus: 'concrete_specificity',
         targetDifficulty: baseDifficulty,
-        reason: 'Priority 4 [clarify_ambiguity]: Brief or ambiguous answer provided; requesting specific practical clarification.',
+        reason: 'Priority 4 [clarify_ambiguity]: Brief, incomplete, or unsubstantiated explanation provided; requesting concrete implementation mechanics or real-world specifics.',
       };
     }
 
@@ -137,14 +144,71 @@ class AdaptiveEngine {
     return {
       shouldFollowUp: true,
       strategy: 'deep_dive',
+      probeFocus: 'alternatives_and_tradeoffs',
       targetDifficulty: baseDifficulty,
-      reason: 'Fallback [deep_dive]: Solid baseline response; exploring practical implementation trade-offs.',
+      reason: 'Fallback [deep_dive]: Solid baseline response; exploring practical implementation decisions and trade-offs.',
     };
   }
 
   /**
+   * Computes normalized meaningful word stems for semantic overlap checks.
+   */
+  _tokenizeQuestion(text = '') {
+    const stopwords = new Set([
+      'what', 'when', 'where', 'which', 'would', 'could', 'should', 'how', 'why',
+      'about', 'your', 'with', 'from', 'that', 'this', 'have', 'they', 'their',
+      'does', 'did', 'can', 'into', 'between', 'within', 'there', 'were',
+      'explain', 'describe', 'please', 'walk', 'through', 'example',
+    ]);
+    return new Set(
+      String(text || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .map((w) => {
+          if (w.length > 5 && w.endsWith('ing')) return `${w.slice(0, -3)}e`;
+          if (w.length > 4 && w.endsWith('s')) return w.slice(0, -1);
+          return w;
+        })
+        .filter((w) => w.length > 2 && !stopwords.has(w))
+    );
+  }
+
+  /**
+   * Rejects duplicate or near-duplicate questions against asked or queued session questions.
+   */
+  _isNearDuplicateQuestion(candidateText, existingQuestions = [], threshold = 0.55) {
+    const candidateClean = String(candidateText || '').toLowerCase().trim();
+    const candidateTokens = this._tokenizeQuestion(candidateClean);
+    if (candidateTokens.size === 0) return false;
+
+    for (const q of existingQuestions) {
+      const existingClean = String(q || '').toLowerCase().trim();
+      if (!existingClean) continue;
+      if (existingClean === candidateClean) return true;
+
+      const existingTokens = this._tokenizeQuestion(existingClean);
+      if (existingTokens.size === 0) continue;
+
+      let intersection = 0;
+      for (const t of candidateTokens) {
+        if (existingTokens.has(t)) intersection++;
+      }
+      const union = candidateTokens.size + existingTokens.size - intersection;
+      const jaccard = union > 0 ? intersection / union : 0;
+      const overlap = Math.min(candidateTokens.size, existingTokens.size) > 0
+        ? intersection / Math.min(candidateTokens.size, existingTokens.size)
+        : 0;
+      if (jaccard >= threshold || overlap >= 0.72) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Generates a context-aware, track-isolated adaptive follow-up question via Gemini.
-   * Includes graceful error fallback (returns null if AI fails, allowing interview to continue smoothly).
+   * Includes multi-turn context, deterministic anti-repetition guard, and graceful fallback.
    *
    * @param {object} params
    * @returns {Promise<object|null>} Canonical question object or null on provider failure
@@ -155,35 +219,56 @@ class AdaptiveEngine {
     candidateAnswer,
     evaluation,
     strategy = 'probe_missing',
+    probeFocus = 'implementation_decisions',
     targetDifficulty = 'intermediate',
     reason = '',
+    priorTurns = [],
   }) {
     try {
-      const previouslyAsked = (interview.questions || []).map((q) => q.questionText);
+      const previouslyAsked = (interview.questions || []).map((q) => q.questionText).filter(Boolean);
+      let rawOutput = null;
+      let correctiveFeedback = null;
 
-      const prompt = buildFollowUpQuestionPrompt({
-        category: interview.category,
-        role: interview.role,
-        careerTrack: interview.careerTrack || 'UNSPECIFIED',
-        experienceLevel: interview.experienceLevel || 'UNSPECIFIED',
-        interviewType: interview.interviewType || null,
-        currentQuestion,
-        candidateAnswer,
-        evaluation,
-        followUpStrategy: strategy,
-        targetDifficulty,
-        previouslyAskedQuestions: previouslyAsked,
-      });
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        const prompt = buildFollowUpQuestionPrompt({
+          category: interview.category,
+          role: interview.role,
+          careerTrack: interview.careerTrack || 'UNSPECIFIED',
+          experienceLevel: interview.experienceLevel || 'UNSPECIFIED',
+          interviewType: interview.interviewType || null,
+          currentQuestion,
+          candidateAnswer,
+          evaluation,
+          followUpStrategy: strategy,
+          probeFocus,
+          targetDifficulty,
+          previouslyAskedQuestions: previouslyAsked,
+          priorTurns,
+          correctiveFeedback,
+        });
 
-      const rawOutput = await geminiClient.generateJson({
-        prompt,
-        temperature: 0.2,
-        maxOutputTokens: 2048,
-        timeoutMs: 16000,
-      });
+        const candidateRaw = await geminiClient.generateJson({
+          prompt,
+          temperature: attempt === 1 ? 0.2 : 0.35,
+          maxOutputTokens: 2048,
+          timeoutMs: 16000,
+        });
+
+        const text = typeof candidateRaw?.questionText === 'string' ? candidateRaw.questionText.trim() : '';
+        if (text && text.length >= 15 && !this._isNearDuplicateQuestion(text, previouslyAsked)) {
+          rawOutput = candidateRaw;
+          break;
+        }
+
+        if (attempt === 1) {
+          correctiveFeedback = `Your previous generated question ("${text.slice(0, 120)}") repeated or closely overlapped an already asked/queued session question. Generate a genuinely distinct ${probeFocus} question.`;
+        } else {
+          rawOutput = candidateRaw && !this._isNearDuplicateQuestion(text, previouslyAsked, 0.78) ? candidateRaw : null;
+        }
+      }
 
       if (!rawOutput || typeof rawOutput !== 'object') {
-        logger.warn('Adaptive follow-up generation returned invalid output object; skipping follow-up');
+        logger.warn('Adaptive follow-up generation returned invalid or duplicate output; skipping follow-up');
         return null;
       }
 
@@ -222,6 +307,7 @@ class AdaptiveEngine {
         isFollowUp: true,
         parentQuestionNumber: currentQuestion.questionNumber || 1,
         followUpType: strategy,
+        probeFocus: rawOutput.probeFocus || probeFocus,
         followUpReason,
       };
     } catch (err) {

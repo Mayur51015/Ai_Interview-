@@ -32,6 +32,8 @@ const AdminSettingsPage = lazy(() => import('./pages/AdminSettingsPage'));
 const InterviewPage = lazy(() => import('./pages/InterviewPage'));
 const LiveInterviewPage = lazy(() => import('./pages/LiveInterviewPage'));
 const HrSimulatorPage = lazy(() => import('./pages/HrSimulatorPage'));
+const ProjectDefensePage = lazy(() => import('./pages/ProjectDefensePage'));
+const JobBlueprintPage = lazy(() => import('./pages/JobBlueprintPage'));
 const CommunityPage = lazy(() => import('./pages/CommunityPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
@@ -268,6 +270,22 @@ export default function App() {
                 element={
                   <ProtectedRoute rolesAllowed={['CANDIDATE']}>
                     <HrSimulatorPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/project-defense"
+                element={
+                  <ProtectedRoute rolesAllowed={['CANDIDATE']}>
+                    <ProjectDefensePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/blueprints"
+                element={
+                  <ProtectedRoute rolesAllowed={['CANDIDATE']}>
+                    <JobBlueprintPage />
                   </ProtectedRoute>
                 }
               />

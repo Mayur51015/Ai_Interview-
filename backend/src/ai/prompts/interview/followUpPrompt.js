@@ -21,8 +21,11 @@ const buildFollowUpQuestionPrompt = ({
   candidateAnswer = '',
   evaluation = {},
   followUpStrategy = 'probe_missing',
+  probeFocus = 'implementation_decisions',
   targetDifficulty = 'intermediate',
   previouslyAskedQuestions = [],
+  priorTurns = [],
+  correctiveFeedback = null,
 }) => {
   const normDifficulty = (targetDifficulty || 'intermediate').toLowerCase().trim();
   const trackUpper = String(careerTrack).toUpperCase().trim();
@@ -110,8 +113,35 @@ const buildFollowUpQuestionPrompt = ({
     ? previouslyAskedQuestions.map((q, i) => `${i + 1}. "${q}"`).join('\n')
     : 'None (this is the first question in the session)';
 
+  const focusDirectives = {
+    alternatives_and_tradeoffs:
+      'PROBE FOCUS: ALTERNATIVES & TRADE-OFFS — Ask what alternative designs, approaches, or policies they evaluated, why they chose their approach over alternatives, and what trade-offs or failure modes arise at scale.',
+    implementation_decisions:
+      'PROBE FOCUS: IMPLEMENTATION DECISIONS — Ask concretely how they would implement or execute their claimed approach step by step, including specific state transitions, constraints, or edge-case handling.',
+    problem_solving_approach:
+      'PROBE FOCUS: PROBLEM-SOLVING APPROACH — Ask how they diagnose, prioritize, and resolve the omitted gaps or constraints step by step.',
+    core_fundamentals:
+      'PROBE FOCUS: CORE FUNDAMENTALS — Ask a clear, approachable foundational question that builds confidence while testing core reasoning.',
+    concrete_specificity:
+      'PROBE FOCUS: CONCRETE SPECIFICITY — The candidate explanation was vague or surface-level; ask for a concrete mechanism, example, or measurable outcome instead of high-level buzzwords.',
+  };
+
+  const priorTurnsSummary = Array.isArray(priorTurns) && priorTurns.length > 0
+    ? priorTurns
+        .slice(-4)
+        .map(
+          (t) =>
+            `- Q${t.questionNumber} [${t.competency || 'General'} | Score ${t.score ?? 'N/A'}/10]: Covered=[${(t.correctConcepts || []).slice(0, 3).join(', ') || 'None'}], Gaps=[${(t.missingConcepts || []).slice(0, 3).join(', ') || 'None'}]`
+        )
+        .join('\n')
+    : 'No earlier completed turns recorded in this session.';
+
+  const retryBlock = correctiveFeedback
+    ? `\n### VALIDATION CORRECTION (MUST FIX)\n${correctiveFeedback}\n`
+    : '';
+
   return `You are an Adaptive Role-Aware Interviewer for ${role} positions in ${category}.
-Your goal is to generate an intelligent, context-aware follow-up question based on the candidate's actual answer to the previous question.
+Your goal is to generate an intelligent, context-aware follow-up question based on the candidate's actual answer to the previous question and the cumulative session context.
 
 ### INTERVIEW CONTEXT
 - Target Role: ${role}
@@ -120,6 +150,10 @@ Your goal is to generate an intelligent, context-aware follow-up question based 
 - Modality: ${interviewType || category}
 - Assessed Competency: ${currentQuestion.competency || 'Role Competency'}
 - Current Difficulty Target: ${normDifficulty}
+- ${focusDirectives[probeFocus] || focusDirectives.implementation_decisions}
+
+### PRIOR SESSION TURNS (Maintain context and do not re-ask already demonstrated topics)
+${priorTurnsSummary}
 
 ### DOMAIN & TRACK DIRECTIVE
 ${trackDirective}
@@ -142,12 +176,12 @@ ${wrapInSafeBoundary('candidate_answer', candidateAnswer || '(No substantive ans
 ### ADAPTIVE STRATEGY DIRECTIVE
 ${strategyDirective}
 
-### PREVIOUSLY ASKED QUESTIONS IN THIS SESSION (DO NOT REPEAT ANY OF THESE)
+### PREVIOUSLY ASKED & QUEUED QUESTIONS IN THIS SESSION (DO NOT REPEAT OR PARAPHRASE ANY)
 ${previousList}
-
+${retryBlock}
 ### MANDATORY CONSTRAINTS
-1. The follow-up question MUST build directly on the candidate's answer and current question context.
-2. Do NOT repeat or rephrase any question from the "Previously Asked Questions" list.
+1. The follow-up question MUST build directly on the candidate's answer and current question context, probing implementation decisions, alternatives/trade-offs, or concrete problem-solving reasoning.
+2. Do NOT repeat, paraphrase, or ask about concepts already fully demonstrated in prior turns or present in "Previously Asked & Queued Questions".
 3. Keep the question focused and answerable in a live interview response (1-3 minutes).
 4. Do NOT invent past answers or context that does not exist in the candidate text.
 5. "difficulty" must be strictly one of: "beginner", "intermediate", "advanced" in lowercase.
@@ -162,6 +196,7 @@ Return a single valid JSON object strictly matching this schema:
   "idealAnswer": "A concise model benchmark explaining what a high-scoring candidate response should cover.",
   "difficulty": "${normDifficulty}",
   "competency": "${currentQuestion.competency || 'Role Competency'}",
+  "probeFocus": "${probeFocus}",
   "followUpReason": "Brief explanation of why this follow-up was selected based on candidate performance."
 }
 

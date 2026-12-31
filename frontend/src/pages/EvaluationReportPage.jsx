@@ -7,6 +7,7 @@ import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import PageHeader from '../components/layout/PageHeader';
 import EvidenceCitation from '../components/common/EvidenceCitation';
+import TransparentAssessmentCard from '../components/common/TransparentAssessmentCard';
 import toast from 'react-hot-toast';
 import {
   HiOutlineStar,
@@ -696,6 +697,11 @@ export default function EvaluationReportPage() {
                           {q.suggestedReferenceAnswer}
                         </p>
                       </div>
+                    )}
+
+                    {/* Transparent Evaluation Criteria */}
+                    {q.transparentAssessment && (
+                      <TransparentAssessmentCard assessment={q.transparentAssessment} compact />
                     )}
                   </CardContent>
                 </Card>

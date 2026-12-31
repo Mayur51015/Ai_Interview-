@@ -225,6 +225,15 @@ const responseSchema = new mongoose.Schema(
         type: String,
         default: null,
       },
+      transparentAssessment: {
+        competency: { type: String, default: '' },
+        evaluationCriterion: { type: String, default: '' },
+        candidateResponseEvidence: { type: [String], default: [] },
+        identifiedStrength: { type: String, default: '' },
+        improvementArea: { type: String, default: '' },
+        suggestedNextQuestion: { type: String, default: '' },
+        assessmentReason: { type: String, default: '' },
+      },
     },
     answeredAt: {
       type: Date,

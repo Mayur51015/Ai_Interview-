@@ -60,6 +60,10 @@ const startInterviewRules = [
     .trim()
     .isLength({ min: 5, max: 1000 })
     .withMessage('Custom resume question must be between 5 and 1000 characters'),
+  body('blueprintId')
+    .optional({ nullable: true })
+    .isMongoId()
+    .withMessage('Invalid blueprint ID'),
 ];
 
 const submitAnswerRules = [

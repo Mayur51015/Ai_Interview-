@@ -77,6 +77,7 @@ export default function Sidebar({
       group: 'Practice & Interviews',
       items: [
         { label: 'AI Mock Interview', path: '/interview', icon: BrainCircuit },
+        { label: 'Project Defense', path: '/project-defense', icon: ShieldCheck },
         { label: 'HR Simulator (STAR)', path: '/hr-coach', icon: Compass },
         { label: 'Live Connect', path: '/live-interview', icon: Video },
         { label: 'Expert Interviewers', path: '/candidate/interviewers', icon: Award },
@@ -85,6 +86,7 @@ export default function Sidebar({
     {
       group: 'Career Intelligence',
       items: [
+        { label: 'Job Blueprints', path: '/blueprints', icon: Briefcase },
         { label: 'Resume AI Analyzer', path: '/resume', icon: FileText },
         { label: 'Performance Reports', path: '/reports', icon: BarChart3 },
       ],

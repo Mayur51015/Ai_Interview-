@@ -50,6 +50,7 @@ class InterviewService {
       jobFamily = undefined,
       customRoleTitle = undefined,
       customQuestion = undefined,
+      blueprintId = null,
     }
   ) {
     const startOverallTime = Date.now();
@@ -102,6 +103,33 @@ class InterviewService {
       const { INTERVIEW_CATEGORIES } = require('../utils/constants');
 
       const candidateProfile = await interviewConfigurationService.getCandidateProfile(userId);
+
+      // Optional Feature C Blueprint seeding: load strictly owned blueprint
+      let resolvedBlueprint = null;
+      let blueprintContext = null;
+      if (blueprintId) {
+        const JobBlueprint = require('../models/JobBlueprint');
+        resolvedBlueprint = await JobBlueprint.findOne({ _id: blueprintId, userId }).lean();
+        if (!resolvedBlueprint) {
+          throw ApiError.notFound('Job preparation blueprint not found or access denied');
+        }
+        const mergedBlueprintComps = [
+          ...(resolvedBlueprint.technicalCompetencies || []),
+          ...(resolvedBlueprint.behavioralCompetencies || []),
+        ].filter((c) => typeof c === 'string' && c.trim());
+        blueprintContext = {
+          blueprintId: resolvedBlueprint._id,
+          title: resolvedBlueprint.title || `${resolvedBlueprint.targetRole} Blueprint`,
+          targetRole: resolvedBlueprint.targetRole,
+          competencies: [...new Set(mergedBlueprintComps)],
+          requiredTechnicalSkills: resolvedBlueprint.requiredTechnicalSkills || [],
+          tools: resolvedBlueprint.tools || [],
+          communicationRequirements: resolvedBlueprint.communicationRequirements || [],
+          recommendedQuestions: Array.isArray(resolvedBlueprint.recommendedQuestions)
+            ? resolvedBlueprint.recommendedQuestions
+            : [],
+        };
+      }
       const dbTrack = (candidateProfile?.careerTrack || 'UNSPECIFIED').toUpperCase().trim();
       const dbExpLevel = (candidateProfile?.experienceLevel || 'UNSPECIFIED').toUpperCase().trim();
       const isProfileClassified = dbTrack !== 'UNSPECIFIED' && dbExpLevel !== 'UNSPECIFIED';
@@ -241,6 +269,7 @@ class InterviewService {
           totalQuestions: resolvedTotalQuestions,
           count: resolvedTotalQuestions,
           durationMinutes: resolvedDurationMinutes,
+          blueprintContext,
         },
       });
 
@@ -291,6 +320,8 @@ class InterviewService {
       try {
         interview = await Interview.create({
           userId,
+          blueprintId: resolvedBlueprint?._id || null,
+          blueprintTitle: resolvedBlueprint?.title || '',
           category,
           role: resolvedRole,
           careerTrack: resolvedTrack || generationResult?.context?.careerTrack || 'UNSPECIFIED',
@@ -314,6 +345,14 @@ class InterviewService {
           throw ApiError.conflict('You already have an active interview. Complete or cancel it before starting a new one.');
         }
         throw createErr;
+      }
+
+      if (resolvedBlueprint?._id) {
+        const JobBlueprint = require('../models/JobBlueprint');
+        await JobBlueprint.updateOne(
+          { _id: resolvedBlueprint._id, userId },
+          { $addToSet: { linkedInterviewIds: interview._id } }
+        ).catch(() => {});
       }
 
       const dbPersistenceLatencyMs = Date.now() - persistenceStart;
@@ -475,12 +514,31 @@ class InterviewService {
       }
 
       // Evaluate the answer via role-aware AnswerEvaluationService
+      const answerEvaluator = require('../src/ai/answerEvaluator');
       const evaluation = await answerEvaluationService.evaluateAnswer({
         interview,
         currentQuestion,
         answerText,
         inputMethod,
       });
+
+      if (!evaluation.transparentAssessment || !evaluation.transparentAssessment.assessmentReason) {
+        evaluation.transparentAssessment = answerEvaluator.buildTransparentAssessment({
+          competency: evaluation.competency || currentQuestion.competency || 'Role Competency',
+          criteriaList: evaluation.criteria || [],
+          supportingEvidenceStrings: evaluation.supportingEvidence || [],
+          strengths: evaluation.strengths || [],
+          improvements: evaluation.improvements || [],
+          suggestedFollowUp: evaluation.suggestedFollowUp || '',
+          overallFeedback: evaluation.overallFeedback || evaluation.feedback || '',
+          finalScore: evaluation.score ?? 0,
+          evaluationStatus: evaluation.evaluationStatus || 'completed',
+          missingConcepts: evaluation.missingConcepts || [],
+          incorrectConcepts: evaluation.incorrectConcepts || [],
+          wordCount: String(answerText || '').trim().split(/\s+/).filter(Boolean).length,
+          evidenceValidationStatus: evaluation.evidenceValidationStatus || 'UNVERIFIED',
+        });
+      }
 
       // Workstream 2 Fencing Check: Verify lease is still owned before writing to database
       if (heartbeat.isLockLost()) {
@@ -525,14 +583,33 @@ class InterviewService {
       });
 
       if (followUpCheck.shouldFollowUp) {
+        const priorResponseDocs = await Response.find({
+          interviewId: interview._id,
+          questionNumber: { $lt: currentQuestion.questionNumber },
+        })
+          .sort({ questionNumber: 1 })
+          .select('questionNumber questionText evaluation.competency evaluation.score evaluation.correctConcepts evaluation.missingConcepts')
+          .lean();
+
+        const priorTurns = priorResponseDocs.map((pr) => ({
+          questionNumber: pr.questionNumber,
+          questionText: pr.questionText,
+          competency: pr.evaluation?.competency || '',
+          score: pr.evaluation?.score ?? null,
+          correctConcepts: pr.evaluation?.correctConcepts || [],
+          missingConcepts: pr.evaluation?.missingConcepts || [],
+        }));
+
         const followUpQ = await answerEvaluationService.generateFollowUpQuestion({
           interview,
           currentQuestion,
           candidateAnswer: answerText,
           evaluation,
           strategy: followUpCheck.strategy,
+          probeFocus: followUpCheck.probeFocus,
           targetDifficulty: followUpCheck.targetDifficulty,
           reason: followUpCheck.reason,
+          priorTurns,
         });
 
         if (followUpQ) {
@@ -546,9 +623,15 @@ class InterviewService {
             q.questionNumber = idx + 1;
           });
 
+          evaluation.transparentAssessment.suggestedNextQuestion = followUpQ.questionText;
+          await Response.updateOne(
+            { _id: response._id },
+            { $set: { 'evaluation.transparentAssessment': evaluation.transparentAssessment } }
+          ).catch(() => {});
+
           followUpGenerated = true;
           logger.info(
-            `Adaptive follow-up inserted for interview ${interviewId}: Q${followUpQ.questionNumber} (Strategy: ${followUpCheck.strategy})`
+            `Adaptive follow-up inserted for interview ${interviewId}: Q${followUpQ.questionNumber} (Strategy: ${followUpCheck.strategy}, Focus: ${followUpCheck.probeFocus || 'default'})`
           );
         }
       }
@@ -625,6 +708,7 @@ class InterviewService {
           improvementAreas: evaluation.improvementAreas || evaluation.improvements,
           suggestedFollowUp: evaluation.suggestedFollowUp || '',
           suggestedReferenceAnswer: evaluation.suggestedReferenceAnswer,
+          transparentAssessment: evaluation.transparentAssessment,
           confidence: evaluation.confidence,
           confidenceLevel: evaluation.confidenceLevel,
           confidenceExplanation: evaluation.confidenceExplanation,
@@ -646,6 +730,7 @@ class InterviewService {
         isFollowUpGenerated: followUpGenerated,
         followUpDetails: followUpGenerated ? {
           strategy: followUpCheck.strategy,
+          probeFocus: followUpCheck.probeFocus || null,
           reason: followUpCheck.reason,
           targetDifficulty: followUpCheck.targetDifficulty,
         } : null,
@@ -819,6 +904,7 @@ class InterviewService {
         report = await Report.create({
           interviewId: freshInterview._id,
           userId,
+          blueprintId: freshInterview.blueprintId || null,
           category: freshInterview.category,
           role: freshInterview.role,
           difficulty: freshInterview.difficulty,
@@ -1028,6 +1114,8 @@ class InterviewService {
       interview.status === INTERVIEW_STATUS.ALL_QUESTIONS_ANSWERED || effectiveIndex >= totalQ;
     return {
       _id: interview._id,
+      blueprintId: interview.blueprintId || null,
+      blueprintTitle: interview.blueprintTitle || '',
       category: interview.category,
       role: interview.role,
       careerTrack: interview.careerTrack,
@@ -1062,6 +1150,7 @@ class InterviewService {
       isFollowUp: Boolean(question.isFollowUp),
       parentQuestionNumber: question.parentQuestionNumber || null,
       followUpReason: question.followUpReason || null,
+      probeFocus: question.probeFocus || null,
       followUpType: question.followUpType || null,
       difficulty: question.difficulty,
     };

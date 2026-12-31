@@ -68,6 +68,10 @@ const questionSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    probeFocus: {
+      type: String,
+      default: '',
+    },
     followUpType: {
       type: String,
       enum: ['probe_missing', 'deep_dive', 'simplify_foundation', 'clarify_ambiguity', null],
@@ -84,6 +88,17 @@ const interviewSchema = new mongoose.Schema(
       ref: 'User',
       required: true,
       index: true,
+    },
+    blueprintId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'JobBlueprint',
+      default: null,
+      index: true,
+    },
+    blueprintTitle: {
+      type: String,
+      default: '',
+      trim: true,
     },
     category: {
       type: String,

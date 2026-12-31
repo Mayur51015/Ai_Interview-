@@ -289,4 +289,23 @@ export const skillAPI = {
   getCandidateProfile: (candidateId, params, config = {}) => api.get(`/skills/candidates/${candidateId}/profile`, { params, ...config }),
 };
 
+export const projectDefenseAPI = {
+  getImportableProjects: () => api.get('/project-defense/importable-projects'),
+  inspectRepo: (githubUrl) => api.post('/project-defense/inspect-repo', { githubUrl }),
+  startSession: (data) => api.post('/project-defense/sessions', data),
+  listSessions: (params) => api.get('/project-defense/sessions', { params }),
+  getSession: (id) => api.get(`/project-defense/sessions/${id}`),
+  submitAnswer: (id, data) => api.post(`/project-defense/sessions/${id}/answer`, data),
+  completeSession: (id) => api.post(`/project-defense/sessions/${id}/complete`),
+  deleteSession: (id) => api.delete(`/project-defense/sessions/${id}`),
+};
+
+export const blueprintAPI = {
+  extract: (data) => api.post('/blueprints/extract', data),
+  list: (params) => api.get('/blueprints', { params }),
+  getById: (id) => api.get(`/blueprints/${id}`),
+  update: (id, data) => api.put(`/blueprints/${id}`, data),
+  delete: (id) => api.delete(`/blueprints/${id}`),
+};
+
 export { liveAPI } from './liveApi';

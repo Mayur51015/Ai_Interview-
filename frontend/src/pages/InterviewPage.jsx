@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { interviewAPI, interviewConfigAPI } from '../api';
+import { interviewAPI, interviewConfigAPI, blueprintAPI } from '../api';
 import { INTERVIEW_CATEGORIES, getScoreColor } from '../utils/constants';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import PageHeader from '../components/layout/PageHeader';
 import EvidenceCitation from '../components/common/EvidenceCitation';
+import TransparentAssessmentCard from '../components/common/TransparentAssessmentCard';
 import toast from 'react-hot-toast';
 import {
   HiOutlineArrowRight,
@@ -69,9 +70,12 @@ export default function InterviewPage() {
     configurationId: null,
     interviewType: null,
     competencies: [],
+    blueprintCompetencies: [],
     durationMinutes: 30,
     careerTrack: 'UNSPECIFIED',
     experienceLevel: 'UNSPECIFIED',
+    blueprintId: location.state?.blueprintId || null,
+    blueprintTitle: location.state?.blueprintTitle || '',
   });
   const [roleAwareConfig, setRoleAwareConfig] = useState(null);
   const [selectedTypeObj, setSelectedTypeObj] = useState(null);
@@ -114,13 +118,30 @@ export default function InterviewPage() {
           const passedCategory = location.state?.category;
           const passedRole = location.state?.role;
           const passedCustomQuestion = location.state?.customQuestion;
+          const queryBlueprintId =
+            new URLSearchParams(location.search).get('blueprintId') || location.state?.blueprintId || null;
+
+          let loadedBlueprint = null;
+          if (queryBlueprintId) {
+            try {
+              const bpRes = await blueprintAPI.getById(queryBlueprintId);
+              loadedBlueprint = bpRes?.data?.data?.blueprint || null;
+            } catch {
+              // Ignore invalid/unowned blueprint query parameter safely
+            }
+          }
+          if (!isMounted) return;
+
+          const blueprintComps = loadedBlueprint
+            ? [...new Set([...(loadedBlueprint.technicalCompetencies || []), ...(loadedBlueprint.behavioralCompetencies || [])])]
+            : [];
 
           if (primary) {
             setSelectedTypeObj(primary);
             setSetup((prev) => ({
               ...prev,
               category: passedCategory || primary.geminiCategory || primary.interviewTypeLabel,
-              role: passedRole || prev.role || summary?.targetRole || primary.targetRole || 'Software Engineer',
+              role: passedRole || loadedBlueprint?.targetRole || prev.role || summary?.targetRole || primary.targetRole || 'Software Engineer',
               customQuestion: passedCustomQuestion || prev.customQuestion || null,
               difficulty: primary.defaultDifficulty,
               totalQuestions: primary.defaultQuestionCount,
@@ -128,21 +149,27 @@ export default function InterviewPage() {
               configurationId: primary.id,
               interviewType: primary.interviewTypeId,
               competencies: primary.competencies || [],
+              blueprintCompetencies: blueprintComps,
+              blueprintId: loadedBlueprint?._id || null,
+              blueprintTitle: loadedBlueprint?.title || '',
               careerTrack: summary?.careerTrack || primary.careerTrack || 'UNSPECIFIED',
               experienceLevel: summary?.experienceLevel || primary.experienceLevel || 'UNSPECIFIED',
             }));
-          } else if (summary) {
+          } else if (summary || loadedBlueprint) {
             setSelectedTypeObj(null);
             setSetup((prev) => ({
               ...prev,
               configurationId: null,
               interviewType: null,
               competencies: [],
+              blueprintCompetencies: blueprintComps,
+              blueprintId: loadedBlueprint?._id || null,
+              blueprintTitle: loadedBlueprint?.title || '',
               category: passedCategory || prev.category,
-              role: passedRole || prev.role || summary.targetRole || '',
+              role: passedRole || loadedBlueprint?.targetRole || prev.role || summary?.targetRole || '',
               customQuestion: passedCustomQuestion || prev.customQuestion || null,
-              careerTrack: summary.careerTrack || 'UNSPECIFIED',
-              experienceLevel: summary.experienceLevel || 'UNSPECIFIED',
+              careerTrack: summary?.careerTrack || 'UNSPECIFIED',
+              experienceLevel: summary?.experienceLevel || 'UNSPECIFIED',
             }));
           }
         }
@@ -153,7 +180,7 @@ export default function InterviewPage() {
 
     initInterviewSetup();
     return () => { isMounted = false; };
-  }, [location.state]);
+  }, [location.state, location.search]);
 
   const handleResumeActive = () => {
     if (!activeSession) return;
@@ -265,6 +292,7 @@ export default function InterviewPage() {
       configurationId: setup.configurationId || selectedTypeObj?.id || null,
       interviewType: setup.interviewType || selectedTypeObj?.interviewTypeId || null,
       competencies: setup.competencies?.length ? setup.competencies : (selectedTypeObj?.competencies || []),
+      ...(setup.blueprintId ? { blueprintId: setup.blueprintId } : {}),
       ...(setup.customQuestion ? { customQuestion: setup.customQuestion } : {}),
       ...(selectedTypeObj || setup.interviewType || setup.configurationId
         ? { durationMinutes: Number(setup.durationMinutes || selectedTypeObj?.defaultDuration || 30) }
@@ -534,6 +562,30 @@ export default function InterviewPage() {
 
           {/* Main Configuration Card */}
           <div className="glass-card p-6 sm:p-8 space-y-7">
+            {setup.blueprintId && (
+              <div className="bg-[var(--accent-subtle)] border border-[var(--accent-border)] rounded-lg p-3.5 text-xs text-[var(--text-primary)] flex items-center justify-between gap-3">
+                <div>
+                  <span className="font-semibold text-[var(--accent-primary)]">
+                    Linked Preparation Blueprint Active:
+                  </span>{' '}
+                  <span className="font-medium">{setup.blueprintTitle || setup.role}</span>
+                  {(setup.blueprintCompetencies?.length > 0 ? setup.blueprintCompetencies : setup.competencies)?.length > 0 && (
+                    <span className="text-[var(--text-muted)] ml-2">
+                      ({(setup.blueprintCompetencies?.length > 0 ? setup.blueprintCompetencies : setup.competencies).slice(0, 3).join(', ')}
+                      {(setup.blueprintCompetencies?.length > 0 ? setup.blueprintCompetencies : setup.competencies).length > 3 ? '...' : ''})
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSetup((prev) => ({ ...prev, blueprintId: null, blueprintTitle: '' }))}
+                  className="text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] underline shrink-0"
+                >
+                  Clear Blueprint
+                </button>
+              </div>
+            )}
+
             {setup.customQuestion && (
               <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl p-4 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3">
                 <HiOutlineSparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
@@ -1295,6 +1347,11 @@ export default function InterviewPage() {
             </div>
           )}
 
+          {/* ── 5B. Transparent 7-Field Evaluation Criteria ── */}
+          {evalData.transparentAssessment && (
+            <TransparentAssessmentCard assessment={evalData.transparentAssessment} />
+          )}
+
           {/* ── 6. Benchmark Reference Answer (Collapsible with toggle) ── */}
           {evalData.suggestedReferenceAnswer && (
             <div className="glass-surface-strong rounded-2xl p-6 space-y-3">
@@ -1726,6 +1783,10 @@ export default function InterviewPage() {
                         {q.suggestedReferenceAnswer}
                       </p>
                     </div>
+                  )}
+
+                  {q.transparentAssessment && (
+                    <TransparentAssessmentCard assessment={q.transparentAssessment} compact />
                   )}
                 </div>
               ))}

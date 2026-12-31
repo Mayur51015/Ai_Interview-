@@ -233,6 +233,7 @@ const buildInterviewQuestionPrompt = (params = {}) => {
     durationMinutes = 30,
     correctiveFeedback = null,
     mode = 'CONFIGURED',
+    blueprintContext = null,
   } = params;
 
   const finalCount = Number(totalQuestions || count || 5);
@@ -300,6 +301,30 @@ const buildInterviewQuestionPrompt = (params = {}) => {
     ? `\n### VALIDATION CORRECTION REQUIRED (RETRY)\nYour previous output failed strict validation for the following reason(s):\n${sanitizeRoleOrLabel(correctiveFeedback, 'Output failed validation checks.', 500)}\nFix every issue above completely in this response.\n`
     : '';
 
+  const blueprintGuidanceBlock = blueprintContext
+    ? [
+        '\n### SAVED PREPARATION BLUEPRINT CONTEXT (Ground questions strictly in these validated blueprint requirements)',
+        blueprintContext.title ? `- Blueprint Title: ${sanitizeRoleOrLabel(blueprintContext.title, 'Role Blueprint', 120)}` : '',
+        Array.isArray(blueprintContext.requiredTechnicalSkills) && blueprintContext.requiredTechnicalSkills.length > 0
+          ? `- Required Skills: ${blueprintContext.requiredTechnicalSkills.slice(0, 12).map((s) => sanitizeRoleOrLabel(s, '', 60)).filter(Boolean).join(', ')}`
+          : '',
+        Array.isArray(blueprintContext.tools) && blueprintContext.tools.length > 0
+          ? `- Tools & Stack: ${blueprintContext.tools.slice(0, 10).map((t) => sanitizeRoleOrLabel(t, '', 60)).filter(Boolean).join(', ')}`
+          : '',
+        Array.isArray(blueprintContext.communicationRequirements) && blueprintContext.communicationRequirements.length > 0
+          ? `- Communication Requirements: ${blueprintContext.communicationRequirements.slice(0, 6).map((c) => sanitizeRoleOrLabel(c, '', 80)).filter(Boolean).join(', ')}`
+          : '',
+        Array.isArray(blueprintContext.recommendedQuestions) && blueprintContext.recommendedQuestions.length > 0
+          ? `- Candidate Blueprint Priority Topics:\n${blueprintContext.recommendedQuestions
+              .slice(0, 5)
+              .map((rq, idx) => `  ${idx + 1}. [${sanitizeRoleOrLabel(rq.competency || 'Competency', 'Competency', 60)}] ${sanitizeRoleOrLabel(rq.questionText || '', '', 180)}`)
+              .join('\n')}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join('\n')
+    : '';
+
   return `You are a Principal Domain Interview Architect for MaVi AI Interview.
 Generate EXACTLY ${finalCount} distinct, high-signal, role-calibrated interview questions.
 
@@ -320,6 +345,7 @@ ${roleBoundary}
 ### TARGET COMPETENCIES TO DISTRIBUTE ACROSS QUESTIONS
 ${competenciesText}
 Every single object in the JSON array MUST include a non-empty "competency" string copied verbatim from one of the target competency strings above (never omit "competency" on any question), and across ${finalCount} questions you should cover multiple distinct competencies without repeating the same question pattern.
+${blueprintGuidanceBlock}
 
 ### EXPERIENCE CALIBRATION DIRECTIVE
 ${expPlaybook.directive}

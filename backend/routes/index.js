@@ -26,6 +26,8 @@ const notificationRoutes = require('./notification.routes');
 const expertInterviewerRoutes = require('./expertInterviewer.routes');
 const skillRoutes = require('./skill.routes');
 const userRoutes = require('./user.routes');
+const projectDefenseRoutes = require('./projectDefense.routes');
+const blueprintRoutes = require('./blueprint.routes');
 
 /**
  * Route Aggregator — mounts all sub-routers under /api/v1.
@@ -79,5 +81,7 @@ router.use('/notifications', notificationRoutes);
 router.use('/expert-interviewers', expertInterviewerRoutes);
 router.use('/skills', skillRoutes);
 router.use('/users', userRoutes);
+router.use('/project-defense', projectDefenseRoutes);
+router.use('/blueprints', blueprintRoutes);
 
 module.exports = router;

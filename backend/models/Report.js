@@ -21,6 +21,12 @@ const reportSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    blueprintId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'JobBlueprint',
+      default: null,
+      index: true,
+    },
     category: {
       type: String,
       required: true,
@@ -95,6 +101,15 @@ const reportSchema = new mongoose.Schema(
         verifiedCandidateTier: { type: String, default: 'UNSPECIFIED' },
         demonstratedTier: { type: String, default: 'UNSPECIFIED' },
         evaluationVersion: { type: String, default: 'v5.0-role-aware' },
+        transparentAssessment: {
+          competency: { type: String, default: '' },
+          evaluationCriterion: { type: String, default: '' },
+          candidateResponseEvidence: { type: [String], default: [] },
+          identifiedStrength: { type: String, default: '' },
+          improvementArea: { type: String, default: '' },
+          suggestedNextQuestion: { type: String, default: '' },
+          assessmentReason: { type: String, default: '' },
+        },
         auditResolution: {
           isResolved: { type: Boolean, default: false },
           actionTaken: { type: String, default: null },

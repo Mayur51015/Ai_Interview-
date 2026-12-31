@@ -80,8 +80,10 @@ class AnswerEvaluationService {
     candidateAnswer,
     evaluation,
     strategy,
+    probeFocus,
     targetDifficulty,
     reason,
+    priorTurns = [],
   }) {
     return adaptiveEngine.generateFollowUpQuestion({
       interview,
@@ -89,8 +91,10 @@ class AnswerEvaluationService {
       candidateAnswer,
       evaluation,
       strategy,
+      probeFocus,
       targetDifficulty,
       reason,
+      priorTurns,
     });
   }
 
@@ -244,6 +248,24 @@ class AnswerEvaluationService {
         evidenceValidationStatus: r.evaluation?.evidenceValidationStatus || 'VERIFIED',
         evaluationStatus: r.evaluation?.evaluationStatus || (isEvaluated ? 'completed' : 'evaluation_unavailable'),
         evaluationVersion: r.evaluation?.evaluationVersion || 'v5.0-role-aware',
+        transparentAssessment:
+          r.evaluation?.transparentAssessment && r.evaluation.transparentAssessment.assessmentReason
+            ? r.evaluation.transparentAssessment
+            : answerEvaluator.buildTransparentAssessment({
+                competency: comp,
+                criteriaList: r.evaluation?.criteria || [],
+                supportingEvidenceStrings: r.evaluation?.supportingEvidence || r.evaluation?.evidence || [],
+                strengths: r.evaluation?.strengths || [],
+                improvements: r.evaluation?.improvementAreas || r.evaluation?.improvements || [],
+                suggestedFollowUp: matchingQ?.followUpReason ? '' : (r.evaluation?.suggestedFollowUp || ''),
+                overallFeedback: r.evaluation?.overallFeedback || r.evaluation?.feedback || '',
+                finalScore: qScore,
+                evaluationStatus: r.evaluation?.evaluationStatus || (isEvaluated ? 'completed' : 'evaluation_unavailable'),
+                missingConcepts: r.evaluation?.missingConcepts || [],
+                incorrectConcepts: r.evaluation?.incorrectConcepts || [],
+                wordCount: String(r.answerText || '').trim().split(/\s+/).filter(Boolean).length,
+                evidenceValidationStatus: r.evaluation?.evidenceValidationStatus || 'UNVERIFIED',
+              }),
       };
     });
 

@@ -1059,7 +1059,23 @@ class AnswerEvaluator {
       // Legacy compatibility fields
       const relevanceCriterion = criteriaList.find((c) => c.name === 'relevance' || c.name === 'technicalCorrectness' || c.name === 'prospectDiscovery' || c.name === 'financialKnowledgeAndAccuracy');
       const clarityCriterion = criteriaList.find((c) => c.name === 'clarityOfExplanation' || c.name === 'communication' || c.name === 'clarityOfArticulation' || c.name === 'executiveCommunication');
-      const completenessCriterion = criteriaList.find((c) => c.name === 'completeness' || c.name === 'conceptualUnderstanding' || c.name === 'complexityAndOptimization' || c.name === 'requirementsAndTradeoffs');
+      const legacyCompleteness = criteriaList.find((c) => c.name === 'completeness' || c.name === 'conceptualUnderstanding' || c.name === 'complexityAndOptimization' || c.name === 'requirementsAndTradeoffs');
+
+      const transparentAssessment = buildTransparentAssessment({
+        competency: competency || rubric.name || 'Role Competency',
+        criteriaList,
+        supportingEvidenceStrings,
+        strengths,
+        improvements,
+        suggestedFollowUp,
+        overallFeedback,
+        finalScore,
+        evaluationStatus,
+        missingConcepts,
+        incorrectConcepts,
+        wordCount,
+        evidenceValidationStatus,
+      });
 
       return {
         questionId: questionId || null,
@@ -1090,6 +1106,7 @@ class AnswerEvaluator {
         improvements,
         suggestedFollowUp,
         suggestedReferenceAnswer,
+        transparentAssessment,
         confidence,
         confidenceLevel,
         confidenceExplanation,
@@ -1100,7 +1117,7 @@ class AnswerEvaluator {
         feedback: overallFeedback,
         relevance: relevanceCriterion ? relevanceCriterion.score : finalScore,
         clarity: clarityCriterion ? clarityCriterion.score : finalScore,
-        completeness: completenessCriterion ? completenessCriterion.score : finalScore,
+        completeness: legacyCompleteness ? legacyCompleteness.score : finalScore,
         suggestions: improvements,
         keyTopicsCovered: correctConcepts,
         keyTopicsMissed: missingConcepts,
@@ -1233,10 +1250,81 @@ class AnswerEvaluator {
   }
 }
 
+/**
+ * Builds the transparent 7-field evaluation criteria record so assessments
+ * never rely solely on an opaque numeric score.
+ */
+function buildTransparentAssessment({
+  competency = '',
+  criteriaList = [],
+  supportingEvidenceStrings = [],
+  strengths = [],
+  improvements = [],
+  suggestedFollowUp = '',
+  overallFeedback = '',
+  finalScore = 0,
+  evaluationStatus = 'completed',
+  missingConcepts = [],
+  incorrectConcepts = [],
+  wordCount = 0,
+  evidenceValidationStatus = 'UNVERIFIED',
+} = {}) {
+  const safeCompetency = String(competency || 'Role Competency').trim();
+  const topCriteria = Array.isArray(criteriaList) && criteriaList.length > 0
+    ? criteriaList
+        .slice()
+        .sort((a, b) => (b.weight || 0) - (a.weight || 0))
+        .slice(0, 2)
+        .map((c) => `${c.label || c.name} (${Math.round((c.weight || 0) * 100)}%: ${c.score ?? finalScore}/10)`)
+        .join(' | ')
+    : `Holistic Competency Rubric (${finalScore}/10)`;
+
+  const evidenceQuotes = Array.isArray(supportingEvidenceStrings)
+    ? supportingEvidenceStrings.filter((s) => typeof s === 'string' && s.trim()).slice(0, 4)
+    : [];
+
+  const identifiedStrength = Array.isArray(strengths) && strengths.length > 0
+    ? strengths[0]
+    : evaluationStatus === 'non_responsive' || evaluationStatus === 'adversarial_detected' || wordCount < 3
+      ? 'No substantiated strength evidenced in this response.'
+      : 'Attempted response aligned with interview prompt.';
+
+  const improvementArea = Array.isArray(improvements) && improvements.length > 0
+    ? improvements[0]
+    : Array.isArray(missingConcepts) && missingConcepts.length > 0
+      ? `Address omitted concept(s): ${missingConcepts.slice(0, 3).join(', ')}.`
+      : 'Provide concrete examples, trade-offs, and implementation details to deepen clarity.';
+
+  const nextQ = String(suggestedFollowUp || '').trim()
+    || 'Walk through an edge case, alternative approach, or trade-off in your reasoning above.';
+
+  const rationaleParts = [];
+  if (overallFeedback) rationaleParts.push(String(overallFeedback).trim());
+  rationaleParts.push(
+    `Evidence verification: ${evidenceValidationStatus} (${evidenceQuotes.length} verified excerpt${evidenceQuotes.length === 1 ? '' : 's'}).`
+  );
+  if (Array.isArray(incorrectConcepts) && incorrectConcepts.length > 0) {
+    rationaleParts.push(`Misconception(s) penalized: ${incorrectConcepts.slice(0, 2).join('; ')}.`);
+  } else if (Array.isArray(missingConcepts) && missingConcepts.length > 0) {
+    rationaleParts.push(`Omitted topic(s): ${missingConcepts.slice(0, 3).join(', ')}.`);
+  }
+
+  return {
+    competency: safeCompetency,
+    evaluationCriterion: topCriteria,
+    candidateResponseEvidence: evidenceQuotes,
+    identifiedStrength,
+    improvementArea,
+    suggestedNextQuestion: nextQ,
+    assessmentReason: rationaleParts.join(' '),
+  };
+}
+
 const answerEvaluatorInstance = new AnswerEvaluator();
 answerEvaluatorInstance.verifyEvidenceAgainstAnswer = verifyEvidenceAgainstAnswer;
 answerEvaluatorInstance.detectAdversarialInput = detectAdversarialInput;
 answerEvaluatorInstance.detectSuperficialTerminology = detectSuperficialTerminology;
+answerEvaluatorInstance.buildTransparentAssessment = buildTransparentAssessment;
 answerEvaluatorInstance.CALIBRATION_BOUNDARIES = CALIBRATION_BOUNDARIES;
 answerEvaluatorInstance.getCalibrationBand = getCalibrationBand;
 answerEvaluatorInstance.ADVERSARIAL_COMMAND_PATTERNS = ADVERSARIAL_COMMAND_PATTERNS;

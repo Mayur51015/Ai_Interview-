@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { BrainCircuit, Compass, ArrowUpRight, CheckCircle2, Clock, Target } from 'lucide-react';
+import { BrainCircuit, Compass, ArrowUpRight, CheckCircle2, Clock, Target, ShieldCheck, Briefcase } from 'lucide-react';
 import { taxonomyAPI } from '../../../api';
 
 /**
@@ -126,6 +126,36 @@ export default function InterviewLaunchHub({ launchHub = {}, profile = {} }) {
         },
       ];
 
+  const allHubs = [
+    ...hubs,
+    {
+      title: 'Project Defense & Viva Simulator',
+      tag: 'Project & Architecture Defense',
+      description:
+        'Defend your academic or personal projects across architecture, database choices, security, scaling, and personal contribution with adaptive viva follow-ups.',
+      route: '/project-defense',
+      actionText: 'Start Project Defense',
+      icon: ShieldCheck,
+      badge: '6-Area Defense Report',
+      completedCount: 0,
+      latestScore: null,
+      lastDate: null,
+    },
+    {
+      title: 'Role Blueprints from JD',
+      tag: 'Job Preparation Blueprint',
+      description:
+        'Extract required skills, tools, competencies, and competency-mapped practice questions from any Job Description or role framework.',
+      route: '/blueprints',
+      actionText: 'Build Role Blueprint',
+      icon: Briefcase,
+      badge: 'JD → Mock Pipeline',
+      completedCount: 0,
+      latestScore: null,
+      lastDate: null,
+    },
+  ];
+
   return (
     <div className="space-y-4">
       <div>
@@ -173,9 +203,9 @@ export default function InterviewLaunchHub({ launchHub = {}, profile = {} }) {
         </div>
       </div>
 
-      {/* Two Primary Practice Cards */}
+      {/* Practice & Preparation Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {hubs.map((hub) => {
+        {allHubs.map((hub) => {
           const Icon = hub.icon;
           return (
             <div

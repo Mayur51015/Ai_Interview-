@@ -1229,7 +1229,7 @@ export default function ResumePage() {
                         className="input-field"
                       />
                     </div>
-                    <div className="flex items-end">
+                    <div className="flex flex-wrap items-end gap-2">
                       <Button
                         variant="primary"
                         size="md"
@@ -1237,9 +1237,24 @@ export default function ResumePage() {
                         disabled={matchingJd || !jdText.trim()}
                         onClick={handleJdMatch}
                         icon={HiOutlineSparkles}
-                        className="w-full"
+                        className="flex-1"
                       >
                         Analyze Fit vs JD
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="md"
+                        disabled={!jdText.trim()}
+                        onClick={() =>
+                          navigate('/blueprints', {
+                            state: {
+                              jobDescriptionText: jdText,
+                              targetRole,
+                            },
+                          })
+                        }
+                      >
+                        Create Blueprint
                       </Button>
                     </div>
                   </div>
