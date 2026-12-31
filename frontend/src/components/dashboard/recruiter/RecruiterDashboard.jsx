@@ -80,8 +80,12 @@ export default function RecruiterDashboard() {
 
   useEffect(() => {
     if (isAuthenticated && (user?.id || user?.email)) {
-      loadRecruiterData();
+      const timer = setTimeout(() => {
+        loadRecruiterData();
+      }, 0);
+      return () => clearTimeout(timer);
     }
+    return undefined;
   }, [isAuthenticated, user]);
 
   const handleStatusChange = (newStatus) => {
@@ -92,7 +96,6 @@ export default function RecruiterDashboard() {
   };
 
   const handleOfferHandled = () => {
-    // Refresh stats and scheduled interviews
     loadRecruiterData(true);
   };
 
@@ -102,23 +105,23 @@ export default function RecruiterDashboard() {
         type="button"
         onClick={() => loadRecruiterData(true)}
         disabled={loading || refreshing}
-        className="glass-button p-2"
+        className="btn-secondary p-2"
         title="Refresh Workspace"
       >
-        <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-[var(--text-primary)]' : ''}`} />
+        <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-[var(--accent-primary)]' : ''}`} />
       </button>
 
       <Link
         to="/live-interview"
-        className="glass-button px-3.5 py-2 text-xs font-semibold"
+        className="btn-secondary px-3.5 py-2 text-xs font-medium"
       >
-        <Video className="w-3.5 h-3.5 text-[var(--text-primary)]" />
+        <Video className="w-3.5 h-3.5" />
         <span>Live Interview Room</span>
       </Link>
 
       <Link
         to="/recruiter/candidates"
-        className="btn-primary px-4 py-2 text-xs"
+        className="btn-primary px-3.5 py-2 text-xs font-medium"
       >
         <Search className="w-3.5 h-3.5" />
         <span>Discover Candidates</span>
@@ -127,11 +130,10 @@ export default function RecruiterDashboard() {
   );
 
   return (
-    <div className="space-y-6 pb-12 font-sans animate-fade-in">
-      {/* Page Header (No Horizontal Navbar) */}
+    <div className="space-y-6 pb-10 animate-fade-in">
       <PageHeader
         title="Recruiter Operations"
-        subtitle="Manage live mock interviews, candidate matching queue, and evaluation scorecards."
+        subtitle="Manage live interviews, candidate matching queue, and evaluation scorecards."
         actions={headerActions}
       />
 

@@ -1,18 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'react-hot-toast';
 import {
   Settings,
-  Shield,
   ShieldCheck,
   HardDrive,
-  Video,
   Users,
   CheckCircle2,
   RefreshCw,
   Lock,
-  FileText,
-  AlertCircle,
-  Save,
 } from 'lucide-react';
 import { adminAPI } from '../api';
 import PageHeader from '../components/layout/PageHeader';
@@ -26,7 +21,6 @@ import PageHeader from '../components/layout/PageHeader';
 export default function AdminSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [settings, setSettings] = useState({
     platform: {
       name: 'MaVi AI Interview Platform',
@@ -49,9 +43,9 @@ export default function AdminSettingsPage() {
       defaultDurationMinutes: 45,
     },
     storageLimits: {
-      maxResumeSizeBytes: 10485760, // 10MB
+      maxResumeSizeBytes: 10485760,
       allowedResumeFormats: ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-      maxAvatarSizeBytes: 2097152, // 2MB
+      maxAvatarSizeBytes: 2097152,
     },
     auditPolicy: {
       retentionDays: 365,
@@ -59,7 +53,7 @@ export default function AdminSettingsPage() {
     },
   });
 
-  const fetchSettings = async (isManual = false) => {
+  const fetchSettings = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
     else setLoading(true);
 
@@ -67,6 +61,7 @@ export default function AdminSettingsPage() {
       const res = await adminAPI.getSettings();
       if (res.data?.success) {
         setSettings(res.data.data.settings || {});
+        if (isManual) toast.success('Platform policy configuration refreshed');
       }
     } catch (err) {
       console.error('Failed to load settings:', err);
@@ -75,50 +70,31 @@ export default function AdminSettingsPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  };
-
-  useEffect(() => {
-    fetchSettings();
   }, []);
 
-  const handleSaveSimulated = (e) => {
-    e.preventDefault();
-    setSaving(true);
-    setTimeout(() => {
-      setSaving(false);
-      toast.success('Platform governance policies verified and updated');
-    }, 600);
-  };
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchSettings();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchSettings]);
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
       <PageHeader
         title="Platform Governance & Settings"
-        subtitle="Operational parameters, canonical role definitions, recruiter onboarding criteria, and security policies."
-        breadcrumbs={[
-          { label: 'Admin', path: '/admin/dashboard' },
-          { label: 'Platform Settings' },
-        ]}
+        subtitle="Read-only operational policy registry synced from server configuration."
+        badge={<span className="badge-neutral">Read-Only Policy Snapshot</span>}
         actions={
-          <div className="flex items-center gap-2.5">
-            <button
-              onClick={() => fetchSettings(true)}
-              disabled={refreshing}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-surface-200 dark:border-surface-700 text-xs font-medium text-surface-700 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 transition"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-primary-500' : ''}`} />
-              Refresh
-            </button>
-            <button
-              onClick={handleSaveSimulated}
-              disabled={saving}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-xs font-medium shadow-xs transition disabled:opacity-50"
-            >
-              <Save className="w-3.5 h-3.5" />
-              {saving ? 'Saving...' : 'Save Configuration'}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => fetchSettings(true)}
+            disabled={refreshing || loading}
+            className="btn-secondary px-3.5 py-1.5 text-xs font-medium"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing || loading ? 'animate-spin text-[var(--accent-primary)]' : ''}`} />
+            {refreshing ? 'Refreshing...' : 'Refresh Snapshot'}
+          </button>
         }
       />
 
@@ -126,7 +102,7 @@ export default function AdminSettingsPage() {
         {/* Platform Identity */}
         <div className="glass-card p-5">
           <div className="flex items-center gap-2.5 mb-4">
-            <div className="p-2 rounded-lg bg-primary-50 dark:bg-primary-950/40 text-primary-600 dark:text-primary-400">
+            <div className="p-2 rounded-lg glass-surface-subtle text-[var(--text-primary)]">
               <Settings className="w-4 h-4" />
             </div>
             <div>
@@ -154,7 +130,7 @@ export default function AdminSettingsPage() {
             </div>
             <div className="flex justify-between items-center py-2">
               <span className="text-surface-600 dark:text-surface-400 font-medium">Maintenance Mode</span>
-              <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-surface-100 text-surface-700 dark:bg-surface-800 dark:text-surface-300">
+              <span className="px-2 py-0.5 rounded text-[11px] font-semibold glass-surface-subtle text-[var(--text-secondary)]">
                 Disabled (Active)
               </span>
             </div>
@@ -176,7 +152,7 @@ export default function AdminSettingsPage() {
           </div>
 
           <div className="space-y-3 text-xs">
-            <div className="p-3 rounded-lg bg-surface-50 dark:bg-surface-800/40 border border-surface-200/60 dark:border-surface-700/60 text-surface-600 dark:text-surface-300">
+            <div className="p-3 rounded-lg glass-surface-subtle text-[var(--text-secondary)]">
               The platform strictly recognizes only three canonical roles. Legacy aliases (e.g. Fresher, Interviewer) are automatically normalized.
             </div>
 
@@ -232,7 +208,7 @@ export default function AdminSettingsPage() {
                 {(settings.verificationRules?.requiredDocuments || []).map((doc, idx) => (
                   <span
                     key={doc || `doc-req-${idx}`}
-                    className="px-2 py-0.5 rounded bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300 font-medium text-[11px]"
+                    className="px-2 py-0.5 rounded glass-surface-subtle text-[var(--text-secondary)] font-medium text-[11px]"
                   >
                     {doc}
                   </span>

@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   optimizeDeps: {
-    entries: ['index.html', 'src/main.jsx', 'src/pages/**/*.jsx'],
+    entries: ['index.html', 'src/main.jsx', 'src/App.jsx', 'src/pages/**/*.jsx', 'src/components/**/*.jsx'],
     include: [
       'react',
       'react-dom',
@@ -54,6 +54,15 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 5173,
     strictPort: true,
+    warmup: {
+      clientFiles: [
+        './index.html',
+        './src/main.jsx',
+        './src/App.jsx',
+        './src/pages/LandingPage.jsx',
+        './src/components/landing/Reveal.jsx',
+      ],
+    },
     hmr: {
       host: 'localhost',
       protocol: 'ws',

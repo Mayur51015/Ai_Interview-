@@ -121,22 +121,22 @@ export default function EvidenceCitation({
 
   return (
     <div
-      className={`glass-surface-subtle border-l-4 ${
+      className={`erp-surface-subtle border-l-4 ${
         isVerified
           ? 'border-l-emerald-500 dark:border-l-emerald-400'
           : isPartial
           ? 'border-l-amber-500 dark:border-l-amber-400'
-          : 'border-l-[var(--text-primary)]'
-      } border-y border-r border-[var(--glass-border)] rounded-r-xl p-3.5 shadow-2xs space-y-2 ${className}`}
+          : 'border-l-[var(--accent-primary)]'
+      } border-y border-r border-[var(--border-color)] rounded-r-lg p-3.5 space-y-2 ${className}`}
     >
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
-          <Quote className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0" />
+          <Quote className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
           <span>Verbatim Candidate Citation</span>
         </div>
         {badgeConfig && (
           <span
-            className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${badgeConfig.bg}`}
+            className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md border ${badgeConfig.bg}`}
           >
             <badgeConfig.icon className="w-3 h-3" />
             <span>{badgeConfig.label}</span>
@@ -145,12 +145,12 @@ export default function EvidenceCitation({
         )}
       </div>
 
-      <p className="text-xs sm:text-sm text-[var(--text-secondary)] italic font-serif leading-relaxed">
+      <p className="text-[13px] text-[var(--text-secondary)] italic leading-relaxed">
         &ldquo;{text}&rdquo;
       </p>
 
       {showExplanation && explanation && explanation !== text && (
-        <div className="pt-1.5 border-t border-[var(--glass-border)] text-[11px] text-[var(--text-muted)] flex items-start gap-1.5">
+        <div className="pt-1.5 border-t border-[var(--border-color)] text-xs text-[var(--text-muted)] flex items-start gap-1.5">
           <Info className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 mt-0.5" />
           <span className="leading-normal">{explanation}</span>
         </div>

@@ -1,14 +1,25 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 
 const STORAGE_KEY = 'mavi-theme';
+const DENSITY_KEY = 'mavi-density';
 const VALID_THEMES = ['light', 'dark', 'system'];
+const VALID_DENSITIES = ['compact', 'normal', 'large'];
 
 function readStoredTheme() {
   try {
     const val = localStorage.getItem(STORAGE_KEY);
-    return VALID_THEMES.includes(val) ? val : 'system';
+    return VALID_THEMES.includes(val) ? val : 'light';
   } catch {
-    return 'system';
+    return 'light';
+  }
+}
+
+function readStoredDensity() {
+  try {
+    const val = localStorage.getItem(DENSITY_KEY);
+    return VALID_DENSITIES.includes(val) ? val : 'normal';
+  } catch {
+    return 'normal';
   }
 }
 
@@ -16,7 +27,7 @@ function getSystemPrefersDark() {
   if (typeof window !== 'undefined' && window.matchMedia) {
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
   }
-  return true;
+  return false;
 }
 
 function applyThemeToDocument(isDarkActive) {
@@ -24,30 +35,40 @@ function applyThemeToDocument(isDarkActive) {
   const root = document.documentElement;
   if (isDarkActive) {
     root.classList.add('dark');
+    root.setAttribute('data-theme', 'dark');
     root.style.colorScheme = 'dark';
   } else {
     root.classList.remove('dark');
+    root.setAttribute('data-theme', 'light');
     root.style.colorScheme = 'light';
   }
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) {
-    themeMeta.setAttribute('content', isDarkActive ? '#050505' : '#F7F7F7');
+    themeMeta.setAttribute('content', isDarkActive ? '#0F141A' : '#F4F6F9');
   }
 }
 
+function applyDensityToDocument(densityValue) {
+  if (typeof document === 'undefined') return;
+  document.documentElement.setAttribute('data-density', densityValue);
+}
+
 /**
- * Obsidian Glass Theme Context — supports Dark Obsidian ('dark'), Light Porcelain ('light'),
- * and System Preference ('system') for first-time visitors with persistence via localStorage.
+ * Unified Enterprise Portal Theme & Density Context
+ * Defaults to Light ERP aesthetic matching EduPlusCampus / Zeal ERP while preserving Dark & System choices.
  */
 const ThemeContext = createContext({
-  theme: 'system',
+  theme: 'light',
   setTheme: () => {},
   toggleTheme: () => {},
-  isDark: true,
+  isDark: false,
+  density: 'normal',
+  setDensity: () => {},
 });
 
 export function ThemeProvider({ children }) {
   const [theme, setThemeState] = useState(readStoredTheme);
+  const [density, setDensityState] = useState(readStoredDensity);
   const [systemDark, setSystemDark] = useState(getSystemPrefersDark);
 
   const resolvedIsDark = theme === 'dark' || (theme === 'system' && systemDark);
@@ -55,6 +76,10 @@ export function ThemeProvider({ children }) {
   useEffect(() => {
     applyThemeToDocument(resolvedIsDark);
   }, [resolvedIsDark]);
+
+  useEffect(() => {
+    applyDensityToDocument(density);
+  }, [density]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return undefined;
@@ -69,6 +94,16 @@ export function ThemeProvider({ children }) {
     setThemeState(newTheme);
     try {
       localStorage.setItem(STORAGE_KEY, newTheme);
+    } catch {
+      // Ignore restricted storage environments
+    }
+  }, []);
+
+  const setDensity = useCallback((newDensity) => {
+    if (!VALID_DENSITIES.includes(newDensity)) return;
+    setDensityState(newDensity);
+    try {
+      localStorage.setItem(DENSITY_KEY, newDensity);
     } catch {
       // Ignore restricted storage environments
     }
@@ -94,6 +129,8 @@ export function ThemeProvider({ children }) {
         setTheme,
         toggleTheme,
         isDark: resolvedIsDark,
+        density,
+        setDensity,
       }}
     >
       {children}

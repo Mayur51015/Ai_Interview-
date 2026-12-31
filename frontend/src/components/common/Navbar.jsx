@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { HiOutlineMenu, HiOutlineX } from 'react-icons/hi';
+import { Menu, X } from 'lucide-react';
 import NotificationBell from './NotificationBell';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
@@ -10,8 +10,8 @@ import ThemeToggle from './ThemeToggle';
 import { NAV_ITEMS } from '../landing/landingData';
 
 /**
- * Obsidian Glass Floating Navigation Bar
- * Floating rounded glass pill on public/landing routes with integrated Dark/Light switcher.
+ * Unified Enterprise Public Top Navbar
+ * Clean, flat sticky bar matching the educational ERP header language.
  */
 export default function Navbar() {
   const { user, isAuthenticated, roles, logout } = useAuth();
@@ -36,11 +36,11 @@ export default function Navbar() {
         { path: '/recruiter/dashboard', label: 'Recruiter Hub' },
         { path: '/live-interview', label: 'Live Interview' },
         { path: '/reports', label: 'Evaluations' },
-        { path: '/recruiter/onboarding', label: 'Interviewer Profile' },
+        { path: '/recruiter/onboarding', label: 'Verification' },
         { path: '/community', label: 'Community' },
       ]
     : [
-        { path: '/fresher/dashboard', label: 'Dashboard' },
+        { path: '/candidate/dashboard', label: 'Dashboard' },
         { path: '/reports', label: 'Reports' },
         { path: '/interview', label: 'AI Mock' },
         { path: '/hr-coach', label: 'HR Simulator' },
@@ -70,10 +70,12 @@ export default function Navbar() {
     navigate('/');
   };
 
+  const avatarUrl = user?.avatar || user?.avatarUrl || user?.user_metadata?.avatar_url;
+
   return (
-    <header className="sticky top-3 z-50 px-3 sm:px-6 pointer-events-none">
-      <nav className="max-w-6xl mx-auto rounded-2xl glass-surface-strong px-4 sm:px-6 pointer-events-auto transition-all duration-200">
-        <div className="flex items-center justify-between h-15 py-2.5">
+    <header className="sticky top-0 z-40 bg-[var(--surface-card)] border-b border-[var(--border-color)]">
+      <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-16">
           {/* Brand Logo */}
           <MaViLogo to="/" size="sm" showWordmark subtitle="AI Interview" />
 
@@ -81,16 +83,18 @@ export default function Navbar() {
           <div className="hidden md:flex items-center gap-1">
             {showMarketingNav
               ? NAV_ITEMS.map((item) => {
-                  const isActiveHash = location.hash === `#${item.targetId}`;
+                  const isActiveHash =
+                    location.hash === `#${item.targetId}` ||
+                    (!location.hash && isLandingRoute && item.targetId === 'home');
                   return (
                     <Link
                       key={item.targetId}
                       to={item.href}
                       onClick={handleMarketingNavClick(item)}
-                      className={`px-3.5 py-1.5 rounded-xl text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500/30 ${
+                      className={`px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 ${
                         isActiveHash
-                          ? 'bg-[var(--glass-hover)] text-[var(--text-primary)] font-semibold'
-                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-hover)]'
+                          ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)] font-semibold'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
                       }`}
                     >
                       {item.label}
@@ -103,10 +107,10 @@ export default function Navbar() {
                     <Link
                       key={path}
                       to={path}
-                      className={`px-3.5 py-1.5 rounded-xl text-sm font-medium transition-colors ${
+                      className={`px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
                         isActive
-                          ? 'bg-[var(--glass-hover)] text-[var(--text-primary)] font-semibold'
-                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-hover)]'
+                          ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)] font-semibold'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
                       }`}
                     >
                       {label}
@@ -120,7 +124,7 @@ export default function Navbar() {
             <ThemeToggle variant="icon" />
             {isAuthenticated && <NotificationBell />}
             {isAuthenticated ? (
-              <div className="flex items-center gap-2.5 pl-2.5 border-l border-[var(--glass-border)]">
+              <div className="flex items-center gap-2.5 pl-2.5 border-l border-[var(--border-color)]">
                 <Link to="/dashboard">
                   <Button variant="secondary" size="sm">
                     Workspace
@@ -128,16 +132,16 @@ export default function Navbar() {
                 </Link>
                 <Link
                   to="/profile"
-                  className="flex items-center gap-2 p-1 rounded-xl hover:bg-[var(--glass-hover)] transition-colors"
+                  className="flex items-center gap-2 p-1 rounded-lg hover:bg-[var(--surface-hover)] transition-colors"
                 >
-                  {user?.avatar || user?.avatarUrl ? (
+                  {avatarUrl ? (
                     <img
-                      src={user.avatar || user.avatarUrl}
+                      src={avatarUrl}
                       alt={user?.name || 'User'}
-                      className="w-8 h-8 rounded-full object-cover border border-[var(--glass-border)]"
+                      className="w-8 h-8 rounded-full object-cover border border-[var(--border-color)]"
                     />
                   ) : (
-                    <div className="w-8 h-8 rounded-full bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] flex items-center justify-center text-xs font-bold">
+                    <div className="w-8 h-8 rounded-full bg-[var(--accent-primary)] text-white flex items-center justify-center text-xs font-semibold">
                       {user?.name?.charAt(0)?.toUpperCase() || 'U'}
                     </div>
                   )}
@@ -151,14 +155,14 @@ export default function Navbar() {
                   </div>
                 </Link>
                 <Button variant="ghost" size="sm" onClick={handleLogout}>
-                  Logout
+                  Sign Out
                 </Button>
               </div>
             ) : (
               <div className="flex items-center gap-2">
                 <Link to="/login">
                   <Button variant="ghost" size="sm">
-                    Sign In
+                    Login
                   </Button>
                 </Link>
                 <Link to="/register">
@@ -177,27 +181,27 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => setMobileOpen(!mobileOpen)}
-              className="p-2 rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-hover)] transition-colors"
+              className="p-2 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors"
               aria-label="Toggle Navigation Menu"
               aria-expanded={mobileOpen}
             >
-              {mobileOpen ? <HiOutlineX className="w-5 h-5" /> : <HiOutlineMenu className="w-5 h-5" />}
+              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
 
         {/* Mobile Navigation Dropdown */}
         {mobileOpen && (
-          <div className="md:hidden pb-4 border-t border-[var(--glass-border)] animate-slide-down">
-            <div className="flex flex-col gap-1 pt-3">
+          <div className="md:hidden py-3 border-t border-[var(--border-color)] animate-slide-down">
+            <div className="flex flex-col gap-1">
               {showMarketingNav && (
-                <div className="flex flex-col gap-1 pb-2 border-b border-[var(--glass-border)]">
+                <div className="flex flex-col gap-1 pb-2 border-b border-[var(--border-color)]">
                   {NAV_ITEMS.map((item) => (
                     <Link
                       key={item.targetId}
                       to={item.href}
                       onClick={handleMarketingNavClick(item)}
-                      className="px-3 py-2 rounded-xl text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-hover)]"
+                      className="px-3 py-2 rounded-lg text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
                     >
                       {item.label}
                     </Link>
@@ -207,7 +211,7 @@ export default function Navbar() {
 
               {isAuthenticated ? (
                 <>
-                  <div className="px-3 py-2 flex items-center justify-between glass-surface-subtle rounded-xl my-1">
+                  <div className="px-3 py-2 flex items-center justify-between erp-surface-subtle rounded-lg my-1">
                     <div>
                       <p className="text-sm font-semibold text-[var(--text-primary)]">{user?.name}</p>
                       <p className="text-xs text-[var(--text-muted)]">{user?.email}</p>
@@ -221,10 +225,10 @@ export default function Navbar() {
                       key={path}
                       to={path}
                       onClick={() => setMobileOpen(false)}
-                      className={`px-3 py-2 rounded-xl text-sm font-medium ${
+                      className={`px-3 py-2 rounded-lg text-sm font-medium ${
                         location.pathname === path
-                          ? 'bg-[var(--glass-hover)] text-[var(--text-primary)] font-semibold'
-                          : 'text-[var(--text-secondary)] hover:bg-[var(--glass-hover)]'
+                          ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)] font-semibold'
+                          : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
                       }`}
                     >
                       {label}
@@ -233,14 +237,14 @@ export default function Navbar() {
                   <Link
                     to="/profile"
                     onClick={() => setMobileOpen(false)}
-                    className="px-3 py-2 rounded-xl text-sm text-[var(--text-secondary)] hover:bg-[var(--glass-hover)]"
+                    className="px-3 py-2 rounded-lg text-sm text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
                   >
                     Profile
                   </Link>
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="px-3 py-2 text-left rounded-xl text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10"
+                    className="px-3 py-2 text-left rounded-lg text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
                   >
                     Sign Out
                   </button>
@@ -249,7 +253,7 @@ export default function Navbar() {
                 <div className="flex flex-col gap-2 pt-2">
                   <Link to="/login" onClick={() => setMobileOpen(false)}>
                     <Button variant="outline" size="sm" className="w-full">
-                      Sign In
+                      Login
                     </Button>
                   </Link>
                   <Link to="/register" onClick={() => setMobileOpen(false)}>

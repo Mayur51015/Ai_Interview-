@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'react-hot-toast';
 import {
   Shield,
@@ -6,17 +6,10 @@ import {
   Filter,
   RefreshCw,
   Download,
-  Eye,
-  Calendar,
-  User,
-  Clock,
   ChevronLeft,
   ChevronRight,
   Code2,
   X,
-  AlertTriangle,
-  CheckCircle2,
-  Lock,
 } from 'lucide-react';
 import { adminAPI } from '../api';
 import PageHeader from '../components/layout/PageHeader';
@@ -35,12 +28,12 @@ export default function AdminAuditLogsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [actionFilter, setActionFilter] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const [rowsPerPage, setRowsPerPage] = useState(20);
+  const rowsPerPage = 20;
 
   // JSON Detail Inspection Modal
   const [selectedLog, setSelectedLog] = useState(null);
 
-  const fetchAuditLogs = async (isManual = false) => {
+  const fetchAuditLogs = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
     else setLoading(true);
 
@@ -64,11 +57,14 @@ export default function AdminAuditLogsPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, [currentPage, actionFilter, searchTerm]);
 
   useEffect(() => {
-    fetchAuditLogs();
-  }, [currentPage, rowsPerPage, actionFilter]);
+    const timer = setTimeout(() => {
+      fetchAuditLogs();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchAuditLogs]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -135,7 +131,7 @@ export default function AdminAuditLogsPage() {
       );
     }
     return (
-      <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-surface-100 text-surface-700 dark:bg-surface-800 dark:text-surface-300 border border-surface-200 dark:border-surface-700">
+      <span className="px-2 py-0.5 rounded text-[11px] font-semibold glass-surface-subtle text-[var(--text-secondary)]">
         {action}
       </span>
     );
@@ -156,9 +152,9 @@ export default function AdminAuditLogsPage() {
             <button
               onClick={() => fetchAuditLogs(true)}
               disabled={refreshing}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-surface-200 dark:border-surface-700 text-xs font-medium text-surface-700 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 transition"
+              className="glass-button px-3 py-1.5 text-xs font-medium"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-primary-500' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-[var(--text-primary)]' : ''}`} />
               Refresh
             </button>
             <button
@@ -241,7 +237,7 @@ export default function AdminAuditLogsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-surface-200 dark:border-surface-800 bg-surface-50/75 dark:bg-surface-800/50 text-surface-500 dark:text-surface-400 font-semibold uppercase tracking-wider text-[11px]">
+                <tr className="border-b border-[var(--glass-border)] bg-[var(--table-head-bg)] text-[var(--text-muted)] font-semibold uppercase tracking-wider text-[11px]">
                   <th className="py-3 px-4">Timestamp (UTC)</th>
                   <th className="py-3 px-4">Actor</th>
                   <th className="py-3 px-4">Action</th>
@@ -254,7 +250,7 @@ export default function AdminAuditLogsPage() {
                 {logs.map((log) => (
                   <tr
                     key={log.id}
-                    className="hover:bg-surface-50/75 dark:hover:bg-surface-800/30 transition group"
+                    className="hover:bg-[var(--table-row-hover)] transition group"
                   >
                     {/* Timestamp */}
                     <td className="py-3.5 px-4 whitespace-nowrap text-surface-600 dark:text-surface-400 font-mono text-[11px]">
@@ -271,7 +267,7 @@ export default function AdminAuditLogsPage() {
                     {/* Actor */}
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-full bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300 font-bold flex items-center justify-center text-[10px]">
+                        <div className="w-6 h-6 rounded-full bg-[var(--glass-hover)] border border-[var(--glass-border)] text-[var(--text-primary)] font-bold flex items-center justify-center text-[10px]">
                           {log.actor?.name?.[0]?.toUpperCase() || 'A'}
                         </div>
                         <div className="min-w-0">
@@ -305,7 +301,7 @@ export default function AdminAuditLogsPage() {
                     <td className="py-3.5 px-4 text-right">
                       <button
                         onClick={() => setSelectedLog(log)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-surface-200 dark:border-surface-700 text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 transition text-[11px] font-medium"
+                        className="glass-button px-2.5 py-1 text-[11px] font-medium"
                       >
                         <Code2 className="w-3.5 h-3.5" />
                         Inspect
@@ -328,7 +324,7 @@ export default function AdminAuditLogsPage() {
             <button
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage <= 1 || loading}
-              className="px-2.5 py-1 rounded border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300 disabled:opacity-40 hover:bg-surface-100 dark:hover:bg-surface-800 transition"
+              className="px-2.5 py-1 rounded border border-[var(--glass-border)] text-[var(--text-secondary)] disabled:opacity-40 hover:bg-[var(--glass-hover)] transition"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
@@ -338,7 +334,7 @@ export default function AdminAuditLogsPage() {
             <button
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage >= totalPages || loading}
-              className="px-2.5 py-1 rounded border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300 disabled:opacity-40 hover:bg-surface-100 dark:hover:bg-surface-800 transition"
+              className="px-2.5 py-1 rounded border border-[var(--glass-border)] text-[var(--text-secondary)] disabled:opacity-40 hover:bg-[var(--glass-hover)] transition"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -348,22 +344,22 @@ export default function AdminAuditLogsPage() {
 
       {/* Audit Log JSON Inspection Modal */}
       {selectedLog && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="glass-surface-strong rounded-2xl border border-[var(--glass-border-strong)] max-w-xl w-full shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[85vh]">
+        <div className="fixed inset-0 z-50 bg-slate-900/55 flex items-center justify-center p-4">
+          <div className="erp-card max-w-xl w-full shadow-erp-elevated overflow-hidden flex flex-col max-h-[85vh]">
             {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-surface-200 dark:border-surface-800 flex items-center justify-between shrink-0">
+            <div className="px-6 py-4 border-b border-[var(--glass-border)] flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-primary-50 dark:bg-primary-950/40 text-primary-600 dark:text-primary-400 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl glass-surface-subtle text-[var(--text-primary)] flex items-center justify-center">
                   <Shield className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-surface-900 dark:text-surface-100">Audit Log Event Payload</h3>
-                  <p className="text-[11px] text-surface-500 font-mono">Event ID: {selectedLog.id}</p>
+                  <h3 className="text-sm font-bold text-[var(--text-primary)]">Audit Log Event Payload</h3>
+                  <p className="text-[11px] text-[var(--text-muted)] font-mono">Event ID: {selectedLog.id}</p>
                 </div>
               </div>
               <button
                 onClick={() => setSelectedLog(null)}
-                className="p-1 rounded-lg text-surface-400 hover:text-surface-600 dark:hover:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800"
+                className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-hover)] transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -372,25 +368,25 @@ export default function AdminAuditLogsPage() {
             {/* Modal Body */}
             <div className="p-6 space-y-4 text-xs overflow-y-auto">
               <div className="grid grid-cols-2 gap-3">
-                <div className="bg-surface-50 dark:bg-surface-800/40 p-3 rounded-xl border border-surface-200/60 dark:border-surface-700/60">
-                  <div className="text-[11px] text-surface-500 font-medium mb-1">Actor Identity</div>
-                  <div className="font-semibold text-surface-900 dark:text-surface-100">{selectedLog.actor?.name}</div>
-                  <div className="text-[11px] text-surface-500">{selectedLog.actor?.email}</div>
+                <div className="glass-surface-subtle p-3 rounded-xl">
+                  <div className="text-[11px] text-[var(--text-muted)] font-medium mb-1">Actor Identity</div>
+                  <div className="font-semibold text-[var(--text-primary)]">{selectedLog.actor?.name}</div>
+                  <div className="text-[11px] text-[var(--text-secondary)]">{selectedLog.actor?.email}</div>
                 </div>
-                <div className="bg-surface-50 dark:bg-surface-800/40 p-3 rounded-xl border border-surface-200/60 dark:border-surface-700/60">
-                  <div className="text-[11px] text-surface-500 font-medium mb-1">Action & Resource</div>
+                <div className="glass-surface-subtle p-3 rounded-xl">
+                  <div className="text-[11px] text-[var(--text-muted)] font-medium mb-1">Action & Resource</div>
                   <div className="mt-0.5">{getActionBadge(selectedLog.action)}</div>
-                  <div className="text-[11px] text-surface-500 mt-1 font-mono">{selectedLog.resourceType} : {selectedLog.resourceId}</div>
+                  <div className="text-[11px] text-[var(--text-secondary)] mt-1 font-mono">{selectedLog.resourceType} : {selectedLog.resourceId}</div>
                 </div>
               </div>
 
               {/* JSON Payload Viewer */}
               <div>
-                <div className="text-[11px] font-semibold text-surface-700 dark:text-surface-300 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                  <Code2 className="w-3.5 h-3.5 text-primary-500" />
+                <div className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                  <Code2 className="w-3.5 h-3.5 text-[var(--text-primary)]" />
                   Full Payload & Metadata
                 </div>
-                <pre className="p-4 rounded-xl bg-surface-900 text-surface-100 font-mono text-[11px] overflow-x-auto leading-relaxed border border-surface-800 select-all">
+                <pre className="p-4 rounded-xl bg-black/75 text-neutral-100 font-mono text-[11px] overflow-x-auto leading-relaxed border border-[var(--glass-border)] select-all">
                   {JSON.stringify(
                     {
                       id: selectedLog.id,
@@ -410,10 +406,10 @@ export default function AdminAuditLogsPage() {
             </div>
 
             {/* Modal Footer */}
-            <div className="px-6 py-3.5 bg-surface-50 dark:bg-surface-800/60 border-t border-surface-200 dark:border-surface-800 flex justify-end shrink-0">
+            <div className="px-6 py-3.5 glass-surface-subtle border-t border-[var(--glass-border)] flex justify-end shrink-0">
               <button
                 onClick={() => setSelectedLog(null)}
-                className="px-4 py-1.5 rounded-lg bg-surface-200 dark:bg-surface-700 hover:bg-surface-300 dark:hover:bg-surface-600 text-surface-800 dark:text-surface-200 text-xs font-medium transition"
+                className="glass-button px-4 py-1.5 text-xs font-medium"
               >
                 Close
               </button>

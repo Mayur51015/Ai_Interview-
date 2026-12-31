@@ -1,24 +1,18 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   ShieldCheck,
-  ShieldAlert,
   Search,
-  Filter,
   CheckCircle,
   XCircle,
   ExternalLink,
-  Briefcase,
-  Calendar,
-  Clock,
-  User,
-  Star,
   RefreshCw,
   AlertTriangle,
 } from 'lucide-react';
 import { expertInterviewerAPI } from '../api';
-import Card, { CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/Card';
+import Card, { CardContent } from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
+import PageHeader from '../components/layout/PageHeader';
 import toast from 'react-hot-toast';
 
 export default function AdminExpertInterviewersPage() {
@@ -26,7 +20,7 @@ export default function AdminExpertInterviewersPage() {
   const [search, setSearch] = useState('');
   const [interviewers, setInterviewers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 1 });
+  const [_pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 1 });
   const [page, setPage] = useState(1);
 
   // Review Modal State
@@ -49,7 +43,7 @@ export default function AdminExpertInterviewersPage() {
         setInterviewers(res.data.data.interviewers || []);
         setPagination(res.data.data.pagination || { page: 1, total: 0, totalPages: 1 });
       }
-    } catch (err) {
+    } catch {
       toast.error('Failed to load interviewer verification queue');
     } finally {
       setLoading(false);
@@ -57,7 +51,10 @@ export default function AdminExpertInterviewersPage() {
   }, [activeTab, search, page]);
 
   useEffect(() => {
-    loadInterviewers();
+    const timer = setTimeout(() => {
+      loadInterviewers();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadInterviewers]);
 
   const handleOpenReview = (intv) => {
@@ -96,28 +93,18 @@ export default function AdminExpertInterviewersPage() {
   };
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-2xl glass-card">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-extrabold text-surface-900 dark:text-white">
-              Expert Interviewer Verification Queue
-            </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] text-[var(--text-primary)]">
-              Admin Governance
-            </span>
-          </div>
-          <p className="text-xs sm:text-sm text-surface-500">
-            Review professional credentials, inspect experience claims, and manage platform verification status for expert interviewers.
-          </p>
-        </div>
-
-        <Button variant="outline" size="sm" onClick={loadInterviewers} disabled={loading}>
-          <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh Queue
-        </Button>
-      </div>
+    <div className="space-y-6 pb-10">
+      <PageHeader
+        title="Expert Interviewer Verification Queue"
+        subtitle="Review professional credentials, inspect experience claims, and manage verification status for expert interviewers."
+        badge={<span className="badge-primary">Admin Governance</span>}
+        actions={
+          <Button variant="secondary" size="sm" onClick={loadInterviewers} disabled={loading}>
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh Queue
+          </Button>
+        }
+      />
 
       {/* Filter Tabs */}
       <div className="flex border-b border-surface-200 dark:border-surface-800 text-sm font-semibold space-x-6">
@@ -159,7 +146,7 @@ export default function AdminExpertInterviewersPage() {
           {loading ? (
             <div className="p-8 space-y-3">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-14 rounded-xl bg-surface-100 dark:bg-surface-800 animate-pulse" />
+                <div key={i} className="h-14 rounded-xl bg-[var(--glass-hover)] animate-pulse" />
               ))}
             </div>
           ) : interviewers.length === 0 ? (
@@ -171,8 +158,8 @@ export default function AdminExpertInterviewersPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-surface-700 dark:text-surface-200">
-                <thead className="bg-surface-50 dark:bg-surface-800/60 border-b border-surface-200 dark:border-surface-800 text-[11px] font-bold text-surface-500 uppercase tracking-wider">
+              <table className="w-full text-left text-xs text-[var(--text-secondary)]">
+                <thead className="bg-[var(--table-head-bg)] border-b border-[var(--glass-border)] text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider">
                   <tr>
                     <th className="py-3 px-4">Interviewer</th>
                     <th className="py-3 px-4">Title & Company</th>
@@ -182,9 +169,9 @@ export default function AdminExpertInterviewersPage() {
                     <th className="py-3 px-4 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-surface-100 dark:divide-surface-800">
+                <tbody className="divide-y divide-[var(--glass-border)]">
                   {interviewers.map((intv) => (
-                    <tr key={intv.id} className="hover:bg-surface-50/50 dark:hover:bg-surface-800/30 transition-colors">
+                    <tr key={intv.id} className="hover:bg-[var(--table-row-hover)] transition-colors">
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
                           <img
@@ -217,7 +204,7 @@ export default function AdminExpertInterviewersPage() {
                           {intv.skills.slice(0, 3).map((s) => (
                             <span
                               key={s.skillName}
-                              className="px-1.5 py-0.5 rounded text-[10px] bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300"
+                              className="px-1.5 py-0.5 rounded text-[10px] glass-surface-subtle text-[var(--text-secondary)]"
                             >
                               {s.skillName}
                             </span>
@@ -237,7 +224,7 @@ export default function AdminExpertInterviewersPage() {
                       <td className="py-3.5 px-4 text-right">
                         <button
                           onClick={() => handleOpenReview(intv)}
-                          className="px-3 py-1.5 rounded-lg text-xs font-bold bg-primary-50 dark:bg-primary-950/40 text-primary-600 dark:text-primary-400 hover:bg-primary-100 dark:hover:bg-primary-900/50 transition-all"
+                          className="glass-button px-3 py-1.5 text-xs font-bold"
                         >
                           Review & Verify
                         </button>
@@ -261,7 +248,7 @@ export default function AdminExpertInterviewersPage() {
         {selectedInterviewer && (
           <div className="space-y-5 max-h-[75vh] overflow-y-auto pr-1">
             {/* Header info */}
-            <div className="flex items-start gap-4 p-4 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700">
+            <div className="flex items-start gap-4 p-4 rounded-xl glass-surface-subtle">
               <img
                 src={selectedInterviewer.avatarUrl}
                 alt={selectedInterviewer.fullName}
@@ -337,7 +324,7 @@ export default function AdminExpertInterviewersPage() {
                 </h4>
                 <div className="space-y-1">
                   {selectedInterviewer.educationCertifications.map((item, idx) => (
-                    <div key={idx} className="p-2 rounded-lg bg-surface-100 dark:bg-surface-800 text-xs text-surface-700 dark:text-surface-300">
+                    <div key={idx} className="p-2 rounded-lg glass-surface-subtle text-xs text-[var(--text-secondary)]">
                       {typeof item === 'string' ? item : `${item.title || item.degree || 'Degree/Cert'} - ${item.institution || item.issuer || ''}`}
                     </div>
                   ))}
@@ -353,10 +340,10 @@ export default function AdminExpertInterviewersPage() {
                 </h4>
                 <div className="space-y-1">
                   {selectedInterviewer.verificationDocuments.map((doc, idx) => (
-                    <div key={idx} className="p-2 rounded-lg bg-surface-100 dark:bg-surface-800 text-xs text-surface-700 dark:text-surface-300 flex items-center justify-between">
+                    <div key={idx} className="p-2 rounded-lg glass-surface-subtle text-xs text-[var(--text-secondary)] flex items-center justify-between">
                       <span className="font-semibold">{typeof doc === 'string' ? doc : (doc.name || doc.type || 'Document')}</span>
                       {doc.url && (
-                        <a href={doc.url} target="_blank" rel="noreferrer" className="text-primary-600 hover:underline flex items-center gap-1 font-bold">
+                        <a href={doc.url} target="_blank" rel="noreferrer" className="text-[var(--text-primary)] hover:underline flex items-center gap-1 font-bold">
                           <ExternalLink className="w-3 h-3" /> View Doc
                         </a>
                       )}
@@ -375,7 +362,7 @@ export default function AdminExpertInterviewersPage() {
                 {selectedInterviewer.skills.map((s) => (
                   <span
                     key={s.skillName}
-                    className="px-2 py-0.5 rounded text-xs bg-surface-100 dark:bg-surface-800 text-surface-800 dark:text-surface-200 font-medium border border-surface-200 dark:border-surface-700"
+                    className="px-2 py-0.5 rounded text-xs glass-surface-subtle text-[var(--text-primary)] font-medium"
                   >
                     {s.skillName}
                   </span>
@@ -457,11 +444,11 @@ function AdminStatusBadge({ status }) {
     pending: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-300',
     verified: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-300',
     rejected: 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300 border-red-300',
-    suspended: 'bg-surface-200 text-surface-800 dark:bg-surface-800 dark:text-surface-300 border-surface-400',
+    suspended: 'glass-surface-subtle text-[var(--text-secondary)]',
   };
 
   return (
-    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${map[status] || 'bg-surface-100 text-surface-700'}`}>
+    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${map[status] || 'glass-surface-subtle text-[var(--text-secondary)]'}`}>
       {status}
     </span>
   );

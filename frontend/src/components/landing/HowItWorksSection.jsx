@@ -1,66 +1,49 @@
-import { Compass, Sliders, Mic, LineChart } from 'lucide-react';
-import Reveal from './Reveal';
+import { UserCheck, FileUp, Mic, BarChart3 } from 'lucide-react';
 import { HOW_IT_WORKS_STEPS } from './landingData';
 
-const STEP_ICONS = [Compass, Sliders, Mic, LineChart];
+const STEP_ICONS = [UserCheck, FileUp, Mic, BarChart3];
 
 /**
- * How It Works Section (#how-it-works)
- * 4-step workflow from track selection through actionable scorecard improvement.
+ * Section 5: How It Works (#how-it-works)
+ * Clean 4-step preparation workflow.
  */
 export default function HowItWorksSection() {
   return (
-    <section id="how-it-works" className="scroll-mt-20 py-20 lg:py-24 bg-[var(--bg-secondary)] border-b border-[var(--glass-border)]">
+    <section id="how-it-works" className="scroll-mt-16 py-14 lg:py-16 bg-[var(--bg-canvas)] border-b border-[var(--border-color)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <Reveal>
-          <div className="text-center max-w-2xl mx-auto mb-14">
-            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider glass-surface-strong text-[var(--text-primary)] mb-4">
-              How It Works
-            </span>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold text-[var(--text-primary)] tracking-tight">
-              A Clear Four-Step Loop From Setup to Interview Readiness
-            </h2>
-            <p className="mt-3.5 text-base text-[var(--text-secondary)] leading-relaxed">
-              Every practice cycle keeps your profile context, interview practice, and skill diagnostics aligned so improvement stays measurable.
-            </p>
-          </div>
-        </Reveal>
+        <div className="max-w-2xl mb-9">
+          <span className="badge-primary mb-2.5">How It Works</span>
+          <h2 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight">
+            Your Interview Preparation Journey
+          </h2>
+          <p className="mt-2 text-sm text-[var(--text-secondary)] leading-relaxed">
+            Follow a clear four-step sequence that keeps your profile context, resume feedback, and mock evaluations connected.
+          </p>
+        </div>
 
-        <div className="relative">
-          {/* Subtle desktop connector line behind step numbers */}
-          <div
-            aria-hidden="true"
-            className="hidden lg:block absolute top-11 left-[12%] right-[12%] h-px bg-[var(--glass-border-strong)]"
-          />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+          {HOW_IT_WORKS_STEPS.map((item, idx) => {
+            const Icon = STEP_ICONS[idx] || UserCheck;
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 relative">
-            {HOW_IT_WORKS_STEPS.map((item, idx) => {
-              const Icon = STEP_ICONS[idx] || Compass;
-
-              return (
-                <Reveal key={item.step} delay={idx * 0.06}>
-                  <div className="h-full glass-card-hover p-6 flex flex-col">
-                    <div className="flex items-center justify-between mb-5">
-                      <div className="w-11 h-11 rounded-xl bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] flex items-center justify-center shadow-xs relative z-10">
-                        <Icon className="w-5 h-5" />
-                      </div>
-                      <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-md bg-[var(--glass-surface-strong)] text-[var(--text-primary)] border border-[var(--glass-border)]">
-                        Step {item.step}
-                      </span>
-                    </div>
-
-                    <h3 className="font-display text-lg font-bold text-[var(--text-primary)] tracking-tight">
-                      {item.title}
-                    </h3>
-
-                    <p className="mt-2.5 text-sm text-[var(--text-secondary)] leading-relaxed flex-1">
-                      {item.description}
-                    </p>
+            return (
+              <div key={item.step} className="h-full erp-card p-5 flex flex-col">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-9 h-9 rounded-md bg-[var(--btn-primary-bg)] text-white flex items-center justify-center">
+                    <Icon className="w-4 h-4" />
                   </div>
-                </Reveal>
-              );
-            })}
-          </div>
+                  <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-[var(--surface-subtle)] border border-[var(--border-color)] text-[var(--text-secondary)]">
+                    STEP {item.step}
+                  </span>
+                </div>
+
+                <h3 className="erp-card-title capitalize">{item.title}</h3>
+
+                <p className="mt-2 text-[13px] text-[var(--text-secondary)] leading-relaxed flex-1">
+                  {item.description}
+                </p>
+              </div>
+            );
+          })}
         </div>
       </div>
     </section>

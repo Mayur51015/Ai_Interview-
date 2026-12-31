@@ -23,6 +23,7 @@ import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import { Tabs, TabList, TabTrigger, TabContent } from '../components/ui/Tabs';
 import LoadingSpinner from '../components/common/LoadingSpinner';
+import PageHeader from '../components/layout/PageHeader';
 import ResumeProfileSyncPanel from '../components/resume/ResumeProfileSyncPanel';
 import {
   ShieldCheck as SyncShieldIcon,
@@ -387,47 +388,37 @@ export default function ResumePage() {
       : selectedVersion?.wordCount || 0;
 
   return (
-    <div className="page-container py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 animate-fade-in font-sans">
-      {/* 1. Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-[var(--glass-border)]">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl sm:text-3xl font-bold text-surface-900 dark:text-white tracking-tight">
-              AI Resume Intelligence & ATS Auditor
-            </h1>
-            <Badge variant="primary" size="sm">
-              Gemini Powered
-            </Badge>
-          </div>
-          <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">
-            Deterministic ATS scoring, version control, Job Description keyword alignment, and tailored interview prep.
-          </p>
-        </div>
-
-        {analysis && (
-          <div className="flex items-center flex-wrap gap-2.5">
-            {versions.length > 1 && (
+    <div className="page-container py-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 font-sans">
+      <PageHeader
+        title="Resume Intelligence & ATS Auditor"
+        subtitle="Deterministic ATS scoring, version control, job description keyword alignment, and profile sync."
+        badge="AI Assisted"
+        actions={
+          analysis && (
+            <div className="flex items-center flex-wrap gap-2">
+              {versions.length > 1 && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={HiOutlineSwitchHorizontal}
+                  loading={comparing}
+                  onClick={handleCompare}
+                >
+                  Compare Versions
+                </Button>
+              )}
               <Button
-                variant="secondary"
+                variant="primary"
                 size="sm"
-                icon={HiOutlineSwitchHorizontal}
-                loading={comparing}
-                onClick={handleCompare}
+                icon={HiOutlineUpload}
+                onClick={() => document.getElementById('resume-file-input').click()}
               >
-                Compare Versions
+                Upload New Version
               </Button>
-            )}
-            <Button
-              variant="primary"
-              size="sm"
-              icon={HiOutlineUpload}
-              onClick={() => document.getElementById('resume-file-input').click()}
-            >
-              Upload New Version
-            </Button>
-          </div>
-        )}
-      </div>
+            </div>
+          )
+        }
+      />
 
       {/* Version Selector Bar (When versions exist) */}
       {versions.length > 0 && (analysis || versions[0]) && (
@@ -495,7 +486,7 @@ export default function ResumePage() {
                 <div className="py-8 max-w-md mx-auto space-y-4">
                   <LoadingSpinner size="lg" text="Uploading, parsing text & extracting structured career data..." />
                   <div className="grid grid-cols-3 gap-2 text-[11px] text-center text-surface-600 dark:text-surface-400">
-                    <div className="p-2 rounded-lg bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 font-medium text-primary-700 dark:text-primary-300">
+                    <div className="p-2 rounded-lg glass-surface-subtle font-medium text-[var(--text-primary)]">
                       1. Parse File
                     </div>
                     <div className="p-2 rounded-lg bg-[var(--glass-hover)] border border-[var(--glass-border)]">
@@ -508,7 +499,7 @@ export default function ResumePage() {
                 </div>
               ) : (
                 <>
-                  <div className="w-16 h-16 mx-auto rounded-2xl bg-primary-50 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 flex items-center justify-center">
+                  <div className="w-16 h-16 mx-auto rounded-2xl glass-surface-subtle text-[var(--text-primary)] flex items-center justify-center">
                     <HiOutlineUpload className="w-8 h-8" />
                   </div>
                   <div>
@@ -664,7 +655,7 @@ export default function ResumePage() {
             <CardContent className="p-6">
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
                 <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-primary-100 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0">
+                  <div className="w-12 h-12 rounded-xl glass-surface-subtle text-[var(--text-primary)] flex items-center justify-center shrink-0">
                     <HiOutlineDocumentText className="w-6 h-6" />
                   </div>
                   <div>
@@ -794,7 +785,7 @@ export default function ResumePage() {
           {/* Navigation Tabs */}
           {/* Profile Synchronization Callout Banner */}
           {!analysis?.extractionFailed && (
-            <div className="mb-4 p-4 rounded-2xl border border-primary-200 dark:border-primary-800/60 bg-primary-50/50 dark:bg-primary-950/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="mb-4 p-4 rounded-2xl glass-surface flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="flex items-start gap-2.5">
                 {analysis?.isPartial ? (
                   <SyncAlertIcon className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
@@ -1353,7 +1344,7 @@ export default function ResumePage() {
                         <ul className="space-y-2">
                           {jdMatchResult.atsOptimizationTips.map((tip, idx) => (
                             <li key={`tip-${idx}-${(tip || '').slice(0, 20)}`} className="text-xs sm:text-sm text-surface-700 dark:text-surface-300 flex items-start gap-2.5">
-                              <span className="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 text-xs flex items-center justify-center shrink-0 mt-0.5">
+                              <span className="w-5 h-5 rounded-full glass-surface-subtle text-[var(--text-primary)] text-xs flex items-center justify-center shrink-0 mt-0.5">
                                 {idx + 1}
                               </span>
                               <span>{tip}</span>
@@ -1487,28 +1478,28 @@ export default function ResumePage() {
 
       {/* VERSION COMPARISON MODAL */}
       {showComparisonModal && comparisonResult && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
-          <div className="glass-surface-strong rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--glass-border)]">
-              <h3 className="text-lg font-bold text-surface-900 dark:text-white flex items-center gap-2">
-                <HiOutlineSwitchHorizontal className="text-primary-600" />
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-[var(--surface-card)] border border-[var(--border-color)] rounded-lg max-w-2xl w-full p-6 shadow-erp-elevated space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--border-color)]">
+              <h3 className="text-base font-semibold text-[var(--text-primary)] flex items-center gap-2">
+                <HiOutlineSwitchHorizontal className="text-[var(--accent-primary)]" />
                 Resume Version Comparison
               </h3>
               <button
                 onClick={() => setShowComparisonModal(false)}
-                className="text-surface-400 hover:text-surface-600 dark:hover:text-white text-lg font-bold"
+                className="text-[var(--text-muted)] hover:text-[var(--text-primary)] text-base font-semibold"
               >
                 ✕
               </button>
             </div>
 
             {/* Score Delta Pill */}
-            <div className="p-4 rounded-xl glass-surface-subtle flex items-center justify-between">
+            <div className="p-4 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-color)] flex items-center justify-between">
               <div>
-                <p className="text-xs text-surface-500">
+                <p className="text-xs text-[var(--text-secondary)]">
                   Version {comparisonResult.version1.versionNumber} ({comparisonResult.version1.atsScore}/100) → Version {comparisonResult.version2.versionNumber} ({comparisonResult.version2.atsScore}/100)
                 </p>
-                <h4 className="text-base font-bold text-surface-900 dark:text-white mt-0.5">
+                <h4 className="text-sm font-bold text-[var(--text-primary)] mt-0.5">
                   Net ATS Score Evolution
                 </h4>
               </div>

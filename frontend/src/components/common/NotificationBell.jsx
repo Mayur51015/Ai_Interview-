@@ -4,14 +4,14 @@ import { io } from 'socket.io-client';
 import { getSocketBaseUrl } from '../../utils/socketConfig';
 import toast from 'react-hot-toast';
 import {
-  HiOutlineBell,
-  HiOutlineCheckCircle,
-  HiOutlineX,
-  HiOutlineVideoCamera,
-  HiOutlineSparkles,
-  HiOutlineDocumentText,
-  HiOutlineExclamationCircle,
-} from 'react-icons/hi';
+  Bell,
+  CheckCircle2,
+  X,
+  Video,
+  Sparkles,
+  FileText,
+  AlertCircle,
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { notificationAPI } from '../../api';
 
@@ -33,17 +33,17 @@ function formatTimeAgo(dateString) {
 function getNotificationIcon(type) {
   switch (type) {
     case 'interview_offer':
-      return <HiOutlineSparkles className="w-5 h-5 text-[var(--text-primary)]" />;
+      return <Sparkles className="w-4 h-4 text-[var(--accent-primary)]" />;
     case 'interview_accepted':
-      return <HiOutlineVideoCamera className="w-5 h-5 text-emerald-500" />;
+      return <Video className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />;
     case 'recruiter_verified':
-      return <HiOutlineCheckCircle className="w-5 h-5 text-emerald-500" />;
+      return <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />;
     case 'recruiter_rejected':
-      return <HiOutlineExclamationCircle className="w-5 h-5 text-red-500" />;
+      return <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400" />;
     case 'evaluation_ready':
-      return <HiOutlineDocumentText className="w-5 h-5 text-[var(--text-primary)]" />;
+      return <FileText className="w-4 h-4 text-[var(--accent-primary)]" />;
     default:
-      return <HiOutlineBell className="w-5 h-5 text-[var(--text-muted)]" />;
+      return <Bell className="w-4 h-4 text-[var(--text-muted)]" />;
   }
 }
 
@@ -59,22 +59,27 @@ export default function NotificationBell() {
 
   const dropdownRef = useRef(null);
 
-  // Close dropdown on outside click
   useEffect(() => {
     function handleClickOutside(event) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setIsOpen(false);
       }
     }
+    function handleEscape(event) {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+      }
+    }
     if (isOpen) {
       document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('keydown', handleEscape);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
     };
   }, [isOpen]);
 
-  // Fetch notifications on mount / auth change
   useEffect(() => {
     let ignore = false;
     async function load() {
@@ -88,7 +93,7 @@ export default function NotificationBell() {
           setUnreadCount(res.data.data.unreadCount || 0);
         }
       } catch {
-        // Background fetch error ignored
+        // Non-critical background fetch
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -99,7 +104,6 @@ export default function NotificationBell() {
     };
   }, [isAuthenticated, session]);
 
-  // Real-time Socket.io listener for push events
   useEffect(() => {
     const token = session?.access_token || localStorage.getItem('accessToken') || localStorage.getItem('token');
     if (!isAuthenticated || !token) return;
@@ -112,7 +116,7 @@ export default function NotificationBell() {
     });
 
     socket.on('notification:new', (newNotif) => {
-      setNotifications((prev) => [newNotif, ...prev]);
+      setNotifications((prev) => [newNotif, ...prev.filter((n) => n.id !== newNotif.id)]);
       setUnreadCount((prev) => prev + 1);
 
       toast.custom(
@@ -120,20 +124,18 @@ export default function NotificationBell() {
           <div
             className={`${
               t.visible ? 'animate-enter' : 'animate-leave'
-            } max-w-md w-full glass-surface-strong rounded-2xl pointer-events-auto flex p-4`}
+            } max-w-md w-full bg-[var(--surface-card)] border border-[var(--border-color)] shadow-[var(--shadow-elevated)] rounded-lg pointer-events-auto flex items-start gap-3 p-3.5 cursor-pointer`}
             onClick={() => {
               toast.dismiss(t.id);
               if (newNotif.link) navigate(newNotif.link);
             }}
           >
-            <div className="flex-shrink-0 pt-0.5">
-              {getNotificationIcon(newNotif.type)}
-            </div>
-            <div className="ml-3 flex-1">
-              <p className="text-sm font-semibold text-[var(--text-primary)]">
+            <div className="shrink-0 mt-0.5">{getNotificationIcon(newNotif.type)}</div>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
                 {newNotif.title}
               </p>
-              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)] line-clamp-2">
                 {newNotif.message}
               </p>
             </div>
@@ -168,7 +170,7 @@ export default function NotificationBell() {
       );
       setUnreadCount((prev) => Math.max(0, prev - 1));
     } catch {
-      // Ignore background error
+      // Ignore background mark error
     }
 
     if (link) {
@@ -182,7 +184,7 @@ export default function NotificationBell() {
       await notificationAPI.markAllAsRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
       setUnreadCount(0);
-      toast.success('All marked as read');
+      toast.success('All notifications marked as read');
     } catch {
       toast.error('Failed to mark all as read');
     }
@@ -210,32 +212,30 @@ export default function NotificationBell() {
 
   return (
     <div className="relative" ref={dropdownRef}>
-      {/* Bell Trigger Button */}
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 rounded-xl glass-surface text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-hover)] transition-colors focus:outline-none"
+        className="relative w-8 h-8 rounded-lg bg-[var(--surface-card)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/40"
         aria-label="View Notifications"
+        aria-expanded={isOpen}
       >
-        <HiOutlineBell className="w-5 h-5" />
+        <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 flex items-center justify-center min-w-[1.125rem] h-[1.125rem] px-1 text-[10px] font-bold bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] rounded-full">
+          <span className="absolute -top-1 -right-1 flex items-center justify-center min-w-[16px] h-[16px] px-1 text-[10px] font-bold bg-[var(--accent-primary)] text-white rounded-full">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
       </button>
 
-      {/* Dropdown Card */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 glass-surface-strong rounded-2xl overflow-hidden z-50 animate-scale-in">
-          {/* Header */}
-          <div className="p-4 border-b border-[var(--glass-border)] flex items-center justify-between">
+        <div className="absolute right-0 mt-1.5 w-80 sm:w-96 bg-[var(--surface-card)] border border-[var(--border-color)] shadow-[var(--shadow-elevated)] rounded-lg overflow-hidden z-50 animate-scale-in">
+          <div className="px-4 py-3 border-b border-[var(--border-color)] flex items-center justify-between bg-[var(--surface-subtle)]">
             <div className="flex items-center gap-2">
-              <h3 className="font-semibold text-[var(--text-primary)] text-sm">
+              <h3 className="font-semibold text-[var(--text-primary)] text-xs uppercase tracking-wider">
                 Notifications
               </h3>
               {unreadCount > 0 && (
-                <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border)]">
+                <span className="px-2 py-0.5 text-[11px] font-semibold rounded bg-[var(--accent-subtle)] text-[var(--accent-primary)]">
                   {unreadCount} new
                 </span>
               )}
@@ -244,22 +244,21 @@ export default function NotificationBell() {
               <button
                 type="button"
                 onClick={handleMarkAllAsRead}
-                className="text-xs font-medium text-[var(--text-primary)] hover:underline"
+                className="text-xs font-medium text-[var(--accent-primary)] hover:underline"
               >
                 Mark all read
               </button>
             )}
           </div>
 
-          {/* Filter Bar */}
-          <div className="px-4 py-2 glass-surface-subtle border-b border-[var(--glass-border)] flex gap-2">
+          <div className="px-3 py-2 border-b border-[var(--border-color)] flex gap-1.5">
             <button
               type="button"
               onClick={() => setFilterUnread(false)}
-              className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-colors ${
+              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
                 !filterUnread
-                  ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] font-semibold'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  ? 'bg-[var(--btn-primary-bg)] text-white'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
               }`}
             >
               All ({notifications.length})
@@ -267,18 +266,17 @@ export default function NotificationBell() {
             <button
               type="button"
               onClick={() => setFilterUnread(true)}
-              className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-colors ${
+              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
                 filterUnread
-                  ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] font-semibold'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  ? 'bg-[var(--btn-primary-bg)] text-white'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
               }`}
             >
               Unread ({unreadCount})
             </button>
           </div>
 
-          {/* Notifications List */}
-          <div className="max-h-96 overflow-y-auto divide-y divide-[var(--glass-border)]">
+          <div className="max-h-80 overflow-y-auto divide-y divide-[var(--border-color)]">
             {loading && notifications.length === 0 ? (
               <div className="p-8 text-center text-xs text-[var(--text-muted)]">
                 Loading notifications...
@@ -292,21 +290,21 @@ export default function NotificationBell() {
                 <div
                   key={notif.id}
                   onClick={() => handleMarkAsRead(notif.id, notif.link)}
-                  className={`p-3.5 flex items-start gap-3 cursor-pointer transition-colors relative group ${
+                  className={`p-3 flex items-start gap-2.5 cursor-pointer transition-colors relative group ${
                     notif.isRead
-                      ? 'hover:bg-[var(--glass-hover)] opacity-75'
-                      : 'bg-[var(--glass-surface-subtle)] hover:bg-[var(--glass-hover)]'
+                      ? 'hover:bg-[var(--surface-hover)] opacity-75'
+                      : 'bg-[var(--accent-subtle)]/40 hover:bg-[var(--surface-hover)]'
                   }`}
                 >
-                  <div className="flex-shrink-0 mt-0.5 p-2 rounded-xl glass-surface-subtle">
+                  <div className="shrink-0 mt-0.5 p-1.5 rounded-md bg-[var(--surface-subtle)] border border-[var(--border-color)]">
                     {getNotificationIcon(notif.type)}
                   </div>
-                  <div className="flex-1 min-w-0 pr-4">
+                  <div className="flex-1 min-w-0 pr-3">
                     <div className="flex items-center justify-between gap-1">
-                      <p className={`text-xs ${notif.isRead ? 'font-medium text-[var(--text-secondary)]' : 'font-bold text-[var(--text-primary)]'}`}>
+                      <p className={`text-xs truncate ${notif.isRead ? 'font-medium text-[var(--text-secondary)]' : 'font-semibold text-[var(--text-primary)]'}`}>
                         {notif.title}
                       </p>
-                      <span className="text-[10px] text-[var(--text-muted)] flex-shrink-0">
+                      <span className="text-[11px] text-[var(--text-muted)] shrink-0">
                         {formatTimeAgo(notif.createdAt)}
                       </span>
                     </div>
@@ -315,10 +313,9 @@ export default function NotificationBell() {
                     </p>
                   </div>
 
-                  {/* Actions */}
-                  <div className="flex items-center gap-1.5 self-center">
+                  <div className="flex items-center gap-1 self-center">
                     {!notif.isRead && (
-                      <span className="w-2 h-2 rounded-full bg-[var(--text-primary)]" />
+                      <span className="w-2 h-2 rounded-full bg-[var(--accent-primary)]" />
                     )}
                     <button
                       type="button"
@@ -326,7 +323,7 @@ export default function NotificationBell() {
                       className="opacity-0 group-hover:opacity-100 p-1 text-[var(--text-muted)] hover:text-red-500 rounded transition-opacity"
                       aria-label="Delete notification"
                     >
-                      <HiOutlineX className="w-3.5 h-3.5" />
+                      <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>

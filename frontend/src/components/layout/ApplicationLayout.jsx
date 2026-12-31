@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
-import { Menu } from 'lucide-react';
 import Sidebar from './Sidebar';
+import TopNavigation from './TopNavigation';
 
 /**
- * Obsidian Glass Authenticated Portal Shell
- * Preserves the collapsible left sidebar architecture rendered as a floating translucent glass dock.
+ * Authenticated Enterprise Portal Shell
+ * Docked collapsible left sidebar + sticky global top header + consistent responsive main canvas.
  */
 export default function ApplicationLayout({ children }) {
   const [isCollapsed, setIsCollapsed] = useState(() => {
@@ -26,8 +26,8 @@ export default function ApplicationLayout({ children }) {
   }, [isCollapsed]);
 
   return (
-    <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex transition-colors duration-200">
-      {/* 1. Floating Translucent Left Sidebar Navigation */}
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex">
+      {/* 1. Docked Left Sidebar Navigation */}
       <Sidebar
         isCollapsed={isCollapsed}
         setIsCollapsed={setIsCollapsed}
@@ -35,26 +35,19 @@ export default function ApplicationLayout({ children }) {
         setMobileOpen={setMobileOpen}
       />
 
-      {/* 2. Floating Mobile Drawer Trigger (Hidden on Desktop) */}
-      <div className="md:hidden fixed top-3 left-3 z-30">
-        <button
-          type="button"
-          onClick={() => setMobileOpen(true)}
-          className="p-2.5 rounded-xl glass-surface-strong text-[var(--text-primary)] hover:bg-[var(--glass-hover)] focus:outline-none transition-transform active:scale-95"
-          aria-label="Open navigation menu"
-          title="Open navigation menu"
-        >
-          <Menu className="w-5 h-5" />
-        </button>
-      </div>
-
-      {/* 3. Main Content Canvas */}
+      {/* 2. Main Shell Column: Top Navigation + Scrollable Page Canvas */}
       <div
-        className={`flex-1 flex flex-col min-w-0 transition-all duration-200 ${
-          isCollapsed ? 'md:ml-[88px]' : 'md:ml-[264px]'
+        className={`flex-1 flex flex-col min-w-0 transition-[margin] duration-200 ${
+          isCollapsed ? 'md:ml-[68px]' : 'md:ml-[248px]'
         }`}
       >
-        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-8 md:pt-6">
+        <TopNavigation
+          isCollapsed={isCollapsed}
+          onToggleSidebar={() => setIsCollapsed((prev) => !prev)}
+          onToggleMobile={() => setMobileOpen(true)}
+        />
+
+        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           {children || <Outlet context={{ isCollapsed, openMobileMenu: () => setMobileOpen(true) }} />}
         </main>
       </div>

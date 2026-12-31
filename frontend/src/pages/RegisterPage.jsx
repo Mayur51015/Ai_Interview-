@@ -69,8 +69,8 @@ export default function RegisterPage() {
         toast.success('Registration successful! Please check your email to verify your account.');
         navigate('/verify-email');
       } else {
-        toast.success('Account created! Welcome to MaVi AI 🎉');
-        navigate('/fresher/dashboard', { replace: true });
+        toast.success('Account created! Welcome to MaVi AI');
+        navigate('/candidate/dashboard', { replace: true });
       }
     } catch (err) {
       toast.error(err.message || 'Registration failed');
@@ -140,50 +140,50 @@ export default function RegisterPage() {
 
   return (
     <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-2xl relative">
-        <div className="glass-card p-6 sm:p-10">
+      <div className="w-full max-w-2xl">
+        <div className="erp-card p-6 sm:p-9 shadow-erp-elevated">
           
           {/* Header */}
-          <div className="text-center mb-8">
-            <div className="flex justify-center mb-4">
+          <div className="text-center mb-7">
+            <div className="flex justify-center mb-3.5">
               <MaViLogo size="lg" showWordmark={false} to="/" />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-display font-bold text-[var(--text-primary)]">
+            <h1 className="erp-page-title">
               Create your MaVi account
             </h1>
-            <p className="text-[var(--text-secondary)] text-sm mt-1.5">
-              Choose how you want to use the platform.
+            <p className="text-[13px] text-[var(--text-secondary)] mt-1">
+              Choose your portal role to complete registration.
             </p>
           </div>
 
           {/* Role Selection Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-7">
             
             {/* Card 1: Fresher */}
             <button
               type="button"
               onClick={() => setSelectedRole('fresher')}
-              className={`p-5 rounded-xl border text-left transition-all duration-200 relative ${
+              className={`p-4 sm:p-5 rounded-lg border text-left transition-colors relative ${
                 selectedRole === 'fresher'
-                  ? 'border-[var(--glass-border-strong)] ring-1 ring-[var(--glass-border-strong)] bg-[var(--glass-hover)]'
-                  : 'border-[var(--glass-border)] hover:border-[var(--glass-border-strong)] bg-[var(--glass-surface-subtle)]'
+                  ? 'border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)] bg-[var(--accent-subtle)]'
+                  : 'border-[var(--border-color)] hover:border-[var(--border-strong)] bg-[var(--surface-subtle)]'
               }`}
             >
               <div className="flex items-start justify-between mb-3">
-                <div className={`p-2.5 rounded-lg border ${
+                <div className={`p-2 rounded-lg border ${
                   selectedRole === 'fresher'
-                    ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent'
-                    : 'bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] border-[var(--glass-border)]'
+                    ? 'bg-[var(--btn-primary-bg)] text-white border-transparent'
+                    : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-color)]'
                 }`}>
-                  <RiGraduationCapLine className="text-xl" />
+                  <RiGraduationCapLine className="text-lg" />
                 </div>
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                <span className="badge-success">
                   Self registration
                 </span>
               </div>
-              <h3 className="font-semibold text-base text-[var(--text-primary)] flex items-center gap-1.5">
-                I'm a Fresher
-                {selectedRole === 'fresher' && <RiCheckLine className="text-[var(--text-primary)] text-lg" />}
+              <h3 className="erp-card-title flex items-center gap-1.5">
+                I&apos;m a Candidate
+                {selectedRole === 'fresher' && <RiCheckLine className="text-[var(--accent-primary)] text-base" />}
               </h3>
               <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
                 Practice AI interviews, analyze resumes and connect with recruiters.
@@ -194,27 +194,27 @@ export default function RegisterPage() {
             <button
               type="button"
               onClick={() => setSelectedRole('recruiter')}
-              className={`p-5 rounded-xl border text-left transition-all duration-200 relative ${
+              className={`p-4 sm:p-5 rounded-lg border text-left transition-colors relative ${
                 selectedRole === 'recruiter'
-                  ? 'border-[var(--glass-border-strong)] ring-1 ring-[var(--glass-border-strong)] bg-[var(--glass-hover)]'
-                  : 'border-[var(--glass-border)] hover:border-[var(--glass-border-strong)] bg-[var(--glass-surface-subtle)]'
+                  ? 'border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)] bg-[var(--accent-subtle)]'
+                  : 'border-[var(--border-color)] hover:border-[var(--border-strong)] bg-[var(--surface-subtle)]'
               }`}
             >
               <div className="flex items-start justify-between mb-3">
-                <div className={`p-2.5 rounded-lg border ${
+                <div className={`p-2 rounded-lg border ${
                   selectedRole === 'recruiter'
-                    ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent'
-                    : 'bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] border-[var(--glass-border)]'
+                    ? 'bg-[var(--btn-primary-bg)] text-white border-transparent'
+                    : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-color)]'
                 }`}>
-                  <RiBriefcase4Line className="text-xl" />
+                  <RiBriefcase4Line className="text-lg" />
                 </div>
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                <span className="badge-warning">
                   Verification required
                 </span>
               </div>
-              <h3 className="font-semibold text-base text-[var(--text-primary)] flex items-center gap-1.5">
-                I'm a Recruiter
-                {selectedRole === 'recruiter' && <RiCheckLine className="text-[var(--text-primary)] text-lg" />}
+              <h3 className="erp-card-title flex items-center gap-1.5">
+                I&apos;m a Recruiter
+                {selectedRole === 'recruiter' && <RiCheckLine className="text-[var(--accent-primary)] text-base" />}
               </h3>
               <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
                 Conduct interviews, review candidates and provide feedback.
@@ -229,16 +229,16 @@ export default function RegisterPage() {
                 type="button"
                 onClick={handleGoogleLogin}
                 disabled={googleLoading || loading}
-                className="glass-button w-full py-2.5 px-4 text-sm font-medium mb-5"
+                className="btn-secondary w-full py-2.5 px-4 text-sm font-medium mb-5"
               >
                 <FcGoogle className="text-lg" />
                 {googleLoading ? 'Connecting to Google...' : 'Sign up with Google'}
               </button>
 
               <div className="relative flex items-center gap-3 mb-6">
-                <div className="border-t border-[var(--glass-border)] flex-1" />
+                <div className="border-t border-[var(--border-color)] flex-1" />
                 <span className="text-xs text-[var(--text-muted)] uppercase font-medium">Or</span>
-                <div className="border-t border-[var(--glass-border)] flex-1" />
+                <div className="border-t border-[var(--border-color)] flex-1" />
               </div>
             </>
           )}
@@ -248,7 +248,7 @@ export default function RegisterPage() {
             <form onSubmit={handleFresherSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">
                     Full Name *
                   </label>
                   <input
@@ -261,7 +261,7 @@ export default function RegisterPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">
                     Email Address *
                   </label>
                   <input
@@ -277,7 +277,7 @@ export default function RegisterPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="fresher-password" className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label htmlFor="fresher-password" className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">
                     Password *
                   </label>
                   <PasswordInput
@@ -291,7 +291,7 @@ export default function RegisterPage() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="fresher-confirm-password" className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label htmlFor="fresher-confirm-password" className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">
                     Confirm Password *
                   </label>
                   <PasswordInput
@@ -308,7 +308,7 @@ export default function RegisterPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">
                     Phone Number (Optional)
                   </label>
                   <input
@@ -320,7 +320,7 @@ export default function RegisterPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">
                     College / University
                   </label>
                   <input
@@ -332,7 +332,7 @@ export default function RegisterPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">
                     Graduation Year
                   </label>
                   <input
@@ -346,7 +346,7 @@ export default function RegisterPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">
                   Primary Skills (Comma-separated)
                 </label>
                 <input
@@ -380,7 +380,7 @@ export default function RegisterPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">
                     Full Name *
                   </label>
                   <input
@@ -393,7 +393,7 @@ export default function RegisterPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">
                     Work Email Address *
                   </label>
                   <input
@@ -409,7 +409,7 @@ export default function RegisterPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="recruiter-password" className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label htmlFor="recruiter-password" className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">
                     Password *
                   </label>
                   <PasswordInput
@@ -423,7 +423,7 @@ export default function RegisterPage() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="recruiter-confirm-password" className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label htmlFor="recruiter-confirm-password" className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">
                     Confirm Password *
                   </label>
                   <PasswordInput
@@ -440,7 +440,7 @@ export default function RegisterPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">
                     Company Name *
                   </label>
                   <input
@@ -453,7 +453,7 @@ export default function RegisterPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">
                     Job Title / Designation *
                   </label>
                   <input
@@ -466,7 +466,7 @@ export default function RegisterPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">
                     Experience (Years) *
                   </label>
                   <input
@@ -482,7 +482,7 @@ export default function RegisterPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">
                   Areas of Expertise / Hiring Focus (Comma-separated)
                 </label>
                 <input
@@ -495,7 +495,7 @@ export default function RegisterPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">
                   LinkedIn Profile URL (Optional)
                 </label>
                 <input
@@ -518,10 +518,10 @@ export default function RegisterPage() {
           )}
 
           {/* Footer note */}
-          <div className="mt-8 pt-6 border-t border-[var(--glass-border)] text-center">
-            <p className="text-sm text-[var(--text-secondary)]">
+          <div className="mt-7 pt-5 border-t border-[var(--border-color)] text-center">
+            <p className="text-[13px] text-[var(--text-secondary)]">
               Already have an account?{' '}
-              <Link to="/login" className="text-[var(--text-primary)] font-semibold hover:underline">
+              <Link to="/login" className="text-[var(--accent-primary)] font-semibold hover:underline">
                 Sign in
               </Link>
             </p>

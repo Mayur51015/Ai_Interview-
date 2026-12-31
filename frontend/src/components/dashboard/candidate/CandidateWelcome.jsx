@@ -1,10 +1,9 @@
 import { Link } from 'react-router-dom';
-import { UserCheck, Sparkles, ArrowRight, Shield } from 'lucide-react';
+import { UserCheck, ArrowRight, Play, Shield } from 'lucide-react';
 
 /**
  * CandidateWelcome Component
- * Displays candidate's actual name, real profile completion,
- * contextual greeting, and clear primary call-to-action.
+ * Structured learner summary banner with profile completion progress.
  */
 export default function CandidateWelcome({ user, profile, onStartClick }) {
   const displayName =
@@ -18,9 +17,8 @@ export default function CandidateWelcome({ user, profile, onStartClick }) {
     profile?.headline ||
     user?.headline ||
     user?.role ||
-    'Aspiring Software Engineer';
+    'Target role not yet set';
 
-  // Calculate profile completion strictly from actual profile data fields
   const fields = [
     Boolean(displayName && displayName !== 'Candidate'),
     Boolean(user?.email),
@@ -42,20 +40,20 @@ export default function CandidateWelcome({ user, profile, onStartClick }) {
 
   const STATUS_DISPLAY_LABELS = {
     STUDENT_GRADUATE: 'Student / College Graduate',
-    ACTIVELY_INTERVIEWING: 'Actively Interviewing / Job Seeker',
-    EMPLOYED_SEEKING_GROWTH: 'Employed / Seeking Career Growth',
-    CAREER_TRANSITION: 'Career Transition / Changing Specialization',
-    FREELANCE_CONSULTANT: 'Freelance / Independent Consultant',
+    ACTIVELY_INTERVIEWING: 'Actively Interviewing',
+    EMPLOYED_SEEKING_GROWTH: 'Employed / Seeking Growth',
+    CAREER_TRANSITION: 'Career Transition',
+    FREELANCE_CONSULTANT: 'Freelance / Consultant',
     OTHER: 'Other',
   };
   const displayStatus = STATUS_DISPLAY_LABELS[currentStatus] || currentStatus;
 
   const trackBadge =
     track === 'TECHNICAL'
-      ? { label: 'Technical Track', class: 'bg-[var(--glass-hover)] text-[var(--text-primary)] border-[var(--glass-border-strong)]' }
+      ? { label: 'Technical Track', className: 'badge-primary' }
       : track === 'NON_TECHNICAL'
-      ? { label: 'Non-Technical Track', class: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25' }
-      : { label: 'General Candidate', class: 'bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] border-[var(--glass-border)]' };
+      ? { label: 'Non-Technical Track', className: 'badge-warning' }
+      : { label: 'General Track', className: 'badge-neutral' };
 
   const experienceBadge =
     experienceLevel === 'FRESHER'
@@ -65,36 +63,35 @@ export default function CandidateWelcome({ user, profile, onStartClick }) {
       : experienceLevel === 'EXPERIENCED'
       ? 'Mid-Level (3-5 yrs)'
       : experienceLevel === 'SENIOR'
-      ? 'Senior Professional (5-8 yrs)'
+      ? 'Senior (5-8 yrs)'
       : experienceLevel === 'LEADERSHIP'
-      ? 'Lead / Principal / Executive (8+ yrs)'
-      : 'Unspecified Tier';
+      ? 'Lead / Executive (8+ yrs)'
+      : 'Experience Unset';
 
   const personalizedSubtitle =
     track === 'TECHNICAL'
-      ? 'Practice role-tailored technical coding, system architecture, and framework mock interviews, optimize your engineering ATS score, and benchmark your readiness.'
+      ? 'Practice role-tailored technical coding, system architecture, and framework interviews, screen your resume, and track competency progress.'
       : track === 'NON_TECHNICAL'
-      ? 'Practice commercial, operational, and STAR behavioral scenarios, master stakeholder negotiations, optimize your executive resume, and benchmark your readiness.'
-      : 'Practice AI-driven technical and behavioral mock interviews, optimize your resume ATS score, and benchmark your interview readiness.';
+      ? 'Practice commercial, operational, and STAR behavioral scenarios, prepare stakeholder examples, and review structured scorecards.'
+      : 'Practice structured technical and behavioral mock interviews, screen your resume, and track readiness metrics.';
 
   return (
-    <div className="glass-card p-6 sm:p-7">
+    <div className="erp-card p-5 sm:p-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        {/* Left: Greeting & Role Information */}
-        <div className="space-y-2 min-w-0 max-w-2xl">
+        <div className="space-y-2.5 min-w-0 max-w-2xl">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border-strong)] flex items-center gap-1">
-              <Shield className="w-3 h-3 text-[var(--text-primary)]" />
-              Candidate Workspace
+            <span className="badge-primary">
+              <Shield className="w-3 h-3" />
+              Learner Portal
             </span>
-            <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${trackBadge.class}`}>
+            <span className={trackBadge.className}>
               {trackBadge.label}
             </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+            <span className="badge-success">
               {experienceBadge}
             </span>
             {displayStatus && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] border border-[var(--glass-border)]">
+              <span className="badge-neutral">
                 {displayStatus}
               </span>
             )}
@@ -103,28 +100,28 @@ export default function CandidateWelcome({ user, profile, onStartClick }) {
             </span>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight">
+          <h2 className="erp-section-title text-lg sm:text-xl">
             Welcome back, {displayName}
-          </h1>
+          </h2>
 
-          <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+          <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed">
             {personalizedSubtitle}
           </p>
 
-          <div className="pt-2 flex items-center gap-3 flex-wrap">
+          <div className="pt-1 flex items-center gap-2.5 flex-wrap">
             <button
               type="button"
               onClick={onStartClick}
-              className="btn-primary px-5 py-2.5 rounded-xl font-semibold text-xs active:scale-95"
+              className="btn-primary px-4 py-2 text-xs font-semibold"
             >
-              <Sparkles className="w-4 h-4" />
+              <Play className="w-3.5 h-3.5" />
               <span>Start Interview Preparation</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
 
             <Link
               to="/profile"
-              className="glass-button px-4 py-2.5 rounded-xl font-semibold text-xs"
+              className="btn-secondary px-3.5 py-2 text-xs font-medium"
             >
               <UserCheck className="w-3.5 h-3.5 text-[var(--text-muted)]" />
               <span>View Profile</span>
@@ -132,45 +129,37 @@ export default function CandidateWelcome({ user, profile, onStartClick }) {
 
             <Link
               to="/onboarding"
-              className="btn-ghost px-3 py-2.5 rounded-xl font-semibold text-xs text-[var(--text-primary)]"
+              className="btn-ghost px-3 py-2 text-xs font-medium text-[var(--accent-primary)]"
             >
               <span>Update Career Preferences</span>
             </Link>
           </div>
         </div>
 
-        {/* Right: Real Profile Completion Indicator */}
-        <div className="lg:w-72 glass-surface-subtle rounded-xl p-4.5 space-y-3 shrink-0">
+        <div className="lg:w-72 erp-surface-subtle rounded-lg p-4 space-y-2.5 shrink-0">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[var(--text-primary)]">
+            <span className="text-xs font-semibold text-[var(--text-primary)]">
               Profile Completeness
             </span>
-            <span className="text-xs font-mono font-bold text-[var(--text-primary)]">
+            <span className="text-xs font-mono font-semibold text-[var(--accent-primary)] tabular-nums">
               {completionPercentage}%
             </span>
           </div>
 
-          <div className="w-full h-2 bg-[var(--glass-hover)] rounded-full overflow-hidden border border-[var(--glass-border)]">
+          <div className="w-full h-2 bg-[var(--surface-hover)] rounded-full overflow-hidden border border-[var(--border-color)]">
             <div
-              className="h-full bg-[var(--btn-primary-bg)] rounded-full transition-all duration-500 ease-out"
+              className="h-full bg-[var(--accent-primary)] rounded-full transition-all duration-300"
               style={{ width: `${completionPercentage}%` }}
             />
           </div>
 
-          <p className="text-[11px] text-[var(--text-secondary)] leading-normal">
-            {completionPercentage >= 80 ? (
-              <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                Strong profile! Ready for recruiter matching.
-              </span>
-            ) : (
-              <span>
-                Complete bio, skills, and projects to improve your visibility to verified recruiters.
-              </span>
-            )}
+          <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+            {completionPercentage >= 80
+              ? 'Profile ready for recruiter review and personalized interview tuning.'
+              : 'Complete bio, skills, education, and project details to improve profile visibility.'}
           </p>
         </div>
       </div>
     </div>
   );
 }
-

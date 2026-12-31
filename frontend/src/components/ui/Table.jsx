@@ -1,11 +1,11 @@
 /**
- * Obsidian Glass Table System — Readable high-contrast glass surfaces for structured tabular data
+ * Standardized Educational ERP Table Primitives
  */
 
 export function Table({ children, className = '', ...props }) {
   return (
-    <div className="w-full overflow-x-auto rounded-2xl glass-card">
-      <table className={`w-full text-left text-sm border-collapse ${className}`} {...props}>
+    <div className="w-full overflow-x-auto rounded-lg erp-card">
+      <table className={`w-full text-left text-[13px] border-collapse ${className}`} {...props}>
         {children}
       </table>
     </div>
@@ -15,7 +15,7 @@ export function Table({ children, className = '', ...props }) {
 export function TableHeader({ children, className = '', ...props }) {
   return (
     <thead
-      className={`bg-[var(--table-head-bg)] border-b border-[var(--glass-border)] ${className}`}
+      className={`bg-[var(--table-head-bg)] border-b border-[var(--border-color)] ${className}`}
       {...props}
     >
       {children}
@@ -26,7 +26,7 @@ export function TableHeader({ children, className = '', ...props }) {
 export function TableBody({ children, className = '', ...props }) {
   return (
     <tbody
-      className={`divide-y divide-[var(--glass-border)] bg-[var(--table-bg)] ${className}`}
+      className={`divide-y divide-[var(--border-color)] bg-[var(--table-bg)] ${className}`}
       {...props}
     >
       {children}
@@ -35,7 +35,7 @@ export function TableBody({ children, className = '', ...props }) {
 }
 
 export function TableRow({ children, className = '', hover = true, ...props }) {
-  const hoverClass = hover ? 'hover:bg-[var(--table-row-hover)] transition-colors' : '';
+  const hoverClass = hover ? 'even:bg-[var(--table-stripe-bg)] hover:bg-[var(--table-row-hover)] transition-colors' : 'even:bg-[var(--table-stripe-bg)]';
   return (
     <tr className={`${hoverClass} ${className}`} {...props}>
       {children}
@@ -46,7 +46,7 @@ export function TableRow({ children, className = '', hover = true, ...props }) {
 export function TableHead({ children, className = '', ...props }) {
   return (
     <th
-      className={`px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] ${className}`}
+      className={`px-3.5 py-2.5 text-xs font-semibold text-[var(--text-secondary)] whitespace-nowrap ${className}`}
       {...props}
     >
       {children}
@@ -57,7 +57,7 @@ export function TableHead({ children, className = '', ...props }) {
 export function TableCell({ children, className = '', ...props }) {
   return (
     <td
-      className={`px-4 py-3.5 text-sm text-[var(--text-primary)] whitespace-nowrap ${className}`}
+      className={`px-3.5 py-2.5 text-[13px] text-[var(--text-primary)] whitespace-nowrap ${className}`}
       {...props}
     >
       {children}
@@ -70,7 +70,7 @@ export function TableEmpty({ colSpan = 1, message = 'No records found' }) {
     <tr>
       <td
         colSpan={colSpan}
-        className="px-4 py-8 text-center text-sm text-[var(--text-secondary)]"
+        className="px-4 py-8 text-center text-[13px] text-[var(--text-secondary)]"
       >
         {message}
       </td>

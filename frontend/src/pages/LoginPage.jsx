@@ -22,14 +22,12 @@ export default function LoginPage() {
       const loggedInUser = await login(form.email, form.password);
       toast.success('Welcome back to MaVi!');
 
-      // If user came from a specific deep link (that is not the generic /dashboard)
       const previousPath = location.state?.from?.pathname;
       if (previousPath && previousPath !== '/dashboard' && !previousPath.includes('/login')) {
         navigate(previousPath, { replace: true });
         return;
       }
 
-      // Role-based destination determined strictly by server record
       const roles = (loggedInUser?.roles || ['Candidate']).map((r) =>
         typeof r === 'string' ? r.toLowerCase() : ''
       );
@@ -47,8 +45,7 @@ export default function LoginPage() {
           navigate('/recruiter/pending', { replace: true });
         }
       } else {
-        // Default FRESHER destination
-        navigate('/fresher/dashboard', { replace: true });
+        navigate('/candidate/dashboard', { replace: true });
       }
     } catch (err) {
       toast.error(err.message || 'Login failed. Please check your credentials.');
@@ -74,19 +71,18 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md relative">
-        <div className="glass-card p-8 sm:p-10 shadow-xl border border-surface-200 dark:border-surface-800 rounded-2xl bg-white dark:bg-surface-900">
-          
+      <div className="w-full max-w-md">
+        <div className="erp-card p-7 sm:p-9 shadow-erp-elevated">
           {/* Header */}
-          <div className="text-center mb-8">
-            <div className="flex justify-center mb-4">
+          <div className="text-center mb-7">
+            <div className="flex justify-center mb-3.5">
               <MaViLogo size="lg" showWordmark={false} to="/" />
             </div>
-            <h1 className="text-2xl font-display font-bold text-[var(--text-primary)]">
-              Welcome back to MaVi
+            <h1 className="erp-page-title">
+              Sign in to MaVi AI
             </h1>
-            <p className="text-[var(--text-secondary)] text-sm mt-1">
-              Sign in to continue to your account.
+            <p className="text-[13px] text-[var(--text-secondary)] mt-1">
+              Enter your credentials to access your portal workspace.
             </p>
           </div>
 
@@ -95,21 +91,21 @@ export default function LoginPage() {
             type="button"
             onClick={handleGoogleLogin}
             disabled={googleLoading || loading}
-            className="glass-button w-full py-2.5 px-4 text-sm font-medium mb-5"
+            className="btn-secondary w-full py-2.5 px-4 text-sm font-medium mb-5"
           >
             <FcGoogle className="text-lg" />
             {googleLoading ? 'Redirecting to Google...' : 'Continue with Google'}
           </button>
 
           <div className="relative flex items-center gap-3 mb-5">
-            <div className="border-t border-[var(--glass-border)] flex-1" />
+            <div className="border-t border-[var(--border-color)] flex-1" />
             <span className="text-xs text-[var(--text-muted)] uppercase font-medium">Or</span>
-            <div className="border-t border-[var(--glass-border)] flex-1" />
+            <div className="border-t border-[var(--border-color)] flex-1" />
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label htmlFor="login-email" className="block text-sm font-medium text-[var(--text-secondary)] mb-1.5">
+              <label htmlFor="login-email" className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">
                 Email address
               </label>
               <input
@@ -125,12 +121,12 @@ export default function LoginPage() {
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="login-password" className="block text-sm font-medium text-[var(--text-secondary)]">
+                <label htmlFor="login-password" className="block text-[13px] font-medium text-[var(--text-secondary)]">
                   Password
                 </label>
                 <Link
                   to="/forgot-password"
-                  className="text-xs font-medium text-[var(--text-primary)] hover:underline"
+                  className="text-xs font-medium text-[var(--accent-primary)] hover:underline"
                 >
                   Forgot password?
                 </Link>
@@ -148,7 +144,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading || googleLoading}
-              className="btn-primary w-full py-3 text-base mt-2"
+              className="btn-primary w-full py-2.5 text-sm font-semibold mt-1"
             >
               {loading ? (
                 <span className="flex items-center justify-center gap-2">
@@ -161,10 +157,10 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-8 pt-6 border-t border-[var(--glass-border)] text-center">
-            <p className="text-sm text-[var(--text-secondary)]">
+          <div className="mt-7 pt-5 border-t border-[var(--border-color)] text-center">
+            <p className="text-[13px] text-[var(--text-secondary)]">
               Don&apos;t have an account?{' '}
-              <Link to="/register" className="text-[var(--text-primary)] font-semibold hover:underline">
+              <Link to="/register" className="text-[var(--accent-primary)] font-semibold hover:underline">
                 Create an account
               </Link>
             </p>

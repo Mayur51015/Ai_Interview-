@@ -17,46 +17,50 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Prevent multiple concurrent syncWithBackend calls
-  const isSyncingRef = useRef(false);
+  // Prevent multiple concurrent syncWithBackend calls while letting callers await the shared promise
+  const syncingPromiseRef = useRef(null);
 
   // Sync user profile, MySQL records, and RBAC roles from backend
   const syncWithBackend = useCallback(async (tokenOverride = null) => {
-    if (isSyncingRef.current) return null;
-    isSyncingRef.current = true;
+    if (syncingPromiseRef.current) return syncingPromiseRef.current;
 
-    try {
-      let token = tokenOverride;
-      if (!token) {
-        const { data: { session: s } } = await supabase.auth.getSession();
-        token = s?.access_token || localStorage.getItem('accessToken');
-      }
-      if (!token) {
-        setAuthState(AUTH_STATES.UNAUTHENTICATED);
+    const syncTask = (async () => {
+      try {
+        let token = tokenOverride;
+        if (!token) {
+          const { data: { session: s } } = await supabase.auth.getSession();
+          token = s?.access_token || localStorage.getItem('accessToken');
+        }
+        if (!token) {
+          setAuthState(AUTH_STATES.UNAUTHENTICATED);
+          return null;
+        }
+
+        const res = await authAPI.getMe(token);
+        if (res?.data?.data?.user) {
+          localStorage.setItem('accessToken', token);
+          setUser(res.data.data.user);
+          setAuthState(AUTH_STATES.AUTHENTICATED);
+          return res.data.data.user;
+        }
         return null;
+      } catch (err) {
+        // If backend explicitly rejected this token with 401, clean up session state cleanly
+        if (err.response?.status === 401) {
+          setSession(null);
+          setUser(null);
+          setAuthState(AUTH_STATES.UNAUTHENTICATED);
+          localStorage.removeItem('accessToken');
+          await supabase.auth.signOut().catch(() => {});
+        }
+        return null;
+      } finally {
+        syncingPromiseRef.current = null;
       }
+    })();
 
-      const res = await authAPI.getMe(token);
-      if (res?.data?.data?.user) {
-        localStorage.setItem('accessToken', token);
-        setUser(res.data.data.user);
-        setAuthState(AUTH_STATES.AUTHENTICATED);
-        return res.data.data.user;
-      }
-      return null;
-    } catch (err) {
-      // If backend explicitly rejected this token with 401, clean up session state cleanly
-      if (err.response?.status === 401) {
-        setSession(null);
-        setUser(null);
-        setAuthState(AUTH_STATES.UNAUTHENTICATED);
-        localStorage.removeItem('accessToken');
-        await supabase.auth.signOut().catch(() => {});
-      }
-      return null;
-    } finally {
-      isSyncingRef.current = false;
-    }
+    syncingPromiseRef.current = syncTask;
+    return syncTask;
   }, []);
 
   // Listen to Supabase Auth state changes (Single Authoritative Subscription)

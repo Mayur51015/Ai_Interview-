@@ -1,17 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'react-hot-toast';
 import {
-  Server,
   Database,
   Cpu,
-  HardDrive,
   RefreshCw,
   CheckCircle2,
   AlertTriangle,
-  XCircle,
   Clock,
-  Shield,
-  Activity,
   Zap,
 } from 'lucide-react';
 import { adminAPI } from '../api';
@@ -42,7 +37,7 @@ export default function AdminSystemHealthPage() {
     timestamp: new Date().toISOString(),
   });
 
-  const fetchHealth = async (isManual = false) => {
+  const fetchHealth = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
     else if (!autoRefresh) setLoading(true);
 
@@ -58,30 +53,29 @@ export default function AdminSystemHealthPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, [autoRefresh]);
 
   useEffect(() => {
-    fetchHealth();
-  }, []);
+    const timer = setTimeout(() => {
+      fetchHealth();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchHealth]);
 
   // Auto-refresh interval
   useEffect(() => {
-    let interval = null;
-    if (autoRefresh) {
-      interval = setInterval(() => {
-        fetchHealth(true);
-      }, 10000); // 10 seconds
-    }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [autoRefresh]);
+    if (!autoRefresh) return undefined;
+    const interval = setInterval(() => {
+      fetchHealth(true);
+    }, 10000);
+    return () => clearInterval(interval);
+  }, [autoRefresh, fetchHealth]);
 
   const isAllHealthy =
-    health.overallStatus === 'healthy' &&
-    health.databases?.mysql?.status === 'healthy' &&
-    health.databases?.mongodb?.status === 'healthy' &&
-    health.databases?.supabase?.status === 'healthy';
+    String(health.overallStatus || health.status || '').toLowerCase() === 'healthy' &&
+    String(health.databases?.mysql?.status || '').toLowerCase() === 'healthy' &&
+    String(health.databases?.mongodb?.status || '').toLowerCase() === 'healthy' &&
+    String(health.databases?.supabase?.status || '').toLowerCase() === 'healthy';
 
   return (
     <div className="space-y-6">
@@ -89,29 +83,25 @@ export default function AdminSystemHealthPage() {
       <PageHeader
         title="System Health & Infrastructure Diagnostics"
         subtitle="Live telemetry for database latencies, process memory, and platform runtimes."
-        breadcrumbs={[
-          { label: 'Admin', path: '/admin/dashboard' },
-          { label: 'System Health' },
-        ]}
         actions={
           <div className="flex items-center gap-3">
-            {/* Auto refresh toggle */}
-            <label className="flex items-center gap-2 cursor-pointer select-none text-xs font-medium text-surface-600 dark:text-surface-400">
+            <label className="flex items-center gap-2 cursor-pointer select-none text-xs font-medium text-[var(--text-secondary)]">
               <input
                 type="checkbox"
                 checked={autoRefresh}
                 onChange={(e) => setAutoRefresh(e.target.checked)}
-                className="rounded border-surface-300 dark:border-surface-700 text-primary-600 focus:ring-primary-500/20"
+                className="rounded border-[var(--border-strong)] text-[var(--accent-primary)] focus:ring-[var(--accent-primary)]/30"
               />
               Auto-refresh (10s)
             </label>
 
             <button
+              type="button"
               onClick={() => fetchHealth(true)}
-              disabled={refreshing}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-surface-200 dark:border-surface-700 text-xs font-medium text-surface-700 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 transition"
+              disabled={refreshing || loading}
+              className="btn-secondary px-3 py-1.5 text-xs font-medium"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-primary-500' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-[var(--accent-primary)]' : ''}`} />
               Refresh
             </button>
           </div>
@@ -120,22 +110,22 @@ export default function AdminSystemHealthPage() {
 
       {/* Operational Status Banner */}
       <div
-        className={`p-5 rounded-2xl border transition-all ${
+        className={`p-4 sm:p-5 rounded-lg border transition-colors ${
           isAllHealthy
-            ? 'bg-emerald-500/5 dark:bg-emerald-950/20 border-emerald-500/20 text-emerald-900 dark:text-emerald-200'
-            : 'bg-amber-500/5 dark:bg-amber-950/20 border-amber-500/20 text-amber-900 dark:text-amber-200'
+            ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/50 text-emerald-900 dark:text-emerald-200'
+            : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/50 text-amber-900 dark:text-amber-200'
         }`}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div
-              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+              className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
                 isAllHealthy
-                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                  : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                  ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300'
               }`}
             >
-              {isAllHealthy ? <CheckCircle2 className="w-6 h-6" /> : <AlertTriangle className="w-6 h-6" />}
+              {isAllHealthy ? <CheckCircle2 className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -277,15 +267,15 @@ export default function AdminSystemHealthPage() {
                 {health.memory?.heapUsedMb} MB / {health.memory?.heapTotalMb} MB
               </span>
             </div>
-            <div className="w-full bg-surface-100 dark:bg-surface-800 rounded-full h-2.5 overflow-hidden">
+            <div className="w-full bg-[var(--glass-hover)] rounded-full h-2.5 overflow-hidden">
               <div
                 className={`h-2.5 rounded-full transition-all duration-500 ${
-                  (health.memory?.heapUsedPct || 0) > 85 ? 'bg-rose-500' : 'bg-primary-500'
+                  (health.memory?.heapUsedPct || 0) > 85 ? 'bg-rose-500' : 'bg-[var(--btn-primary-bg)]'
                 }`}
                 style={{ width: `${Math.min(100, health.memory?.heapUsedPct || 0)}%` }}
               />
             </div>
-            <p className="text-[11px] text-surface-500">
+            <p className="text-[11px] text-[var(--text-muted)]">
               V8 active JavaScript heap allocations ({health.memory?.heapUsedPct}% utilized)
             </p>
           </div>
@@ -293,12 +283,12 @@ export default function AdminSystemHealthPage() {
           {/* Resident Set Size */}
           <div className="space-y-2">
             <div className="flex justify-between text-xs">
-              <span className="font-medium text-surface-700 dark:text-surface-300">Resident Set Size (RSS)</span>
-              <span className="font-mono font-semibold text-surface-900 dark:text-surface-100">
+              <span className="font-medium text-[var(--text-secondary)]">Resident Set Size (RSS)</span>
+              <span className="font-mono font-semibold text-[var(--text-primary)]">
                 {health.memory?.rssMb} MB
               </span>
             </div>
-            <div className="w-full bg-surface-100 dark:bg-surface-800 rounded-full h-2.5 overflow-hidden">
+            <div className="w-full bg-[var(--glass-hover)] rounded-full h-2.5 overflow-hidden">
               <div
                 className="bg-[var(--btn-primary-bg)] h-2.5 rounded-full"
                 style={{ width: `${Math.min(100, Math.round((health.memory?.rssMb / 512) * 100))}%` }}

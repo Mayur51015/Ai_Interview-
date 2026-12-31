@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from '../api/axios';
 import toast from 'react-hot-toast';
-import { HiOutlineBriefcase, HiOutlineCheckCircle, HiOutlineClock } from 'react-icons/hi';
+import { HiOutlineCheckCircle, HiOutlineClock } from 'react-icons/hi';
+import PageHeader from '../components/layout/PageHeader';
 
 const CATEGORIES = [
   'Frontend Engineering',
@@ -98,16 +99,11 @@ export default function RecruiterOnboardingPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-10">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-surface-900 dark:text-surface-100 flex items-center gap-3">
-          <HiOutlineBriefcase className="text-primary-600" />
-          Recruiter & Interviewer Verification
-        </h1>
-        <p className="text-surface-500 dark:text-surface-400 mt-2">
-          Join the MaVi verified recruiter network to conduct on-demand live mock interviews and guide aspiring engineers.
-        </p>
-      </div>
+    <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
+      <PageHeader
+        title="Recruiter & Interviewer Verification"
+        subtitle="Join the MaVi verified recruiter network to conduct live mock interviews and guide candidates."
+      />
 
       {existingProfile && (
         <div
@@ -147,7 +143,7 @@ export default function RecruiterOnboardingPage() {
         </div>
       )}
 
-      <div className="glass-card p-6 sm:p-8">
+      <div className="erp-card p-6 sm:p-8">
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div>
@@ -235,10 +231,10 @@ export default function RecruiterOnboardingPage() {
                     key={cat}
                     type="button"
                     onClick={() => handleCategoryToggle(cat)}
-                    className={`px-3 py-2 rounded-xl text-xs font-medium text-left border transition-all ${
+                    className={`px-3 py-2 rounded-md text-xs font-medium text-left border transition-colors ${
                       selected
-                        ? 'glass-surface-strong border-[var(--glass-border-strong)] text-[var(--text-primary)] font-semibold shadow-sm'
-                        : 'glass-surface border-[var(--glass-border)] text-[var(--text-secondary)] hover:border-[var(--glass-border-strong)]'
+                        ? 'bg-[var(--accent-subtle)] border-[var(--accent-primary)] text-[var(--accent-primary)] font-semibold'
+                        : 'bg-[var(--surface-card)] border-[var(--border-color)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
                     }`}
                   >
                     {cat}
@@ -255,7 +251,7 @@ export default function RecruiterOnboardingPage() {
             <button
               type="submit"
               disabled={loading}
-              className="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white rounded-xl text-sm font-medium transition-all shadow-sm flex items-center gap-2"
+              className="btn-primary px-6 py-2.5 text-sm"
             >
               {loading ? 'Submitting...' : existingProfile ? 'Update Application' : 'Submit Application'}
             </button>

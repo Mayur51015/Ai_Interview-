@@ -42,11 +42,11 @@ export default function ResetPasswordPage() {
   return (
     <div className="min-h-[85vh] flex items-center justify-center px-4 animate-fade-in">
       <div className="w-full max-w-md">
-        <div className="glass-card p-8">
+        <div className="erp-card p-7 sm:p-8 shadow-erp-elevated">
           <div className="flex items-center justify-between mb-6">
             <Link
               to="/login"
-              className="inline-flex items-center text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+              className="inline-flex items-center text-[13px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
             >
               <HiOutlineArrowLeft className="mr-1.5" /> Back to Login
             </Link>
@@ -55,11 +55,11 @@ export default function ResetPasswordPage() {
 
           {!loading && !session && !hasRecoveryHash ? (
             <div className="text-center py-4">
-              <div className="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-4">
+              <div className="w-12 h-12 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-4">
                 <HiOutlineShieldExclamation className="text-2xl" />
               </div>
-              <h2 className="text-xl font-display font-bold text-[var(--text-primary)] mb-2">Reset Link Required</h2>
-              <p className="text-sm text-[var(--text-secondary)] mb-6">
+              <h2 className="erp-page-title mb-2">Reset Link Required</h2>
+              <p className="text-[13px] text-[var(--text-secondary)] mb-6">
                 To set a new password, please click the secure link sent to your email. If your link has expired, request a new one below.
               </p>
               <Link to="/forgot-password" className="btn-primary w-full justify-center">
@@ -68,12 +68,12 @@ export default function ResetPasswordPage() {
             </div>
           ) : (
             <>
-              <h2 className="text-2xl font-display font-bold text-[var(--text-primary)] mb-2">Create New Password</h2>
-              <p className="text-sm text-[var(--text-secondary)] mb-6">Enter your new secure password below.</p>
+              <h2 className="erp-page-title mb-1.5">Create New Password</h2>
+              <p className="text-[13px] text-[var(--text-secondary)] mb-6">Enter your new secure password below.</p>
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label htmlFor="reset-new-password" className="block text-sm font-medium text-[var(--text-secondary)] mb-1.5">New Password</label>
+                  <label htmlFor="reset-new-password" className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">New Password</label>
                   <PasswordInput
                     id="reset-new-password"
                     required
@@ -88,7 +88,7 @@ export default function ResetPasswordPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="reset-confirm-password" className="block text-sm font-medium text-[var(--text-secondary)] mb-1.5">Confirm Password</label>
+                  <label htmlFor="reset-confirm-password" className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">Confirm Password</label>
                   <PasswordInput
                     id="reset-confirm-password"
                     required
@@ -117,4 +117,3 @@ export default function ResetPasswordPage() {
     </div>
   );
 }
-

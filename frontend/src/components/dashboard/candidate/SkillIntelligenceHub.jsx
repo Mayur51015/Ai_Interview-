@@ -199,8 +199,11 @@ export default function SkillIntelligenceHub() {
 
   useEffect(() => {
     const controller = new AbortController();
-    loadSkillIntelligence(selectedRole, false, controller.signal);
+    const timer = setTimeout(() => {
+      loadSkillIntelligence(selectedRole, false, controller.signal);
+    }, 0);
     return () => {
+      clearTimeout(timer);
       controller.abort();
     };
   }, [selectedRole, loadSkillIntelligence]);

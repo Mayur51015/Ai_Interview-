@@ -1,6 +1,6 @@
 /**
- * Obsidian Glass StatCard Component
- * Layered glass metric tile with high-legibility monochrome typography.
+ * Structured Enterprise Metric Tile
+ * Clean bordered card with subtle icon framing and tabular figures.
  */
 export default function StatCard({
   title,
@@ -8,7 +8,7 @@ export default function StatCard({
   subtitle,
   icon: Icon,
   trend,
-  trendType = 'positive', // 'positive' | 'negative' | 'neutral'
+  trendType = 'positive',
   badge,
   className = '',
   onClick,
@@ -18,15 +18,15 @@ export default function StatCard({
   return (
     <div
       onClick={onClick}
-      className={`${isClickable ? 'glass-card-hover cursor-pointer' : 'glass-card'} p-5 flex flex-col justify-between ${className}`}
+      className={`${isClickable ? 'erp-card-hover cursor-pointer' : 'erp-card'} p-4 sm:p-5 flex flex-col justify-between ${className}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] truncate">
+          <p className="text-xs font-medium text-[var(--text-muted)] truncate">
             {title}
           </p>
-          <div className="flex items-baseline gap-2 mt-1.5">
-            <span className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight">
+          <div className="flex items-baseline gap-2 mt-1">
+            <span className="text-xl sm:text-2xl font-semibold text-[var(--text-primary)] tabular-nums tracking-tight">
               {value}
             </span>
             {badge && <span>{badge}</span>}
@@ -34,14 +34,14 @@ export default function StatCard({
         </div>
 
         {Icon && (
-          <div className="w-10 h-10 rounded-xl glass-surface-subtle border border-[var(--glass-border)] flex items-center justify-center shrink-0 text-[var(--text-primary)]">
-            <Icon className="w-5 h-5" />
+          <div className="w-9 h-9 rounded-lg bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-center shrink-0 text-[var(--accent-primary)]">
+            <Icon className="w-4 h-4" />
           </div>
         )}
       </div>
 
       {(subtitle || trend) && (
-        <div className="mt-3 pt-3 border-t border-[var(--glass-border)] flex items-center justify-between text-xs">
+        <div className="mt-3 pt-2.5 border-t border-[var(--border-color)] flex items-center justify-between gap-2 text-xs">
           {subtitle && (
             <span className="text-[var(--text-secondary)] truncate">
               {subtitle}

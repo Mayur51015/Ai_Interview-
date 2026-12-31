@@ -84,7 +84,7 @@ export default function MaViLogo({
             >
               MaVi
             </span>
-            <span className="font-display font-extrabold text-[var(--text-secondary)]">
+            <span className="font-display font-bold text-[var(--accent-primary)]">
               AI
             </span>
           </div>

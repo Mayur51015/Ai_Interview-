@@ -1,36 +1,39 @@
 import { useState, useEffect } from 'react';
-import { Sparkles, Target, CheckCircle2, AlertTriangle, ShieldAlert, Award, Code, Video, FileText } from 'lucide-react';
+import { Sparkles, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { skillAPI } from '../../api';
 
 export default function CandidateSkillDossier({ candidateId, initialRole = 'Full Stack Developer' }) {
   const [loading, setLoading] = useState(true);
   const [dossier, setDossier] = useState(null);
   const [error, setError] = useState(null);
-  const [selectedRole, setSelectedRole] = useState(initialRole);
+  const selectedRole = initialRole;
 
   useEffect(() => {
     if (!candidateId) return;
 
     let isMounted = true;
-    setLoading(true);
-    setError(null);
+    const loadDossier = async () => {
+      await Promise.resolve();
+      if (!isMounted) return;
+      setLoading(true);
+      setError(null);
 
-    skillAPI
-      .getCandidateProfile(candidateId, { targetRole: selectedRole })
-      .then((res) => {
+      try {
+        const res = await skillAPI.getCandidateProfile(candidateId, { targetRole: selectedRole });
         if (isMounted && res.data?.success) {
           setDossier(res.data.data);
         }
-      })
-      .catch((err) => {
+      } catch (err) {
         if (isMounted) {
           console.warn('Could not load candidate skill dossier:', err);
           setError('Skill intelligence dossier not yet generated for this candidate.');
         }
-      })
-      .finally(() => {
+      } finally {
         if (isMounted) setLoading(false);
-      });
+      }
+    };
+
+    loadDossier();
 
     return () => {
       isMounted = false;
@@ -39,16 +42,16 @@ export default function CandidateSkillDossier({ candidateId, initialRole = 'Full
 
   if (loading) {
     return (
-      <div className="p-4 rounded-xl glass-surface-subtle border border-[var(--glass-border)] space-y-3 animate-pulse">
-        <div className="w-36 h-4 bg-[var(--glass-hover)] rounded" />
-        <div className="h-16 bg-[var(--glass-hover)] rounded-lg" />
+      <div className="p-4 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-color)] space-y-3 animate-pulse">
+        <div className="w-36 h-4 bg-[var(--surface-hover)] rounded" />
+        <div className="h-16 bg-[var(--surface-hover)] rounded-md" />
       </div>
     );
   }
 
   if (error || !dossier) {
     return (
-      <div className="p-3.5 rounded-xl glass-surface-subtle border border-[var(--glass-border)] text-xs text-[var(--text-secondary)]">
+      <div className="p-3.5 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-color)] text-xs text-[var(--text-secondary)]">
         <p className="font-semibold text-[var(--text-primary)]">Competency Dossier Pending</p>
         <p className="mt-0.5 text-[11px]">
           Candidate has not yet synced sufficient evidence for an automated ML competency assessment.

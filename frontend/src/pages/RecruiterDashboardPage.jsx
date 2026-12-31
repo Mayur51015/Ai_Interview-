@@ -5,11 +5,13 @@ import RecruiterDashboard from '../components/dashboard/RecruiterDashboard';
 export default function RecruiterDashboardPage() {
   const { user } = useAuth();
 
-  const isVerified =
-    user?.verificationStatus === 'verified' ||
-    user?.recruiter?.verification_status === 'verified';
+  const verificationStatus = (
+    user?.verificationStatus ||
+    user?.recruiter?.verification_status ||
+    'pending'
+  ).toLowerCase();
 
-  if (!isVerified && user?.recruiter?.verification_status === 'pending') {
+  if (verificationStatus !== 'verified') {
     return <Navigate to="/recruiter/pending" replace />;
   }
 

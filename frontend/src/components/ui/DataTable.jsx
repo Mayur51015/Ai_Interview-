@@ -4,8 +4,8 @@ import LoadingSkeleton from './LoadingSkeleton';
 import EmptyState from './EmptyState';
 
 /**
- * Enterprise Data Table Component (Zeal ERP Style)
- * Supports client-side or server-side pagination, search, sort, filters.
+ * Educational ERP Data Table Component (Zeal ERP Compact Style)
+ * Clean 1px bordered table with striped rows, 12-13px cell density, search, sort, and pagination.
  */
 export default function DataTable({
   columns = [],
@@ -19,7 +19,6 @@ export default function DataTable({
   emptyTitle = 'No data available',
   emptyDescription = 'No matching records were found.',
   className = '',
-  // For server-side pagination (optional)
   serverPagination = false,
   totalItems,
   currentPage = 1,
@@ -29,7 +28,7 @@ export default function DataTable({
   const [searchTerm, setSearchTerm] = useState('');
   const [localPage, setLocalPage] = useState(1);
   const [sortKey, setSortKey] = useState(null);
-  const [sortOrder, setSortOrder] = useState('asc'); // 'asc' | 'desc'
+  const [sortOrder, setSortOrder] = useState('asc');
 
   const handleSearch = (e) => {
     const val = e.target.value;
@@ -47,13 +46,11 @@ export default function DataTable({
     }
   };
 
-  // Filtered & Sorted Data (client-side)
   const processedData = useMemo(() => {
     if (serverPagination) return data;
 
     let result = [...data];
 
-    // Client-side search
     if (searchTerm.trim()) {
       const q = searchTerm.toLowerCase();
       result = result.filter((row) =>
@@ -64,7 +61,6 @@ export default function DataTable({
       );
     }
 
-    // Client-side sort
     if (sortKey) {
       result.sort((a, b) => {
         const valA = a[sortKey];
@@ -84,7 +80,6 @@ export default function DataTable({
     return result;
   }, [data, columns, searchTerm, sortKey, sortOrder, serverPagination]);
 
-  // Pagination calculations
   const total = serverPagination ? totalItems || 0 : processedData.length;
   const activePage = serverPagination ? currentPage : localPage;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -105,10 +100,9 @@ export default function DataTable({
   };
 
   return (
-    <div className={`glass-card overflow-hidden ${className}`}>
-      {/* Table Toolbar */}
+    <div className={`erp-card overflow-hidden ${className}`}>
       {(searchable || filters) && (
-        <div className="p-4 border-b border-[var(--glass-border)] bg-[var(--glass-surface-subtle)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="px-4 py-3 border-b border-[var(--border-color)] bg-[var(--surface-subtle)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           {searchable && (
             <div className="relative flex-1 max-w-sm">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
@@ -117,7 +111,7 @@ export default function DataTable({
                 value={searchTerm}
                 onChange={handleSearch}
                 placeholder={searchPlaceholder}
-                className="input-field pl-9 py-1.5 text-xs sm:text-sm"
+                className="input-field pl-9 py-1.5 text-[13px]"
               />
             </div>
           )}
@@ -126,25 +120,24 @@ export default function DataTable({
         </div>
       )}
 
-      {/* Main Table Content */}
       <div className="overflow-x-auto">
         {loading ? (
-          <div className="p-6">
+          <div className="p-5">
             <LoadingSkeleton variant="table" count={5} />
           </div>
         ) : pageData.length === 0 ? (
-          <div className="p-8">
-            <EmptyState title={emptyTitle} description={emptyDescription} />
+          <div className="p-6">
+            <EmptyState title={emptyTitle} description={emptyDescription} className="border-0 shadow-none" />
           </div>
         ) : (
-          <table className="w-full text-left text-xs sm:text-sm border-collapse">
-            <thead className="bg-[var(--table-head-bg)] border-b border-[var(--glass-border)] text-[var(--text-muted)] uppercase font-semibold text-[11px] tracking-wider select-none">
+          <table className="w-full text-left text-[13px] border-collapse">
+            <thead className="bg-[var(--table-head-bg)] border-b border-[var(--border-color)] text-[var(--text-secondary)] font-semibold text-xs select-none">
               <tr>
                 {columns.map((col, idx) => (
                   <th
                     key={col.accessor || col.header || col.id || `col-${idx}`}
                     onClick={() => col.sortable && col.accessor && handleSort(col.accessor)}
-                    className={`px-4 py-3 ${
+                    className={`px-3.5 py-2.5 whitespace-nowrap ${
                       col.sortable ? 'cursor-pointer hover:text-[var(--text-primary)]' : ''
                     } ${col.headerClassName || ''}`}
                   >
@@ -154,12 +147,12 @@ export default function DataTable({
                         <span className="text-[var(--text-muted)]">
                           {sortKey === col.accessor ? (
                             sortOrder === 'asc' ? (
-                              <ChevronUp className="w-3.5 h-3.5 text-[var(--text-primary)]" />
+                              <ChevronUp className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
                             ) : (
-                              <ChevronDown className="w-3.5 h-3.5 text-[var(--text-primary)]" />
+                              <ChevronDown className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
                             )
                           ) : (
-                            <ArrowUpDown className="w-3 h-3 opacity-40" />
+                            <ArrowUpDown className="w-3 h-3 opacity-50" />
                           )}
                         </span>
                       )}
@@ -168,14 +161,14 @@ export default function DataTable({
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--glass-border)] bg-[var(--table-bg)] text-[var(--text-primary)]">
+            <tbody className="divide-y divide-[var(--border-color)] bg-[var(--table-bg)] text-[var(--text-primary)]">
               {pageData.map((row, rowIdx) => (
                 <tr
                   key={row.id || row._id || row.uuid || `row-${rowIdx}`}
-                  className="hover:bg-[var(--table-row-hover)] transition-colors"
+                  className="even:bg-[var(--table-stripe-bg)] hover:bg-[var(--table-row-hover)] transition-colors"
                 >
                   {columns.map((col, colIdx) => (
-                    <td key={col.accessor || col.header || col.id || `cell-${colIdx}`} className={`px-4 py-3.5 ${col.className || ''}`}>
+                    <td key={col.accessor || col.header || col.id || `cell-${colIdx}`} className={`px-3.5 py-2.5 ${col.className || ''}`}>
                       {col.render
                         ? col.render(row, rowIdx)
                         : col.accessor
@@ -190,10 +183,9 @@ export default function DataTable({
         )}
       </div>
 
-      {/* Pagination Footer */}
       {pagination && !loading && total > 0 && (
-        <div className="px-4 py-3 border-t border-[var(--glass-border)] bg-[var(--glass-surface-subtle)] flex items-center justify-between text-xs text-[var(--text-secondary)]">
-          <div>
+        <div className="px-4 py-2.5 border-t border-[var(--border-color)] bg-[var(--surface-subtle)] flex items-center justify-between text-xs text-[var(--text-secondary)]">
+          <div className="tabular-nums">
             Showing{' '}
             <span className="font-semibold text-[var(--text-primary)]">
               {(activePage - 1) * pageSize + 1}
@@ -210,19 +202,19 @@ export default function DataTable({
               type="button"
               onClick={() => changePage(activePage - 1)}
               disabled={activePage <= 1}
-              className="p-1.5 rounded-lg border border-[var(--glass-border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-hover)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              className="p-1.5 rounded-md border border-[var(--border-color)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               title="Previous Page"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="px-2 py-1 font-medium text-[var(--text-primary)]">
+            <span className="px-2 py-1 font-medium text-[var(--text-primary)] tabular-nums">
               {activePage} / {totalPages}
             </span>
             <button
               type="button"
               onClick={() => changePage(activePage + 1)}
               disabled={activePage >= totalPages}
-              className="p-1.5 rounded-lg border border-[var(--glass-border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-hover)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              className="p-1.5 rounded-md border border-[var(--border-color)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               title="Next Page"
             >
               <ChevronRight className="w-4 h-4" />
@@ -233,4 +225,3 @@ export default function DataTable({
     </div>
   );
 }
-

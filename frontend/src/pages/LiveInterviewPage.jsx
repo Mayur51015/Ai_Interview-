@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import { getSocketBaseUrl } from '../utils/socketConfig';
 import { supabase } from '../services/supabase';
@@ -19,7 +19,6 @@ import {
   HiOutlineExclamationCircle,
   HiOutlineX,
   HiOutlineArrowLeft,
-  HiOutlineRefresh,
   HiOutlineDocumentText,
   HiOutlineQuestionMarkCircle,
   HiOutlineSave,
@@ -29,6 +28,7 @@ import {
 import Card, { CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
+import PageHeader from '../components/layout/PageHeader';
 
 const STATES = {
   SETUP: 'setup',
@@ -91,7 +91,8 @@ export default function LiveInterviewPage() {
   const [matchStatusMsg, setMatchStatusMsg] = useState('');
 
   // WebRTC & Audio/Video State
-  const [socketConnected, setSocketConnected] = useState(false);
+  const [_socketConnected, setSocketConnected] = useState(false);
+  const [roomSocket, setRoomSocket] = useState(null);
   const [localStream, setLocalStream] = useState(null);
   const [remoteStream, setRemoteStream] = useState(null);
   const [remoteParticipant, setRemoteParticipant] = useState(null);
@@ -149,9 +150,16 @@ export default function LiveInterviewPage() {
   // 1. Fetch Room Metadata & Verify Authorization on Mount / Query Param Change
   useEffect(() => {
     if (!queryRoomId) {
-      setRoomMetadata(null);
-      setMetadataError(null);
-      return;
+      let cancelled = false;
+      Promise.resolve().then(() => {
+        if (!cancelled) {
+          setRoomMetadata(null);
+          setMetadataError(null);
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
     }
 
     let isMounted = true;
@@ -289,7 +297,9 @@ export default function LiveInterviewPage() {
       if (pcRef.current) {
         try {
           pcRef.current.close();
-        } catch {}
+        } catch {
+          // Ignore cleanup errors on unmount
+        }
       }
       if (screenTrackRef.current) screenTrackRef.current.stop();
       if (localStreamRef.current) {
@@ -421,7 +431,9 @@ export default function LiveInterviewPage() {
     if (pcRef.current) {
       try {
         pcRef.current.close();
-      } catch {}
+      } catch {
+        // Ignore stale peer connection close failure
+      }
       pcRef.current = null;
     }
 
@@ -712,11 +724,13 @@ export default function LiveInterviewPage() {
 
     socket.on('disconnect', () => {
       setSocketConnected(false);
+      setRoomSocket(null);
       setRoomLifecycleState('RECONNECTING');
       setStatusMessage('Disconnected from live room signaling.');
     });
 
     socketRef.current = socket;
+    setRoomSocket(socket);
   };
 
   const handleStartLiveInterview = async () => {
@@ -873,9 +887,9 @@ export default function LiveInterviewPage() {
   };
 
   // --- Handlers: In-Room Console (Phase 6.3) ---
-  const handlePushQuestion = (q) => {
-    if (!socketRef.current || !q) return;
-    socketRef.current.emit('push-question', {
+  const handlePushQuestion = useCallback((q) => {
+    if (!roomSocket || !q) return;
+    roomSocket.emit('push-question', {
       questionText: q.questionText,
       questionNumber: q.questionNumber,
       category: q.category,
@@ -884,7 +898,7 @@ export default function LiveInterviewPage() {
     });
     setActivePushedQuestion(q);
     toast.success(`Question #${q.questionNumber} pushed to candidate!`);
-  };
+  }, [roomSocket]);
 
   const handlePushCustomQuestion = (e) => {
     e?.preventDefault();
@@ -964,7 +978,9 @@ export default function LiveInterviewPage() {
     if (pcRef.current) {
       try {
         pcRef.current.close();
-      } catch {}
+      } catch {
+        // Ignore close failure on leave
+      }
       pcRef.current = null;
     }
     if (screenTrackRef.current) screenTrackRef.current.stop();
@@ -979,7 +995,7 @@ export default function LiveInterviewPage() {
       icon: '🚪',
       duration: 5000,
     });
-    navigate(userRoleInRoom === 'recruiter' ? '/recruiter/dashboard' : '/fresher/dashboard');
+    navigate(userRoleInRoom === 'recruiter' ? '/recruiter/dashboard' : '/candidate/dashboard');
   };
 
   // Conclude interview (authoritative completion)
@@ -999,7 +1015,9 @@ export default function LiveInterviewPage() {
     if (pcRef.current) {
       try {
         pcRef.current.close();
-      } catch {}
+      } catch {
+        // Ignore close failure on teardown
+      }
       pcRef.current = null;
     }
     if (screenTrackRef.current) screenTrackRef.current.stop();
@@ -1083,48 +1101,40 @@ export default function LiveInterviewPage() {
   // RENDER: SETUP VIEW & RE-ENTRY BANNER
   // ==========================================
   const renderSetup = () => (
-    <div className="max-w-5xl mx-auto space-y-8 animate-fade-in pb-16">
-      {/* Top Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-surface-200 dark:border-surface-800 pb-6">
-        <div>
-          <div className="flex items-center gap-2 mb-2">
-            <Badge variant="primary" size="sm">Phase 7 Ready</Badge>
-            <Badge variant="success" size="sm">Real-Time WebRTC</Badge>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-surface-900 dark:text-white tracking-tight">
-            MaVi Live Connect & Video Room
-          </h1>
-          <p className="text-sm text-surface-500 dark:text-surface-400 mt-1 max-w-xl">
-            Connect instantly with an available, verified industry recruiter for a 1-on-1 mock interview, or rehearse with AI.
-          </p>
-        </div>
-
-        {/* Mode Selector */}
-        {!queryRoomId && (
-          <div className="flex bg-surface-100 dark:bg-surface-800 p-1 rounded-xl self-start">
-            <button
-              onClick={() => setMode('live_connect')}
-              className={`flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all ${
-                mode === 'live_connect'
-                  ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-sm'
-                  : 'text-surface-600 dark:text-surface-400 hover:text-surface-900'
-              }`}
-            >
-              <HiOutlineUsers className="w-4 h-4 text-primary-500" /> Human Recruiter (On-Demand)
-            </button>
-            <button
-              onClick={() => setMode('ai_mock')}
-              className={`flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all ${
-                mode === 'ai_mock'
-                  ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-sm'
-                  : 'text-surface-600 dark:text-surface-400 hover:text-surface-900'
-              }`}
-            >
-              <HiOutlineSparkles className="w-4 h-4 text-emerald-500" /> AI Practice Room
-            </button>
-          </div>
-        )}
-      </div>
+    <div className="max-w-5xl mx-auto space-y-6 pb-16">
+      <PageHeader
+        title="Live Connect & Video Room"
+        subtitle="Connect with an available, verified industry interviewer for a 1-on-1 mock interview, or rehearse with AI."
+        badge="Real-Time WebRTC"
+        actions={
+          !queryRoomId && (
+            <div className="inline-flex bg-[var(--bg-subtle)] border border-[var(--border-color)] p-1 rounded-lg self-start">
+              <button
+                type="button"
+                onClick={() => setMode('live_connect')}
+                className={`flex items-center gap-2 px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-md transition-colors ${
+                  mode === 'live_connect'
+                    ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <HiOutlineUsers className="w-4 h-4" /> Human Interviewer
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('ai_mock')}
+                className={`flex items-center gap-2 px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-md transition-colors ${
+                  mode === 'ai_mock'
+                    ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <HiOutlineSparkles className="w-4 h-4 text-emerald-500" /> AI Practice Room
+              </button>
+            </div>
+          )
+        }
+      />
 
       {/* Error state for invalid / forbidden room */}
       {metadataError && (
@@ -1154,7 +1164,7 @@ export default function LiveInterviewPage() {
 
       {/* Recruiter / Direct Room Access & Re-entry Banner */}
       {queryRoomId && !metadataError && (
-        <Card className="glass-card-strong">
+        <Card className="glass-surface-strong">
           <CardContent className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 flex-wrap">
@@ -1246,8 +1256,8 @@ export default function LiveInterviewPage() {
                           onClick={() => setDifficulty(lvl)}
                           className={`py-2 text-xs font-medium capitalize rounded-lg border transition-all ${
                             difficulty === lvl
-                              ? 'border-primary-500 bg-primary-50 dark:bg-primary-950/40 text-primary-700 dark:text-primary-300 font-semibold shadow-xs'
-                              : 'border-surface-200 dark:border-surface-700 text-surface-600 dark:text-surface-400 hover:bg-surface-50 dark:hover:bg-surface-800'
+                              ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent font-semibold shadow-xs'
+                              : 'glass-surface text-[var(--text-secondary)]'
                           }`}
                         >
                           {lvl}
@@ -1287,21 +1297,21 @@ export default function LiveInterviewPage() {
 
                 {/* Match Status Card when Searching */}
                 {isMatching && (
-                  <div className="p-5 rounded-xl border border-primary-200 dark:border-primary-800 bg-primary-50/50 dark:bg-primary-950/30 space-y-4">
+                  <div className="p-5 rounded-xl glass-surface border-[var(--glass-border-strong)] space-y-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <div className="relative w-4 h-4">
-                          <span className="absolute inset-0 rounded-full bg-primary-400 animate-ping opacity-75" />
-                          <span className="relative block w-4 h-4 rounded-full bg-primary-600" />
+                          <span className="absolute inset-0 rounded-full bg-[var(--text-primary)] animate-ping opacity-40" />
+                          <span className="relative block w-4 h-4 rounded-full bg-[var(--text-primary)]" />
                         </div>
-                        <span className="text-sm font-semibold text-primary-900 dark:text-primary-100">
+                        <span className="text-sm font-semibold text-[var(--text-primary)]">
                           {matchStatusMsg || 'Scanning available recruiters...'}
                         </span>
                       </div>
                       <Badge variant="primary" size="sm">Live Matching</Badge>
                     </div>
 
-                    <div className="text-xs text-primary-700 dark:text-primary-300">
+                    <div className="text-xs text-[var(--text-secondary)]">
                       We rank online recruiters by skill relevance, availability, and reliability. Once accepted, your video room will launch immediately.
                     </div>
 
@@ -1309,7 +1319,6 @@ export default function LiveInterviewPage() {
                       variant="outline"
                       size="sm"
                       onClick={handleCancelLiveRequest}
-                      className="border-primary-300 text-primary-700 hover:bg-primary-100 dark:hover:bg-primary-900"
                     >
                       Cancel Search
                     </Button>
@@ -1362,20 +1371,20 @@ export default function LiveInterviewPage() {
               </CardHeader>
               <CardContent className="space-y-4 text-xs text-surface-600 dark:text-surface-400">
                 <div className="flex items-start gap-3">
-                  <span className="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">1</span>
-                  <p><strong className="text-surface-900 dark:text-white">Role Matching:</strong> We discover online verified recruiters matching your target domain.</p>
+                  <span className="w-5 h-5 rounded-full glass-surface-subtle text-[var(--text-primary)] flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">1</span>
+                  <p><strong className="text-[var(--text-primary)]">Role Matching:</strong> We discover online verified recruiters matching your target domain.</p>
                 </div>
                 <div className="flex items-start gap-3">
-                  <span className="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">2</span>
-                  <p><strong className="text-surface-900 dark:text-white">60s Recruiter Window:</strong> Sequential dispatch guarantees immediate attention without spamming.</p>
+                  <span className="w-5 h-5 rounded-full glass-surface-subtle text-[var(--text-primary)] flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">2</span>
+                  <p><strong className="text-[var(--text-primary)]">60s Recruiter Window:</strong> Sequential dispatch guarantees immediate attention without spamming.</p>
                 </div>
                 <div className="flex items-start gap-3">
-                  <span className="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">3</span>
-                  <p><strong className="text-surface-900 dark:text-white">Live WebRTC Video:</strong> Join a secure 1-on-1 video call with real-time controls and screen sharing.</p>
+                  <span className="w-5 h-5 rounded-full glass-surface-subtle text-[var(--text-primary)] flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">3</span>
+                  <p><strong className="text-[var(--text-primary)]">Live WebRTC Video:</strong> Join a secure 1-on-1 video call with real-time controls and screen sharing.</p>
                 </div>
                 <div className="flex items-start gap-3">
-                  <span className="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">4</span>
-                  <p><strong className="text-surface-900 dark:text-white">Structured Feedback:</strong> Receive senior recruiter evaluation rubric and actionable improvement notes.</p>
+                  <span className="w-5 h-5 rounded-full glass-surface-subtle text-[var(--text-primary)] flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">4</span>
+                  <p><strong className="text-[var(--text-primary)]">Structured Feedback:</strong> Receive senior recruiter evaluation rubric and actionable improvement notes.</p>
                 </div>
               </CardContent>
             </Card>
@@ -1401,8 +1410,8 @@ export default function LiveInterviewPage() {
                     onClick={() => setSetup({ ...setup, category: cat })}
                     className={`px-3 py-2 text-xs font-medium rounded-lg border transition-all ${
                       setup.category === cat
-                        ? 'border-primary-500 bg-primary-50 dark:bg-primary-950/40 text-primary-700 dark:text-primary-300 font-semibold'
-                        : 'border-surface-200 dark:border-surface-700 text-surface-600 dark:text-surface-400 hover:bg-surface-50 dark:hover:bg-surface-800'
+                        ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent font-semibold'
+                        : 'glass-surface text-[var(--text-secondary)]'
                     }`}
                   >
                     {cat}
@@ -1431,8 +1440,8 @@ export default function LiveInterviewPage() {
                     onClick={() => setSetup({ ...setup, difficulty: opt.value })}
                     className={`py-2 text-xs font-medium capitalize rounded-lg border transition-all ${
                       setup.difficulty === opt.value
-                        ? 'border-primary-500 bg-primary-50 dark:bg-primary-950/40 text-primary-700 dark:text-primary-300 font-semibold'
-                        : 'border-surface-200 dark:border-surface-700 text-surface-600 dark:text-surface-400 hover:bg-surface-50 dark:hover:bg-surface-800'
+                        ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent font-semibold'
+                        : 'glass-surface text-[var(--text-secondary)]'
                     }`}
                   >
                     {opt.label}
@@ -1446,7 +1455,7 @@ export default function LiveInterviewPage() {
             </Button>
 
             {session && (
-              <div className="p-4 rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/60 space-y-3">
+              <div className="p-4 rounded-xl glass-surface-subtle space-y-3">
                 <p className="text-xs text-surface-500">
                   Room Ready: <span className="font-mono font-bold text-surface-900 dark:text-white">{session.roomId}</span>
                 </p>
@@ -1525,11 +1534,11 @@ export default function LiveInterviewPage() {
         <div className="flex flex-wrap items-center gap-3">
           {renderLifecycleBadge()}
 
-          <span className="text-xs font-mono font-semibold px-2 py-1 rounded bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300">
+          <span className="text-xs font-mono font-semibold px-2 py-1 rounded glass-surface-subtle text-[var(--text-secondary)]">
             Room: {session?.roomId?.substring(0, 13)}...
           </span>
 
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-800 text-xs font-semibold text-primary-700 dark:text-primary-300">
+          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full glass-surface-subtle text-xs font-semibold text-[var(--text-primary)]">
             <HiOutlineClock className="w-4 h-4" />
             <span>{formatCountdown(secondsRemaining)} remaining</span>
           </div>
@@ -1564,7 +1573,7 @@ export default function LiveInterviewPage() {
             <HiOutlineChatAlt2 className="w-4 h-4 mr-1.5" />
             Chat
             {unreadChatCount > 0 && !chatOpen && (
-              <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-primary-600 text-white">
+              <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]">
                 {unreadChatCount}
               </span>
             )}
@@ -1575,7 +1584,6 @@ export default function LiveInterviewPage() {
             size="sm"
             variant="outline"
             onClick={handleLeaveTemporarily}
-            className="border-surface-300 text-surface-700 hover:bg-surface-100 dark:border-surface-700 dark:text-surface-300"
             title="Step out of the interview room temporarily. The interview stays active and you can rejoin at any time."
           >
             <HiOutlineArrowLeft className="w-4 h-4 mr-1.5" />
@@ -1607,7 +1615,7 @@ export default function LiveInterviewPage() {
 
       {/* Active Pushed Question from Interviewer (Phase 6.3) */}
       {activePushedQuestion && (
-        <div className="p-4 sm:p-5 rounded-2xl border border-primary-500/30 bg-primary-50/90 dark:bg-primary-950/40 backdrop-blur-sm shadow-sm space-y-2 animate-fade-in">
+        <div className="p-4 sm:p-5 rounded-2xl glass-surface-strong space-y-2 animate-fade-in">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Badge variant="primary" size="sm">
@@ -1659,7 +1667,7 @@ export default function LiveInterviewPage() {
 
                 {/* Overlays */}
                 <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                  <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-black/60 backdrop-blur-xs text-white">
+                  <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-black/75 text-white">
                     You ({userRoleInRoom === 'recruiter' ? 'Interviewer' : 'Candidate'})
                   </span>
                   {isScreenSharing && (
@@ -1692,8 +1700,7 @@ export default function LiveInterviewPage() {
                 ) : (
                   <div className="text-center p-8 space-y-3">
                     <div className="relative w-12 h-12 mx-auto">
-                      <span className="absolute inset-0 rounded-full bg-primary-500/20 animate-ping" />
-                      <div className="relative w-12 h-12 rounded-full bg-surface-800 flex items-center justify-center">
+                      <div className="w-12 h-12 rounded-full bg-surface-800 border border-surface-700 flex items-center justify-center">
                         <HiOutlineUsers className="w-6 h-6 text-surface-400" />
                       </div>
                     </div>
@@ -1710,7 +1717,7 @@ export default function LiveInterviewPage() {
 
                 {/* Overlays */}
                 <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                  <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-black/60 backdrop-blur-xs text-white">
+                  <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-black/75 text-white">
                     {remoteParticipant?.name || (userRoleInRoom === 'recruiter' ? 'Candidate' : 'Interviewer')}
                   </span>
                   {remoteMediaStatus.screen && (
@@ -1739,7 +1746,7 @@ export default function LiveInterviewPage() {
               className={`p-3.5 rounded-full transition-all shadow-sm ${
                 isAudioMuted
                   ? 'bg-red-500 hover:bg-red-600 text-white'
-                  : 'bg-surface-100 hover:bg-surface-200 dark:bg-surface-800 dark:hover:bg-surface-700 text-surface-800 dark:text-surface-200'
+                  : 'glass-surface text-[var(--text-primary)]'
               }`}
               title={isAudioMuted ? 'Unmute microphone' : 'Mute microphone'}
             >
@@ -1752,7 +1759,7 @@ export default function LiveInterviewPage() {
               className={`p-3.5 rounded-full transition-all shadow-sm ${
                 isVideoMuted
                   ? 'bg-red-500 hover:bg-red-600 text-white'
-                  : 'bg-surface-100 hover:bg-surface-200 dark:bg-surface-800 dark:hover:bg-surface-700 text-surface-800 dark:text-surface-200'
+                  : 'glass-surface text-[var(--text-primary)]'
               }`}
               title={isVideoMuted ? 'Start camera' : 'Stop camera'}
             >
@@ -1765,7 +1772,7 @@ export default function LiveInterviewPage() {
               className={`p-3.5 rounded-full transition-all shadow-sm ${
                 isScreenSharing
                   ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
-                  : 'bg-surface-100 hover:bg-surface-200 dark:bg-surface-800 dark:hover:bg-surface-700 text-surface-800 dark:text-surface-200'
+                  : 'glass-surface text-[var(--text-primary)]'
               }`}
               title={isScreenSharing ? 'Stop screen sharing' : 'Share screen'}
             >
@@ -1775,7 +1782,7 @@ export default function LiveInterviewPage() {
             {/* Leave Temporarily Button */}
             <button
               onClick={handleLeaveTemporarily}
-              className="px-4 py-2.5 rounded-full text-xs font-semibold bg-surface-100 hover:bg-surface-200 dark:bg-surface-800 dark:hover:bg-surface-700 text-surface-700 dark:text-surface-200 transition-colors"
+              className="glass-button px-4 py-2.5 rounded-full text-xs font-semibold"
               title="Leave room temporarily. The session remains active."
             >
               Step Out
@@ -1844,7 +1851,7 @@ export default function LiveInterviewPage() {
           {/* IN-ROOM INTERVIEWER CONSOLE (Phase 6.3) */}
           {userRoleInRoom === 'recruiter' && interviewerConsoleOpen && (
             <Card className="border-primary-200 dark:border-primary-800 shadow-xl overflow-hidden animate-fade-in">
-              <CardHeader className="bg-surface-50 dark:bg-surface-800/60 pb-3 border-b border-surface-200 dark:border-surface-800">
+              <CardHeader className="glass-surface-subtle pb-3 border-b border-[var(--glass-border)]">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <CardTitle className="text-base sm:text-lg flex items-center gap-2">
@@ -1856,7 +1863,7 @@ export default function LiveInterviewPage() {
                     </CardDescription>
                   </div>
                   {/* Console Tab Switcher */}
-                  <div className="flex items-center gap-1.5 p-1 rounded-xl bg-surface-200/70 dark:bg-surface-700/60 text-xs">
+                  <div className="flex items-center gap-1.5 p-1 rounded-xl glass-surface text-xs">
                     <button
                       type="button"
                       onClick={() => setConsoleTab('questions')}
@@ -1929,7 +1936,7 @@ export default function LiveInterviewPage() {
                             key={q.id || q.questionNumber}
                             className={`p-3.5 rounded-xl border transition-all ${
                               isCurrentlyActive
-                                ? 'border-primary-500 bg-primary-50/50 dark:bg-primary-950/30 ring-1 ring-primary-500'
+                                ? 'glass-surface-strong border-[var(--glass-border-strong)] ring-1 ring-[var(--glass-border-strong)]'
                                 : 'glass-surface border-[var(--glass-border)] hover:border-[var(--glass-border-strong)]'
                             }`}
                           >
@@ -1943,7 +1950,7 @@ export default function LiveInterviewPage() {
                                       • {q.topic}
                                     </span>
                                   )}
-                                  <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-surface-100 dark:bg-surface-700 text-surface-600 dark:text-surface-300">
+                                  <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded glass-surface-subtle text-[var(--text-secondary)]">
                                     {q.difficulty}
                                   </span>
                                 </div>
@@ -2043,7 +2050,7 @@ export default function LiveInterviewPage() {
                 {/* TAB 3: TIMER & SESSION CONTROLS */}
                 {consoleTab === 'timer' && (
                   <div className="space-y-4">
-                    <div className="p-4 rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/40 space-y-3">
+                    <div className="p-4 rounded-xl glass-surface-subtle space-y-3">
                       <div className="flex items-center justify-between">
                         <div>
                           <h4 className="text-sm font-bold text-surface-900 dark:text-white">Meeting Countdown Timer</h4>
@@ -2069,7 +2076,7 @@ export default function LiveInterviewPage() {
                       </div>
                     </div>
 
-                    <div className="p-4 rounded-xl border border-primary-200 dark:border-primary-800/60 bg-primary-50/40 dark:bg-primary-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="p-4 rounded-xl glass-surface flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div>
                         <h4 className="text-sm font-bold text-surface-900 dark:text-white">Conclude & Open Scorecard</h4>
                         <p className="text-xs text-surface-500">
@@ -2124,7 +2131,7 @@ export default function LiveInterviewPage() {
                         {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     </div>
-                    <div className="p-2.5 rounded-lg bg-surface-100 dark:bg-surface-800 text-xs text-surface-800 dark:text-surface-200 break-words">
+                    <div className="p-2.5 rounded-lg glass-surface-subtle text-xs text-[var(--text-primary)] break-words">
                       {msg.text}
                     </div>
                   </div>
@@ -2152,12 +2159,12 @@ export default function LiveInterviewPage() {
 
       {/* End Interview Confirmation Modal */}
       {endModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
-          <div className="glass-surface-strong rounded-2xl max-w-md w-full p-6 space-y-4 border border-[var(--glass-border-strong)] shadow-2xl">
-            <h3 className="text-lg font-bold text-surface-900 dark:text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-[var(--surface-card)] rounded-lg max-w-md w-full p-6 space-y-4 border border-[var(--border-color)] shadow-erp-elevated">
+            <h3 className="text-lg font-bold text-[var(--text-primary)]">
               End Interview Session?
             </h3>
-            <p className="text-xs sm:text-sm text-surface-600 dark:text-surface-400 leading-relaxed">
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
               Are you sure you want to conclude this interview? This will mark the session as completed and disconnect all participants.
             </p>
             <div className="flex items-center justify-end gap-3 pt-2">
@@ -2178,15 +2185,15 @@ export default function LiveInterviewPage() {
   // RENDER: SESSION COMPLETED VIEW
   // ==========================================
   const renderComplete = () => (
-    <div className="max-w-2xl mx-auto py-12 text-center space-y-6 animate-fade-in">
+    <div className="max-w-2xl mx-auto py-12 text-center space-y-6">
       <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto text-3xl">
         <HiOutlineCheckCircle className="w-10 h-10" />
       </div>
       <div>
-        <h2 className="text-2xl font-bold text-surface-900 dark:text-white">
+        <h2 className="text-2xl font-bold text-[var(--text-primary)]">
           Interview Session Concluded
         </h2>
-        <p className="text-sm text-surface-500 mt-1">
+        <p className="text-sm text-[var(--text-muted)] mt-1">
           Thank you for participating. The interview session has ended.
         </p>
       </div>
@@ -2194,7 +2201,7 @@ export default function LiveInterviewPage() {
       <div className="flex items-center justify-center gap-4 pt-4 flex-wrap">
         <Button
           variant="outline"
-          onClick={() => navigate(userRoleInRoom === 'recruiter' ? '/recruiter/dashboard' : '/fresher/dashboard')}
+          onClick={() => navigate(userRoleInRoom === 'recruiter' ? '/recruiter/dashboard' : '/candidate/dashboard')}
         >
           Return to Dashboard
         </Button>
@@ -2209,7 +2216,7 @@ export default function LiveInterviewPage() {
         ) : (
           <Button
             variant="primary"
-            onClick={() => navigate('/evaluations')}
+            onClick={() => navigate('/reports')}
           >
             View Evaluation Reports
           </Button>

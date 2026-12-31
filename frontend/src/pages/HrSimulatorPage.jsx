@@ -21,6 +21,7 @@ import { hrAPI } from '../api';
 import Card, { CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
+import PageHeader from '../components/layout/PageHeader';
 
 const STATES = {
   SETUP: 'setup',
@@ -341,54 +342,41 @@ export default function HrSimulatorPage() {
   // RENDER: SETUP VIEW
   // ==========================================
   const renderSetup = () => (
-    <div className="max-w-6xl mx-auto space-y-8 animate-fade-in pb-16">
-      {/* Top Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--glass-border)] pb-6">
-        <div>
-          <div className="flex items-center gap-2 mb-2">
-            <Badge variant="primary" size="sm">
-              Phase 5
-            </Badge>
-            <Badge variant="success" size="sm">
-              STAR Method Active
-            </Badge>
+    <div className="max-w-6xl mx-auto space-y-6 pb-16">
+      <PageHeader
+        title="HR Behavioral Interview Simulator"
+        subtitle="Rehearse behavioral and situational interviews with structured STAR scoring (Situation, Task, Action, Result)."
+        badge="STAR Method Active"
+        actions={
+          <div className="inline-flex bg-[var(--bg-subtle)] border border-[var(--border-color)] p-1 rounded-lg self-start">
+            <button
+              type="button"
+              onClick={() => setActiveTab('new_session')}
+              className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors ${
+                activeTab === 'new_session'
+                  ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              New Practice Session
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('history');
+                fetchHistory();
+              }}
+              className={`flex items-center gap-2 px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors ${
+                activeTab === 'history'
+                  ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <History className="w-3.5 h-3.5" /> Past Scorecards
+            </button>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-surface-900 dark:text-white tracking-tight">
-            AI HR Behavioral Interview Simulator
-          </h1>
-          <p className="text-sm text-surface-500 dark:text-surface-400 mt-1 max-w-2xl">
-            Rehearse real behavioral and situational interviews with dynamic Gemini AI questions,
-            adaptive follow-ups, and live STAR scoring (Situation, Task, Action, Result).
-          </p>
-        </div>
-
-        {/* Tab Switcher */}
-        <div className="flex glass-surface p-1 rounded-xl self-start">
-          <button
-            onClick={() => setActiveTab('new_session')}
-            className={`px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all ${
-              activeTab === 'new_session'
-                ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-sm'
-                : 'text-surface-600 dark:text-surface-400 hover:text-surface-900'
-            }`}
-          >
-            New Practice Session
-          </button>
-          <button
-            onClick={() => {
-              setActiveTab('history');
-              fetchHistory();
-            }}
-            className={`flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all ${
-              activeTab === 'history'
-                ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-sm'
-                : 'text-surface-600 dark:text-surface-400 hover:text-surface-900'
-            }`}
-          >
-            <History className="w-3.5 h-3.5" /> Past Scorecards
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Tab 1: New Practice Session Form */}
       {activeTab === 'new_session' && (
@@ -424,8 +412,8 @@ export default function HrSimulatorPage() {
                         onClick={() => setRole(p)}
                         className={`text-xs px-2.5 py-1 rounded-md transition-colors ${
                           role === p
-                            ? 'bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 font-semibold'
-                            : 'bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-400 hover:bg-surface-200 dark:hover:bg-surface-700'
+                            ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] font-semibold'
+                            : 'glass-surface-subtle text-[var(--text-secondary)] hover:bg-[var(--glass-hover)]'
                         }`}
                       >
                         {p}
@@ -448,8 +436,8 @@ export default function HrSimulatorPage() {
                           onClick={() => setDifficulty(lvl)}
                           className={`py-2 text-xs font-medium capitalize rounded-lg border transition-all ${
                             difficulty === lvl
-                              ? 'border-primary-500 bg-primary-50 dark:bg-primary-950/40 text-primary-700 dark:text-primary-300 font-semibold shadow-xs'
-                              : 'border-surface-200 dark:border-surface-700 text-surface-600 dark:text-surface-400 hover:bg-surface-50 dark:hover:bg-surface-800'
+                              ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent font-semibold shadow-xs'
+                              : 'glass-surface text-[var(--text-secondary)]'
                           }`}
                         >
                           {lvl}
@@ -470,8 +458,8 @@ export default function HrSimulatorPage() {
                           onClick={() => setQuestionCount(count)}
                           className={`py-2 text-xs font-medium rounded-lg border transition-all ${
                             questionCount === count
-                              ? 'border-primary-500 bg-primary-50 dark:bg-primary-950/40 text-primary-700 dark:text-primary-300 font-semibold shadow-xs'
-                              : 'border-surface-200 dark:border-surface-700 text-surface-600 dark:text-surface-400 hover:bg-surface-50 dark:hover:bg-surface-800'
+                              ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent font-semibold shadow-xs'
+                              : 'glass-surface text-[var(--text-secondary)]'
                           }`}
                         >
                           {count} Questions
@@ -552,19 +540,19 @@ export default function HrSimulatorPage() {
               <CardContent className="space-y-4">
                 <div className="p-3 rounded-lg glass-surface-subtle border border-[var(--glass-border)]">
                   <div className="flex items-center gap-2 font-semibold text-xs text-surface-900 dark:text-white">
-                    <span className="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-900/60 text-primary-700 dark:text-primary-300 flex items-center justify-center text-xs">
+                    <span className="w-5 h-5 rounded-full glass-surface-subtle text-[var(--text-primary)] flex items-center justify-center text-xs">
                       S
                     </span>
                     Situation (20%)
                   </div>
-                  <p className="text-xs text-surface-500 dark:text-surface-400 mt-1 pl-7">
+                  <p className="text-xs text-[var(--text-secondary)] mt-1 pl-7">
                     Set the scene, background, and specific challenge in 1–2 clear sentences.
                   </p>
                 </div>
 
                 <div className="p-3 rounded-lg glass-surface-subtle border border-[var(--glass-border)]">
-                  <div className="flex items-center gap-2 font-semibold text-xs text-surface-900 dark:text-white">
-                    <span className="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-900/60 text-primary-700 dark:text-primary-300 flex items-center justify-center text-xs">
+                  <div className="flex items-center gap-2 font-semibold text-xs text-[var(--text-primary)]">
+                    <span className="w-5 h-5 rounded-full glass-surface-subtle text-[var(--text-primary)] flex items-center justify-center text-xs">
                       T
                     </span>
                     Task (10%)
@@ -861,7 +849,7 @@ export default function HrSimulatorPage() {
 
           {/* Last Turn Feedback Card (visible right after answering) */}
           {lastEvaluation && (
-            <Card className="border-primary-200 dark:border-primary-800/60 bg-primary-50/20 dark:bg-primary-950/20 animate-fade-in">
+            <Card className="glass-surface border-[var(--glass-border-strong)] animate-fade-in">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm font-semibold flex items-center gap-2">
@@ -947,8 +935,8 @@ export default function HrSimulatorPage() {
                     key={msgKey}
                     className={`p-3 rounded-xl text-xs space-y-1 ${
                       isCandidate
-                        ? 'bg-primary-50 dark:bg-primary-950/40 border border-primary-200 dark:border-primary-800 ml-4'
-                        : 'bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 mr-4'
+                        ? 'glass-surface border-[var(--glass-border-strong)] ml-4'
+                        : 'glass-surface-subtle mr-4'
                     }`}
                   >
                     <div className="flex items-center justify-between text-[10px] uppercase font-bold tracking-wider">
@@ -1009,28 +997,28 @@ export default function HrSimulatorPage() {
     const badgeInfo = getScoreBadge(overall);
 
     return (
-      <div className="max-w-5xl mx-auto space-y-8 animate-fade-in pb-20">
+      <div className="max-w-5xl mx-auto space-y-6 pb-20">
         {/* Header Banner */}
-        <div className="p-8 rounded-2xl glass-card-strong text-center relative overflow-hidden">
+        <div className="p-6 sm:p-8 erp-card text-center">
           <div className="inline-flex items-center gap-2 mb-3">
             <Badge variant={badgeInfo.variant} size="md">
               {badgeInfo.label}
             </Badge>
-            <span className="text-xs text-surface-500">· {role} Behavioral Round</span>
+            <span className="text-xs text-[var(--text-secondary)]">· {role} Behavioral Round</span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-surface-900 dark:text-white tracking-tight">
+          <h1 className="erp-page-title">
             Behavioral Interview Assessment
           </h1>
-          <p className="text-sm text-surface-500 dark:text-surface-400 mt-2 max-w-xl mx-auto">
+          <p className="text-sm text-[var(--text-secondary)] mt-2 max-w-xl mx-auto">
             {summary?.overallSummary ||
               'Interview complete. Your behavioral performance has been evaluated across the STAR rubric and core competencies.'}
           </p>
 
-          <div className="mt-8 flex justify-center items-baseline gap-2">
-            <span className="text-6xl font-black text-primary-600 dark:text-primary-400">
+          <div className="mt-6 flex justify-center items-baseline gap-2">
+            <span className="text-4xl font-bold text-[var(--accent-primary)]">
               {overall}
             </span>
-            <span className="text-xl text-surface-400 font-semibold">/ 100</span>
+            <span className="text-lg text-[var(--text-muted)] font-semibold">/ 100</span>
           </div>
 
           <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -1076,17 +1064,17 @@ export default function HrSimulatorPage() {
             ].map((col) => (
               <div
                 key={col.label}
-                className="p-4 rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-50 dark:bg-surface-800/40"
+                className="p-4 rounded-xl glass-surface-subtle"
               >
-                <p className="text-xs font-semibold text-surface-600 dark:text-surface-400 uppercase tracking-wider">
+                <p className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
                   {col.label}
                 </p>
-                <p className="text-2xl font-bold text-surface-900 dark:text-white mt-1">
+                <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">
                   {col.score}%
                 </p>
-                <div className="w-full h-1.5 bg-surface-200 dark:bg-surface-700 rounded-full mt-2 overflow-hidden">
+                <div className="w-full h-1.5 bg-[var(--glass-hover)] rounded-full mt-2 overflow-hidden">
                   <div
-                    className="h-full bg-primary-600 rounded-full transition-all duration-500"
+                    className="h-full bg-[var(--btn-primary-bg)] rounded-full transition-all duration-500"
                     style={{ width: `${col.score}%` }}
                   />
                 </div>
@@ -1120,7 +1108,7 @@ export default function HrSimulatorPage() {
                   <span className="text-surface-800 dark:text-surface-200">{comp.label}</span>
                   <span className="font-bold text-surface-900 dark:text-white">{comp.score}/100</span>
                 </div>
-                <div className="w-full h-2 bg-surface-100 dark:bg-surface-800 rounded-full overflow-hidden">
+                <div className="w-full h-2 bg-[var(--glass-hover)] rounded-full overflow-hidden">
                   <div
                     className="h-full bg-[var(--btn-primary-bg)] rounded-full transition-all duration-500"
                     style={{ width: `${comp.score}%` }}
@@ -1163,7 +1151,7 @@ export default function HrSimulatorPage() {
               <ul className="space-y-3">
                 {summary?.recommendations?.map((rec, idx) => (
                   <li key={`rec-${idx}-${rec.slice(0, 20)}`} className="flex items-start gap-2.5 text-xs text-surface-700 dark:text-surface-300">
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary-500 shrink-0 mt-1.5" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--btn-primary-bg)] shrink-0 mt-1.5" />
                     <span>{rec}</span>
                   </li>
                 ))}
@@ -1190,10 +1178,10 @@ export default function HrSimulatorPage() {
                   key={itemKey}
                   className={`p-3.5 rounded-xl text-xs space-y-1 ${
                   item.speaker === 'candidate'
-                    ? 'bg-primary-50 dark:bg-primary-950/40 border border-primary-200 dark:border-primary-800'
+                    ? 'glass-surface border-[var(--glass-border-strong)]'
                     : item.speaker === 'interviewer'
-                    ? 'bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700'
-                    : 'bg-surface-100 dark:bg-surface-800/40 text-surface-500 text-center italic'
+                    ? 'glass-surface-subtle'
+                    : 'glass-surface-subtle text-[var(--text-muted)] text-center italic'
                 }`}
               >
                 <div className="flex items-center justify-between text-[10px] uppercase font-bold tracking-wider">
@@ -1227,7 +1215,7 @@ export default function HrSimulatorPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg-primary)] p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-transparent p-4 sm:p-6 lg:p-8">
       {state === STATES.SETUP && renderSetup()}
       {state === STATES.ACTIVE && renderActive()}
       {state === STATES.COMPLETE && renderComplete()}

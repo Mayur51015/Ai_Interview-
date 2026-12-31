@@ -467,48 +467,48 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
   return (
     <div className="space-y-6">
       {/* Protection & Summary Banner */}
-      <Card className="glass-card-strong">
+      <Card className="erp-card">
         <CardContent className="p-5 sm:p-6 space-y-4">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <Sparkles className="w-5 h-5 text-primary-600" />
-                <h2 className="text-lg font-bold text-surface-900 dark:text-white">
+                <Sparkles className="w-4 h-4 text-[var(--accent-primary)]" />
+                <h2 className="erp-section-title">
                   Review Resume v{preview.versionNumber} Before Syncing to Profile
                 </h2>
                 <Badge variant={preview.syncStatus === 'SYNCED' ? 'success' : 'primary'} size="sm">
                   {preview.syncStatus}
                 </Badge>
               </div>
-              <p className="text-xs text-surface-600 dark:text-surface-400">
+              <p className="text-xs text-[var(--text-secondary)]">
                 Approve, edit, or skip detected items. Existing manually maintained fields stay preserved unless you choose to replace them.
               </p>
             </div>
 
             <div className="flex flex-wrap gap-2 text-xs">
-              <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 font-medium">
+              <span className="px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 font-medium">
                 {counts.newItems} New
               </span>
-              <span className="px-2.5 py-1 rounded-full bg-[var(--glass-hover)] text-[var(--text-secondary)] border border-[var(--glass-border)] font-medium">
+              <span className="px-2.5 py-1 rounded bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--border-color)] font-medium">
                 {counts.duplicatesDetected} Duplicates
               </span>
               {counts.conflictsDetected > 0 && (
-                <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800 font-medium">
+                <span className="px-2.5 py-1 rounded bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800 font-medium">
                   {counts.conflictsDetected} Conflicts
                 </span>
               )}
               {counts.uncertainItems > 0 && (
-                <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800 font-medium">
+                <span className="px-2.5 py-1 rounded bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800 font-medium">
                   {counts.uncertainItems} Uncertain
                 </span>
               )}
             </div>
           </div>
 
-          <div className="p-3.5 rounded-xl glass-surface-subtle flex items-start gap-2.5">
-            <Shield className="w-4 h-4 text-primary-600 flex-shrink-0 mt-0.5" />
-            <div className="text-xs text-surface-600 dark:text-surface-300 space-y-1">
-              <p className="font-semibold text-surface-800 dark:text-surface-100">
+          <div className="p-3.5 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-color)] flex items-start gap-2.5">
+            <Shield className="w-4 h-4 text-[var(--accent-primary)] flex-shrink-0 mt-0.5" />
+            <div className="text-xs text-[var(--text-secondary)] space-y-1">
+              <p className="font-semibold text-[var(--text-primary)]">
                 Strictly Protected Profile Fields (Never Modified from Resume)
               </p>
               <p>
@@ -520,7 +520,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
           </div>
 
           {(preview.isPartial || uncertainFields.length > 0) && (
-            <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 flex items-start gap-2.5">
+            <div className="p-3.5 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 flex items-start gap-2.5">
               <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
               <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
                 <p className="font-semibold">
@@ -585,8 +585,8 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                   {diff.summary.existing || 'No summary currently set.'}
                 </p>
               </div>
-              <div className="p-3.5 rounded-xl border border-primary-200 dark:border-primary-800 bg-primary-50/30 dark:bg-primary-950/20">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-primary-600 mb-1">
+              <div className="p-3.5 rounded-xl glass-surface-subtle border-[var(--glass-border-strong)]">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-primary)] mb-1">
                   Extracted from Resume
                 </p>
                 <p className="text-xs text-surface-700 dark:text-surface-300 leading-relaxed">
@@ -602,8 +602,8 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                   onClick={() => setFormState((p) => ({ ...p, summaryDecision: 'keep_existing' }))}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
                     formState.summaryDecision === 'keep_existing'
-                      ? 'bg-primary-600 text-white border-primary-600'
-                      : 'bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] border-[var(--glass-border)]'
+                      ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent'
+                      : 'glass-surface-subtle text-[var(--text-secondary)]'
                   }`}
                 >
                   Keep Existing
@@ -615,8 +615,8 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                   onClick={() => setFormState((p) => ({ ...p, summaryDecision: 'apply_extracted' }))}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
                     formState.summaryDecision === 'apply_extracted'
-                      ? 'bg-primary-600 text-white border-primary-600'
-                      : 'bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] border-[var(--glass-border)]'
+                      ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent'
+                      : 'glass-surface-subtle text-[var(--text-secondary)]'
                   }`}
                 >
                   Use Extracted Summary
@@ -627,8 +627,8 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                 onClick={() => setFormState((p) => ({ ...p, summaryDecision: 'custom' }))}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition inline-flex items-center gap-1 ${
                   formState.summaryDecision === 'custom'
-                    ? 'bg-primary-600 text-white border-primary-600'
-                    : 'bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] border-[var(--glass-border)]'
+                    ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent'
+                    : 'glass-surface-subtle text-[var(--text-secondary)]'
                 }`}
               >
                 <Edit3 className="w-3 h-3" /> Edit Custom
@@ -1206,7 +1206,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                         onClick={() => toggleStringSelection('approvedAchievements', ach)}
                         className={`px-2.5 py-1 rounded-lg text-xs border transition ${
                           selected
-                            ? 'bg-primary-50 text-primary-800 border-primary-300'
+                            ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent font-medium'
                             : 'bg-[var(--glass-surface)] text-[var(--text-muted)] border-[var(--glass-border)] line-through'
                         }`}
                       >
@@ -1220,8 +1220,8 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
 
             {diff.spokenLanguages?.newItems?.length > 0 && (
               <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-surface-700 flex items-center gap-1.5">
-                  <Globe className="w-3.5 h-3.5 text-primary-600" /> Spoken Languages
+                <p className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5 text-[var(--text-primary)]" /> Spoken Languages
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {diff.spokenLanguages.newItems.map((lang) => {
@@ -1233,7 +1233,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                         onClick={() => toggleStringSelection('approvedLanguages', lang)}
                         className={`px-2.5 py-1 rounded-full text-xs border transition ${
                           selected
-                            ? 'bg-primary-50 text-primary-800 border-primary-300'
+                            ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent font-medium'
                             : 'bg-[var(--glass-surface)] text-[var(--text-muted)] border-[var(--glass-border)] line-through'
                         }`}
                       >
@@ -1247,8 +1247,8 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
 
             {diff.relevantDomains?.newItems?.length > 0 && (
               <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-surface-700 flex items-center gap-1.5">
-                  <Compass className="w-3.5 h-3.5 text-primary-600" /> Relevant Professional Domains
+                <p className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
+                  <Compass className="w-3.5 h-3.5 text-[var(--text-primary)]" /> Relevant Professional Domains
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {diff.relevantDomains.newItems.map((dom) => {
@@ -1260,7 +1260,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                         onClick={() => toggleStringSelection('approvedDomains', dom)}
                         className={`px-2.5 py-1 rounded-full text-xs border transition ${
                           selected
-                            ? 'bg-primary-50 text-primary-800 border-primary-300'
+                            ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent font-medium'
                             : 'bg-[var(--glass-surface)] text-[var(--text-muted)] border-[var(--glass-border)] line-through'
                         }`}
                       >
@@ -1306,7 +1306,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
                           }
                           className={`w-full py-1 rounded-md border text-[11px] font-medium ${
                             useExtracted
-                              ? 'bg-primary-600 text-white border-primary-600'
+                              ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent'
                               : 'bg-[var(--glass-surface)] text-[var(--text-secondary)] border-[var(--glass-border)]'
                           }`}
                         >
@@ -1323,7 +1323,7 @@ export default function ResumeProfileSyncPanel({ versionId = 'latest', onSynced 
       )}
 
       {/* Save Sticky Action Bar */}
-      <div className="sticky bottom-4 z-10 p-4 rounded-2xl glass-surface-strong flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="sticky bottom-4 z-10 p-4 rounded-lg bg-[var(--surface-card)] border border-[var(--border-color)] shadow-erp-elevated flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="text-xs text-surface-600 dark:text-surface-300">
           Ready to apply approved changes from <strong>Resume v{preview.versionNumber}</strong>. Existing manual records and personal contact fields are safe.
         </div>

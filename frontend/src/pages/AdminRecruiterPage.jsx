@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import axios from '../api/axios';
 import toast from 'react-hot-toast';
-import { HiOutlineUser, HiOutlineShieldCheck, HiOutlineExternalLink, HiOutlineCheck, HiOutlineX } from 'react-icons/hi';
+import { HiOutlineUser, HiOutlineExternalLink, HiOutlineCheck, HiOutlineX } from 'react-icons/hi';
 import LoadingSpinner from '../components/common/LoadingSpinner';
+import PageHeader from '../components/layout/PageHeader';
 
 export default function AdminRecruiterPage() {
   const [recruiters, setRecruiters] = useState([]);
@@ -76,54 +77,48 @@ export default function AdminRecruiterPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
-        <div>
-          <h1 className="text-3xl font-bold text-surface-900 dark:text-surface-100 flex items-center gap-3">
-            <HiOutlineShieldCheck className="text-primary-600" />
-            Recruiter Verification Control Center
-          </h1>
-          <p className="text-surface-500 dark:text-surface-400 mt-1">
-            Review professional credentials, inspect LinkedIn profiles, and grant live interviewing authorization.
-          </p>
-        </div>
-
-        {/* Status Filter Tabs */}
-        <div className="flex items-center gap-1 glass-surface p-1 rounded-xl text-xs font-medium border border-[var(--glass-border)]">
-          {['pending', 'verified', 'rejected', ''].map((s) => (
-            <button
-              key={s}
-              onClick={() => setStatusFilter(s)}
-              className={`px-3 py-1.5 rounded-lg capitalize transition-colors ${
-                statusFilter === s
-                  ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-sm font-semibold'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {s || 'All'}
-            </button>
-          ))}
-        </div>
-      </div>
+    <div className="space-y-6 pb-10">
+      <PageHeader
+        title="Recruiter Verification Control Center"
+        subtitle="Review professional credentials, inspect LinkedIn profiles, and grant live interviewing authorization."
+        actions={
+          <div className="flex items-center gap-1 bg-[var(--surface-subtle)] p-1 rounded-lg text-xs font-medium border border-[var(--border-color)]">
+            {['pending', 'verified', 'rejected', ''].map((s) => (
+              <button
+                key={s || 'all'}
+                type="button"
+                onClick={() => setStatusFilter(s)}
+                className={`px-3 py-1.5 rounded-md capitalize transition-colors ${
+                  statusFilter === s
+                    ? 'bg-[var(--btn-primary-bg)] text-white font-semibold'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {s || 'All'}
+              </button>
+            ))}
+          </div>
+        }
+      />
 
       {/* Metric Cards */}
       {stats && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
-          <div className="p-4 glass-card rounded-xl">
-            <p className="text-xs text-[var(--text-muted)]">Pending Review</p>
-            <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">{stats.recruiters?.pending || 0}</p>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="p-4 erp-card">
+            <p className="text-xs font-medium text-[var(--text-muted)]">Pending Review</p>
+            <p className="text-2xl font-semibold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">{stats.recruiters?.pending || 0}</p>
           </div>
-          <div className="p-4 glass-card rounded-xl">
-            <p className="text-xs text-[var(--text-muted)]">Verified Recruiters</p>
-            <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{stats.recruiters?.verified || 0}</p>
+          <div className="p-4 erp-card">
+            <p className="text-xs font-medium text-[var(--text-muted)]">Verified Recruiters</p>
+            <p className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">{stats.recruiters?.verified || 0}</p>
           </div>
-          <div className="p-4 glass-card rounded-xl">
-            <p className="text-xs text-[var(--text-muted)]">Currently Online</p>
-            <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{stats.recruiters?.online || 0}</p>
+          <div className="p-4 erp-card">
+            <p className="text-xs font-medium text-[var(--text-muted)]">Currently Online</p>
+            <p className="text-2xl font-semibold text-[var(--text-primary)] mt-1 tabular-nums">{stats.recruiters?.online || 0}</p>
           </div>
-          <div className="p-4 glass-card rounded-xl">
-            <p className="text-xs text-[var(--text-muted)]">Total Platform Users</p>
-            <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{stats.users?.total || 0}</p>
+          <div className="p-4 erp-card">
+            <p className="text-xs font-medium text-[var(--text-muted)]">Total Platform Users</p>
+            <p className="text-2xl font-semibold text-[var(--text-primary)] mt-1 tabular-nums">{stats.users?.total || 0}</p>
           </div>
         </div>
       )}

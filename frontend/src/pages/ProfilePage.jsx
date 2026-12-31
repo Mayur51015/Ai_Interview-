@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { profileAPI, filesAPI } from '../api';
 import LoadingSpinner from '../components/common/LoadingSpinner';
+import PageHeader from '../components/layout/PageHeader';
 import toast from 'react-hot-toast';
 import {
   Camera,
@@ -23,12 +24,12 @@ import {
 import { PRESENTATION_TIERS, fetchCanonicalTaxonomy, findRoleByIdOrTitle } from '../utils/taxonomy';
 
 const AVATAR_PRESETS = [
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&auto=format&fit=crop&q=80',
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='24' fill='%231867C0'/%3E%3Ccircle cx='60' cy='46' r='20' fill='%23FFFFFF' fill-opacity='.9'/%3E%3Cpath d='M26 102c4-19 18-30 34-30s30 11 34 30' fill='%23FFFFFF' fill-opacity='.9'/%3E%3C/svg%3E",
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='24' fill='%231E293B'/%3E%3Ccircle cx='60' cy='46' r='20' fill='%23E2E8F0'/%3E%3Cpath d='M26 102c4-19 18-30 34-30s30 11 34 30' fill='%23E2E8F0'/%3E%3C/svg%3E",
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='24' fill='%230F766E'/%3E%3Ccircle cx='60' cy='46' r='20' fill='%23FFFFFF' fill-opacity='.92'/%3E%3Cpath d='M26 102c4-19 18-30 34-30s30 11 34 30' fill='%23FFFFFF' fill-opacity='.92'/%3E%3C/svg%3E",
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='24' fill='%23334155'/%3E%3Ccircle cx='60' cy='46' r='20' fill='%23F8FAFC'/%3E%3Cpath d='M26 102c4-19 18-30 34-30s30 11 34 30' fill='%23F8FAFC'/%3E%3C/svg%3E",
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='24' fill='%234338CA'/%3E%3Ccircle cx='60' cy='46' r='20' fill='%23FFFFFF' fill-opacity='.9'/%3E%3Cpath d='M26 102c4-19 18-30 34-30s30 11 34 30' fill='%23FFFFFF' fill-opacity='.9'/%3E%3C/svg%3E",
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='24' fill='%230369A1'/%3E%3Ccircle cx='60' cy='46' r='20' fill='%23FFFFFF' fill-opacity='.9'/%3E%3Cpath d='M26 102c4-19 18-30 34-30s30 11 34 30' fill='%23FFFFFF' fill-opacity='.9'/%3E%3C/svg%3E",
 ];
 
 export default function ProfilePage() {
@@ -189,13 +190,17 @@ export default function ProfilePage() {
     'Unspecified Level';
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-12 animate-fade-in">
+    <div className="max-w-5xl mx-auto space-y-6 pb-12">
+      <PageHeader
+        title="Profile & Career Preferences"
+        subtitle="Manage your avatar, career track, experience level, competencies, and resume-synced background."
+      />
       {/* Top Banner Card */}
-      <div className="glass-card p-6 sm:p-8 relative overflow-hidden">
+      <div className="erp-card p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
           {/* Avatar Container */}
           <div className="relative group shrink-0">
-            <div className="w-28 h-28 rounded-2xl overflow-hidden border-2 border-[var(--glass-border-strong)] shadow-md bg-[var(--btn-primary-bg)] flex items-center justify-center text-[var(--btn-primary-text)] text-3xl font-bold">
+            <div className="w-24 h-24 rounded-lg overflow-hidden border border-[var(--border-color)] bg-[var(--btn-primary-bg)] flex items-center justify-center text-[var(--btn-primary-text)] text-2xl font-bold">
               {displayAvatar ? (
                 <img
                   src={displayAvatar}
@@ -212,14 +217,14 @@ export default function ProfilePage() {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={avatarUploading}
-              className="absolute inset-0 bg-black/60 backdrop-blur-sm rounded-2xl flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-white cursor-pointer"
+              className="absolute inset-0 bg-black/60 rounded-lg flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-white cursor-pointer"
               title="Change Profile Picture"
             >
               {avatarUploading ? (
-                <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
               ) : (
                 <>
-                  <Camera className="w-6 h-6 mb-1 text-white" />
+                  <Camera className="w-5 h-5 mb-1 text-white" />
                   <span className="text-[11px] font-semibold tracking-wide">Change</span>
                 </>
               )}
@@ -237,7 +242,7 @@ export default function ProfilePage() {
           {/* User Information */}
           <div className="flex-1 text-center sm:text-left">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
-              <h1 className="text-2xl font-bold text-[var(--text-primary)]">{displayName}</h1>
+              <h2 className="erp-section-title">{displayName}</h2>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border)]">
                 <Shield className="w-3 h-3" />
                 {roleName}
@@ -333,16 +338,16 @@ export default function ProfilePage() {
 
       {/* Profile Form (Edit Mode) vs Profile Cards (View Mode) */}
       {editing ? (
-        <div className="glass-card p-6 space-y-6">
-          <div className="flex items-center justify-between pb-4 border-b border-[var(--glass-border)]">
+        <div className="erp-card p-6 space-y-6">
+          <div className="flex items-center justify-between pb-4 border-b border-[var(--border-color)]">
             <div>
-              <h2 className="text-lg font-bold text-[var(--text-primary)]">Edit Professional Profile</h2>
+              <h2 className="erp-section-title">Edit Professional Profile</h2>
               <p className="text-xs text-[var(--text-muted)]">Update your career track, target role, experience, and core competencies</p>
             </div>
             <button
               type="button"
               onClick={() => setEditing(false)}
-              className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-lg hover:bg-[var(--glass-hover)]"
+              className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-md hover:bg-[var(--surface-hover)]"
             >
               <X className="w-5 h-5" />
             </button>
@@ -485,11 +490,11 @@ export default function ProfilePage() {
             />
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--glass-border)]">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--border-color)]">
             <button
               type="button"
               onClick={() => setEditing(false)}
-              className="glass-button px-4 py-2 rounded-lg text-sm font-medium"
+              className="btn-secondary px-4 py-2 rounded-md text-sm font-medium"
             >
               Cancel
             </button>
@@ -497,7 +502,7 @@ export default function ProfilePage() {
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="btn-primary px-5 py-2 rounded-lg text-sm font-semibold"
+              className="btn-primary px-5 py-2 rounded-md text-sm font-semibold"
             >
               <Check className="w-4 h-4" />
               {saving ? 'Saving...' : 'Save Changes'}
@@ -509,15 +514,15 @@ export default function ProfilePage() {
           {/* Main Info */}
           <div className="md:col-span-2 space-y-6">
             {/* Professional Summary */}
-            <div className="glass-card p-6">
+            <div className="erp-card p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                  <User className="w-4 h-4 text-[var(--text-primary)]" />
+                <h2 className="erp-section-title flex items-center gap-2">
+                  <User className="w-4 h-4 text-[var(--accent-primary)]" />
                   Professional Summary
                 </h2>
                 <div className="flex items-center gap-2">
                   {profile?.fieldSources?.summary?.source && (
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border-strong)]">
+                    <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-color)]">
                       {profile.fieldSources.summary.source === 'manual'
                         ? 'Manual'
                         : `Synced from Resume${profile.resumeSyncState?.lastSyncedVersionNumber ? ` v${profile.resumeSyncState.lastSyncedVersionNumber}` : ''}`}
@@ -526,7 +531,7 @@ export default function ProfilePage() {
                   <button
                     type="button"
                     onClick={() => navigate('/resume?tab=profile-sync')}
-                    className="btn-primary px-2.5 py-1 rounded-lg text-xs font-semibold"
+                    className="btn-primary px-2.5 py-1 rounded-md text-xs font-semibold"
                   >
                     Sync from Resume
                   </button>
@@ -538,23 +543,23 @@ export default function ProfilePage() {
             </div>
 
             {/* Career Track & Target Role Card */}
-            <div className="glass-card p-6">
-              <h2 className="text-base font-bold text-[var(--text-primary)] mb-4 flex items-center gap-2">
-                <Layers className="w-4 h-4 text-[var(--text-primary)]" />
+            <div className="erp-card p-5">
+              <h2 className="erp-section-title mb-4 flex items-center gap-2">
+                <Layers className="w-4 h-4 text-[var(--accent-primary)]" />
                 Career Track & Target Role
               </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="p-3.5 rounded-xl glass-surface-subtle">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="p-3 rounded-md bg-[var(--bg-subtle)] border border-[var(--border-color)]">
                   <span className="text-xs text-[var(--text-muted)] block">Professional Track</span>
-                  <span className="text-sm font-bold text-[var(--text-primary)] mt-0.5 block">{trackLabel}</span>
+                  <span className="text-sm font-semibold text-[var(--text-primary)] mt-0.5 block">{trackLabel}</span>
                 </div>
-                <div className="p-3.5 rounded-xl glass-surface-subtle">
+                <div className="p-3 rounded-md bg-[var(--bg-subtle)] border border-[var(--border-color)]">
                   <span className="text-xs text-[var(--text-muted)] block">Experience Tier</span>
-                  <span className="text-sm font-bold text-[var(--text-primary)] mt-0.5 block">{expTier}</span>
+                  <span className="text-sm font-semibold text-[var(--text-primary)] mt-0.5 block">{expTier}</span>
                 </div>
-                <div className="p-3.5 rounded-xl glass-surface-subtle">
+                <div className="p-3 rounded-md bg-[var(--bg-subtle)] border border-[var(--border-color)]">
                   <span className="text-xs text-[var(--text-muted)] block">Target Role</span>
-                  <span className="text-sm font-bold text-[var(--text-primary)] mt-0.5 block">
+                  <span className="text-sm font-semibold text-[var(--text-primary)] mt-0.5 block">
                     {profile?.targetRole || 'Not specified'}
                   </span>
                 </div>
@@ -562,9 +567,9 @@ export default function ProfilePage() {
             </div>
 
             {/* Core Competencies */}
-            <div className="glass-card p-6">
-              <h2 className="text-base font-bold text-[var(--text-primary)] mb-3 flex items-center gap-2">
-                <Award className="w-4 h-4 text-[var(--text-primary)]" />
+            <div className="erp-card p-5">
+              <h2 className="erp-section-title mb-3 flex items-center gap-2">
+                <Award className="w-4 h-4 text-[var(--accent-primary)]" />
                 Professional Skills & Competencies
               </h2>
               {profile?.skills && profile.skills.length > 0 ? (

@@ -35,7 +35,7 @@ export default function ProtectedRoute({ children, rolesAllowed = [], adminGover
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-primary)]">
+      <div className="min-h-screen flex items-center justify-center bg-transparent">
         <div className="w-10 h-10 border-4 border-[var(--text-primary)] border-t-transparent rounded-full animate-spin" />
       </div>
     );

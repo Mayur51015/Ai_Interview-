@@ -5,22 +5,34 @@ const ROUTE_LABELS = {
   fresher: 'Candidate',
   candidate: 'Candidate',
   recruiter: 'Recruiter',
+  interviewer: 'Interviewer',
   admin: 'Admin',
   dashboard: 'Dashboard',
   interview: 'AI Mock Interview',
   'live-interview': 'Live Interview',
-  'hr-coach': 'AI HR Coach',
+  'hr-coach': 'HR Simulator',
+  interviewers: 'Expert Interviewers',
+  availability: 'Availability',
   profile: 'My Profile',
-  resume: 'Resume Intelligence',
+  settings: 'Settings',
+  resume: 'Resume Analyzer',
   reports: 'Performance Reports',
-  community: 'Community',
+  community: 'Community Forum',
   onboarding: 'Onboarding',
   recruiters: 'Recruiter Verification',
+  'expert-interviewers': 'Interviewer Approvals',
+  'review-queue': 'Evaluation Review Queue',
+  interviews: 'Interview Monitoring',
+  analytics: 'Platform Analytics',
+  'audit-logs': 'Security Audit Logs',
+  health: 'System Diagnostics',
+  candidates: 'Candidate Pipeline',
+  users: 'User Directory',
   pending: 'Application Status',
 };
 
 /**
- * Obsidian Glass Breadcrumb Navigation
+ * Educational ERP Breadcrumb Trail
  */
 export default function Breadcrumbs({ customCrumbs, className = '' }) {
   const location = useLocation();
@@ -30,7 +42,7 @@ export default function Breadcrumbs({ customCrumbs, className = '' }) {
       <nav aria-label="Breadcrumb" className={`flex items-center gap-1.5 text-xs ${className}`}>
         <Link
           to="/dashboard"
-          className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors flex items-center gap-1"
+          className="text-[var(--text-muted)] hover:text-[var(--accent-primary)] transition-colors flex items-center gap-1"
         >
           <Home className="w-3.5 h-3.5" />
           <span>Home</span>
@@ -41,12 +53,12 @@ export default function Breadcrumbs({ customCrumbs, className = '' }) {
             {crumb.to ? (
               <Link
                 to={crumb.to}
-                className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+                className="text-[var(--text-muted)] hover:text-[var(--accent-primary)] transition-colors"
               >
                 {crumb.label}
               </Link>
             ) : (
-              <span className="font-semibold text-[var(--text-primary)]">{crumb.label}</span>
+              <span className="font-medium text-[var(--text-primary)]">{crumb.label}</span>
             )}
           </div>
         ))}
@@ -69,25 +81,25 @@ export default function Breadcrumbs({ customCrumbs, className = '' }) {
     <nav aria-label="Breadcrumb" className={`flex items-center gap-1.5 text-xs text-[var(--text-muted)] ${className}`}>
       <Link
         to="/dashboard"
-        className="hover:text-[var(--text-primary)] transition-colors flex items-center gap-1"
+        className="hover:text-[var(--accent-primary)] transition-colors flex items-center gap-1"
       >
         <Home className="w-3.5 h-3.5" />
-        <span className="hidden sm:inline">Home</span>
+        <span className="hidden sm:inline">Portal</span>
       </Link>
 
       {crumbs.map((crumb, idx) => {
         const isLast = idx === crumbs.length - 1;
         return (
-          <div key={crumb.to} className="flex items-center gap-1.5">
+          <div key={crumb.to} className="flex items-center gap-1.5 min-w-0">
             <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
             {isLast ? (
-              <span className="font-semibold text-[var(--text-primary)] truncate max-w-[150px] sm:max-w-none">
+              <span className="font-medium text-[var(--text-primary)] truncate max-w-[160px] sm:max-w-none">
                 {crumb.label}
               </span>
             ) : (
               <Link
                 to={crumb.to}
-                className="hover:text-[var(--text-primary)] transition-colors truncate max-w-[120px] sm:max-w-none"
+                className="hover:text-[var(--accent-primary)] transition-colors truncate max-w-[120px] sm:max-w-none"
               >
                 {crumb.label}
               </Link>

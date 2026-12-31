@@ -1,34 +1,22 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Briefcase,
   Calendar,
   Clock,
   Star,
   CheckCircle,
-  XCircle,
-  AlertCircle,
   Video,
   FileText,
-  User,
-  Users,
-  Settings,
   Plus,
   Trash2,
-  RefreshCw,
-  Sparkles,
   ShieldCheck,
   ShieldAlert,
-  ArrowRight,
-  MessageSquare,
-  Activity,
   Award,
 } from 'lucide-react';
 import { expertInterviewerAPI } from '../api';
-import { useAuth } from '../context/AuthContext';
 import Card, { CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/Card';
-import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
+import PageHeader from '../components/layout/PageHeader';
 import Modal from '../components/ui/Modal';
 import toast from 'react-hot-toast';
 
@@ -75,19 +63,15 @@ const CANONICAL_MODALITIES = {
   ],
 };
 
-export default function InterviewerDashboardPage() {
-  const { user } = useAuth();
-
+export default function InterviewerDashboardPage({ initialTab = 'overview' }) {
   // Navigation tab inside workspace: 'overview' | 'availability' | 'profile' | 'history'
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState(initialTab);
 
   // Dashboard Data State
   const [dashboard, setDashboard] = useState(null);
-  const [loading, setLoading] = useState(true);
 
   // Incoming & Scheduled Bookings
   const [bookings, setBookings] = useState([]);
-  const [loadingBookings, setLoadingBookings] = useState(false);
 
   // Availability State
   const [availabilityRules, setAvailabilityRules] = useState([]);
@@ -149,7 +133,6 @@ export default function InterviewerDashboardPage() {
 
   // 1. Fetch Interviewer Dashboard & Bookings
   const loadDashboard = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await expertInterviewerAPI.getDashboard();
       if (res.data?.success) {
@@ -177,24 +160,19 @@ export default function InterviewerDashboardPage() {
           });
         }
       }
-    } catch (err) {
+    } catch {
       toast.error('Failed to load interviewer workspace data');
-    } finally {
-      setLoading(false);
     }
   }, []);
 
   const loadBookings = useCallback(async () => {
-    setLoadingBookings(true);
     try {
       const res = await expertInterviewerAPI.getInterviewerBookings({ limit: 50 });
       if (res.data?.success) {
         setBookings(res.data.data.bookings || []);
       }
-    } catch (err) {
+    } catch {
       toast.error('Failed to load incoming bookings');
-    } finally {
-      setLoadingBookings(false);
     }
   }, []);
 
@@ -213,13 +191,31 @@ export default function InterviewerDashboardPage() {
   }, []);
 
   useEffect(() => {
-    loadDashboard();
-    loadBookings();
+    const syncAvailabilityTab = async () => {
+      await Promise.resolve();
+      if (initialTab && ['overview', 'availability', 'profile'].includes(initialTab)) {
+        setActiveTab(initialTab);
+      }
+    };
+    syncAvailabilityTab();
+  }, [initialTab]);
+
+  useEffect(() => {
+    const init = async () => {
+      await Promise.resolve();
+      loadDashboard();
+      loadBookings();
+    };
+    init();
   }, [loadDashboard, loadBookings]);
 
   useEffect(() => {
     if (activeTab === 'availability') {
-      loadAvailability();
+      const syncAvail = async () => {
+        await Promise.resolve();
+        loadAvailability();
+      };
+      syncAvail();
     }
   }, [activeTab, loadAvailability]);
 
@@ -365,7 +361,7 @@ export default function InterviewerDashboardPage() {
       await expertInterviewerAPI.setAvailability({ rules: updated });
       toast.success('Availability rule added successfully!');
       loadAvailability();
-    } catch (err) {
+    } catch {
       toast.error('Failed to add availability rule');
     }
   };
@@ -375,7 +371,7 @@ export default function InterviewerDashboardPage() {
       await expertInterviewerAPI.deleteAvailabilityRule(ruleId);
       toast.success('Rule removed.');
       loadAvailability();
-    } catch (err) {
+    } catch {
       toast.error('Failed to remove availability rule');
     }
   };
@@ -425,45 +421,36 @@ export default function InterviewerDashboardPage() {
 
   return (
     <div className="space-y-6 pb-12">
-      {/* ─── Top Header Banner ────────────────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-2xl glass-card">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-extrabold text-surface-900 dark:text-white">
-              Interviewer Workspace
-            </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-100 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300">
-              Free Marketplace
-            </span>
-          </div>
-          <p className="text-xs sm:text-sm text-surface-500">
-            Manage your free mock interview schedule, accept student requests, and provide mentorship feedback.
-          </p>
-        </div>
-
-        {/* Availability Toggle */}
-        {dashboard?.isRegistered && isVerified && (
-          <div className="flex items-center gap-1.5 p-1 rounded-xl glass-surface border border-[var(--glass-border)] shrink-0">
-            {['available', 'busy', 'offline'].map((st) => (
-              <button
-                key={st}
-                onClick={() => handleToggleStatus(st)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition-all ${
-                  dashboard.profile?.availabilityStatus === st
-                    ? st === 'available'
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : st === 'busy'
-                      ? 'bg-amber-600 text-white shadow-xs'
-                      : 'bg-surface-600 text-white shadow-xs'
-                    : 'text-surface-600 dark:text-surface-300 hover:text-surface-900'
-                }`}
-              >
-                {st}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+      <PageHeader
+        title="Interviewer Workspace"
+        subtitle="Manage your mock interview schedule, accept candidate requests, and submit structured evaluations."
+        badge="Expert Marketplace"
+        actions={
+          dashboard?.isRegistered &&
+          isVerified && (
+            <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-color)] shrink-0">
+              {['available', 'busy', 'offline'].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => handleToggleStatus(st)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium capitalize transition-colors ${
+                    dashboard.profile?.availabilityStatus === st
+                      ? st === 'available'
+                        ? 'bg-emerald-600 text-white'
+                        : st === 'busy'
+                        ? 'bg-amber-600 text-white'
+                        : 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
+          )
+        }
+      />
 
       {/* ─── Verification Status Banner ───────────────────────────────────── */}
       {dashboard?.isRegistered && (
@@ -513,7 +500,7 @@ export default function InterviewerDashboardPage() {
           )}
 
           {isSuspended && (
-            <div className="p-4 rounded-2xl bg-surface-200 dark:bg-surface-800 border border-surface-400 text-surface-800 dark:text-surface-200 flex items-start gap-3">
+            <div className="p-4 rounded-2xl glass-card border-amber-500/30 text-[var(--text-primary)] flex items-start gap-3">
               <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
               <div className="space-y-1 text-xs sm:text-sm">
                 <span className="font-bold">Interviewer Profile Suspended</span>
@@ -569,7 +556,7 @@ export default function InterviewerDashboardPage() {
                   {dashboard.stats?.upcomingInterviews || 0}
                 </p>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-950/40 text-primary-600 flex items-center justify-center">
+              <div className="w-10 h-10 rounded-xl glass-surface-subtle text-[var(--text-primary)] flex items-center justify-center">
                 <Calendar className="w-5 h-5" />
               </div>
             </CardContent>
@@ -722,7 +709,7 @@ export default function InterviewerDashboardPage() {
                           </button>
                           <button
                             onClick={() => handleOpenReschedule(bk)}
-                            className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-surface-300 dark:border-surface-700 text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 transition-all"
+                            className="glass-button px-3.5 py-2 text-xs font-semibold"
                           >
                             Reschedule
                           </button>
@@ -795,7 +782,7 @@ export default function InterviewerDashboardPage() {
                           </Link>
                           <button
                             onClick={() => handleOpenEvaluation(bk)}
-                            className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-primary-300 dark:border-primary-800 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950/40 flex items-center gap-1"
+                            className="glass-button px-3.5 py-2 text-xs font-semibold"
                           >
                             <FileText className="w-3.5 h-3.5" /> Submit Scorecard
                           </button>
@@ -846,7 +833,7 @@ export default function InterviewerDashboardPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               {/* Add New Rule Form */}
-              <form onSubmit={handleAddRule} className="grid grid-cols-1 sm:grid-cols-5 gap-3 p-4 rounded-xl bg-surface-50 dark:bg-surface-800/40 border border-surface-200 dark:border-surface-700">
+              <form onSubmit={handleAddRule} className="grid grid-cols-1 sm:grid-cols-5 gap-3 p-4 rounded-xl glass-surface-subtle">
                 <div>
                   <label className="text-[11px] font-bold text-surface-600 dark:text-surface-300">
                     Day of Week
@@ -925,7 +912,7 @@ export default function InterviewerDashboardPage() {
                       return (
                         <div
                           key={r.id}
-                          className="p-3 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 flex items-center justify-between"
+                          className="p-3 rounded-xl glass-surface-subtle flex items-center justify-between"
                         >
                           <div className="space-y-0.5">
                             <span className="font-bold text-xs text-surface-900 dark:text-white">
@@ -969,7 +956,7 @@ export default function InterviewerDashboardPage() {
           <CardContent>
             <form onSubmit={(e) => handleSaveProfile(e, false)} className="space-y-4 max-w-2xl">
               {/* Career Track Selector */}
-              <div className="space-y-1.5 p-3 rounded-xl bg-surface-50 dark:bg-surface-800/40 border border-surface-200 dark:border-surface-700">
+              <div className="space-y-1.5 p-3 rounded-xl glass-surface-subtle">
                 <label className="text-xs font-bold text-surface-700 dark:text-surface-300">
                   Career Track *
                 </label>
@@ -1004,7 +991,7 @@ export default function InterviewerDashboardPage() {
                     Filtered for {profileForm.careerTrack}
                   </span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 max-h-48 overflow-y-auto">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-xl glass-surface-subtle max-h-48 overflow-y-auto">
                   {CANONICAL_MODALITIES[profileForm.careerTrack]?.map((mod) => {
                     const isChecked = profileForm.modalities?.includes(mod.value);
                     return (
@@ -1291,7 +1278,7 @@ export default function InterviewerDashboardPage() {
       >
         {evalBooking && (
           <form onSubmit={handleSubmitEvaluation} className="space-y-4 max-h-[75vh] overflow-y-auto pr-1">
-            <div className="p-3 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 flex items-center justify-between text-xs">
+            <div className="p-3 rounded-xl glass-surface-subtle flex items-center justify-between text-xs">
               <div>
                 <span className="font-bold text-surface-900 dark:text-white">
                   Candidate: {evalBooking.candidate.name}
@@ -1317,7 +1304,7 @@ export default function InterviewerDashboardPage() {
                   required
                   value={evalScores.overallScore}
                   onChange={(e) => setEvalScores({ ...evalScores, overallScore: e.target.value })}
-                  className="w-full px-2.5 py-1.5 text-xs bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg font-bold"
+                  className="input-field !px-2.5 !py-1.5 !text-xs font-bold"
                 />
               </div>
 

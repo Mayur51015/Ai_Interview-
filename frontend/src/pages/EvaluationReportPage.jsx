@@ -1,10 +1,11 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom';
-import { evaluationAPI, interviewAPI } from '../api';
+import { evaluationAPI, interviewAPI, expertInterviewerAPI } from '../api';
 import { useAuth } from '../context/AuthContext';
 import Card, { CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
+import PageHeader from '../components/layout/PageHeader';
 import EvidenceCitation from '../components/common/EvidenceCitation';
 import toast from 'react-hot-toast';
 import {
@@ -17,21 +18,21 @@ import {
   HiOutlineUser,
   HiOutlineClock,
   HiOutlineSparkles,
-  HiOutlineLightningBolt,
-  HiOutlineCheck,
 } from 'react-icons/hi';
 
 export default function EvaluationReportPage() {
   const { requestId: paramRequestId } = useParams();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const queryRequestId = searchParams.get('requestId');
   const queryType = searchParams.get('type');
   const queryId = searchParams.get('id') || searchParams.get('interviewId');
 
-  // Determine if this is an AI mock interview report
+  // Determine report mode: AI Mock, Expert Interviewer (?type=expert), or Legacy Recruiter Request
   const isAiReportRequest = queryType === 'ai' || Boolean(searchParams.get('interviewId')) || Boolean(searchParams.get('id'));
+  const isExpertReportRequest = queryType === 'expert';
   const activeAiId = isAiReportRequest ? (queryId || paramRequestId) : null;
-  const activeRequestId = !isAiReportRequest ? (paramRequestId || queryRequestId) : null;
+  const activeExpertId = isExpertReportRequest ? (paramRequestId || queryRequestId || searchParams.get('bookingId')) : null;
+  const activeRequestId = !isAiReportRequest && !isExpertReportRequest ? (paramRequestId || queryRequestId) : null;
 
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -39,9 +40,10 @@ export default function EvaluationReportPage() {
   const [loading, setLoading] = useState(true);
   const [report, setReport] = useState(null);
   const [aiReport, setAiReport] = useState(null);
+  const [expertReport, setExpertReport] = useState(null);
   const [pastEvaluations, setPastEvaluations] = useState([]);
   const [aiInterviews, setAiInterviews] = useState([]);
-  const [activeTab, setActiveTab] = useState(isAiReportRequest || (!activeRequestId && !queryType) ? 'ai' : 'recruiter');
+  const [activeTab, setActiveTab] = useState(isAiReportRequest || (!activeRequestId && !activeExpertId && !queryType) ? 'ai' : 'recruiter');
 
   // Recruiter Evaluation Form State (AC-REP-1)
   const [technicalScore, setTechnicalScore] = useState(8.0);
@@ -88,6 +90,24 @@ export default function EvaluationReportPage() {
           // Fetch AI Mock Interview Report
           const res = await interviewAPI.getReport(activeAiId);
           if (isMounted) setAiReport(res.data?.data?.report || res.data?.data);
+        } else if (activeExpertId) {
+          // Fetch Expert Interviewer Dual Scorecard (fallback to plain evaluation)
+          try {
+            const dualRes = await expertInterviewerAPI.getDualScorecard(activeExpertId);
+            if (isMounted && dualRes.data?.success) {
+              setExpertReport(dualRes.data.data);
+            }
+          } catch {
+            const evalRes = await expertInterviewerAPI.getEvaluation(activeExpertId);
+            if (isMounted && evalRes.data?.success) {
+              setExpertReport({
+                evaluation: evalRes.data.data?.evaluation,
+                dualScorecard: null,
+                aiPerspective: null,
+                hasDualScorecard: false,
+              });
+            }
+          }
         } else if (activeRequestId) {
           // Fetch Recruiter Interview Report
           const res = await evaluationAPI.getReport(activeRequestId);
@@ -118,7 +138,7 @@ export default function EvaluationReportPage() {
     return () => {
       isMounted = false;
     };
-  }, [activeAiId, activeRequestId]);
+  }, [activeAiId, activeExpertId, activeRequestId]);
 
   // Recruiter Rubric Submission (AC-REP-1)
   const handleSubmitEvaluation = async (e) => {
@@ -275,20 +295,20 @@ export default function EvaluationReportPage() {
               </div>
 
               <div className="grid grid-cols-3 gap-3 w-full md:w-auto">
-                <div className="p-3 rounded-xl bg-surface-50 dark:bg-surface-800 text-center min-w-[90px]">
-                  <p className="text-[10px] font-bold text-surface-500 uppercase">Relevance</p>
+                <div className="p-3 rounded-xl glass-surface-subtle text-center min-w-[90px]">
+                  <p className="text-[10px] font-bold text-[var(--text-muted)] uppercase">Relevance</p>
                   <p className={`text-base font-bold font-display ${getScoreColor(aiReport.scores?.relevance)}`}>
                     {aiReport.scores?.relevance ?? aiReport.scores?.overall}/10
                   </p>
                 </div>
-                <div className="p-3 rounded-xl bg-surface-50 dark:bg-surface-800 text-center min-w-[90px]">
-                  <p className="text-[10px] font-bold text-surface-500 uppercase">Clarity</p>
+                <div className="p-3 rounded-xl glass-surface-subtle text-center min-w-[90px]">
+                  <p className="text-[10px] font-bold text-[var(--text-muted)] uppercase">Clarity</p>
                   <p className={`text-base font-bold font-display ${getScoreColor(aiReport.scores?.clarity)}`}>
                     {aiReport.scores?.clarity ?? aiReport.scores?.overall}/10
                   </p>
                 </div>
-                <div className="p-3 rounded-xl bg-surface-50 dark:bg-surface-800 text-center min-w-[90px]">
-                  <p className="text-[10px] font-bold text-surface-500 uppercase">Completeness</p>
+                <div className="p-3 rounded-xl glass-surface-subtle text-center min-w-[90px]">
+                  <p className="text-[10px] font-bold text-[var(--text-muted)] uppercase">Completeness</p>
                   <p className={`text-base font-bold font-display ${getScoreColor(aiReport.scores?.completeness)}`}>
                     {aiReport.scores?.completeness ?? aiReport.scores?.overall}/10
                   </p>
@@ -309,7 +329,7 @@ export default function EvaluationReportPage() {
 
         {/* Phase 6.4: Dual Perspective Scorecard (AI Engine + Expert Interviewer) */}
         {aiReport.dualScorecard?.hasDualEvaluation && (
-          <Card className="glass-card-strong">
+          <Card className="glass-surface-strong border-[var(--glass-border-strong)]">
             <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-surface-200 dark:border-surface-800 pb-4">
               <div>
                 <div className="flex items-center gap-2">
@@ -380,7 +400,7 @@ export default function EvaluationReportPage() {
                     <div className="overflow-x-auto rounded-xl border border-surface-200 dark:border-surface-700">
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
-                          <tr className="bg-surface-100 dark:bg-surface-800/80 text-surface-600 dark:text-surface-400 font-semibold border-b border-surface-200 dark:border-surface-700">
+                          <tr className="bg-[var(--table-head-bg)] text-[var(--text-muted)] font-semibold border-b border-[var(--glass-border)]">
                             <th className="py-2.5 px-3">Rubric Criterion</th>
                             <th className="py-2.5 px-3 text-center">Weight</th>
                             <th className="py-2.5 px-3 text-center">AI Score</th>
@@ -451,10 +471,10 @@ export default function EvaluationReportPage() {
 
         {/* Adaptive Assessment Summary */}
         {aiReport.adaptiveSummary?.followUpsTriggered > 0 && (
-          <div className="p-4 rounded-xl border border-primary-500/40 bg-primary-50 dark:bg-primary-950/20">
+          <div className="p-4 rounded-xl glass-surface">
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="text-primary-600 dark:text-primary-400 font-bold">⚡ Adaptive Engine Summary:</span>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded bg-primary-100 dark:bg-primary-900/60 text-primary-700 dark:text-primary-300">
+              <span className="text-[var(--text-primary)] font-bold">⚡ Adaptive Engine Summary:</span>
+              <span className="text-xs font-semibold px-2 py-0.5 rounded glass-surface-subtle text-[var(--text-primary)]">
                 {aiReport.adaptiveSummary.followUpsTriggered} Contextual Follow-up Generated
               </span>
             </div>
@@ -567,7 +587,7 @@ export default function EvaluationReportPage() {
                             </span>
                           )}
                           {q.followUpType && (
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-400 uppercase">
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded glass-surface-subtle text-[var(--text-muted)] uppercase">
                               {q.followUpType}
                             </span>
                           )}
@@ -586,11 +606,11 @@ export default function EvaluationReportPage() {
 
                     {/* Candidate Answer */}
                     {q.answerText && (
-                      <div className="p-3 rounded-lg bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700/50">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-surface-500 block mb-1">
+                      <div className="p-3 rounded-lg glass-surface-subtle">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] block mb-1">
                           Candidate Answer Submitted
                         </span>
-                        <p className="text-xs text-surface-800 dark:text-surface-200 whitespace-pre-wrap font-mono">
+                        <p className="text-xs text-[var(--text-primary)] whitespace-pre-wrap font-mono">
                           {q.answerText}
                         </p>
                       </div>
@@ -599,17 +619,17 @@ export default function EvaluationReportPage() {
                     {/* Rubric Breakdown */}
                     {q.criteria?.length > 0 && (
                       <div className="space-y-2">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-surface-500 block">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] block">
                           Evaluation Rubric Dimensions
                         </span>
                         <div className="grid sm:grid-cols-2 gap-2.5">
                           {q.criteria.map((c) => (
-                            <div key={c.name} className="p-2.5 rounded-lg bg-surface-50 dark:bg-surface-800 text-xs">
+                            <div key={c.name} className="p-2.5 rounded-lg glass-surface-subtle text-xs">
                               <div className="flex justify-between items-center mb-1">
-                                <span className="font-semibold text-surface-800 dark:text-surface-200">{c.label}</span>
-                                <span className="text-primary-600 font-bold">{c.score}/10</span>
+                                <span className="font-semibold text-[var(--text-primary)]">{c.label}</span>
+                                <span className="text-[var(--text-primary)] font-bold">{c.score}/10</span>
                               </div>
-                              <p className="text-[11px] text-surface-500 leading-normal">{c.feedback}</p>
+                              <p className="text-[11px] text-[var(--text-secondary)] leading-normal">{c.feedback}</p>
                             </div>
                           ))}
                         </div>
@@ -618,7 +638,7 @@ export default function EvaluationReportPage() {
 
                     {/* Supporting Evidence */}
                     {q.supportingEvidence?.length > 0 && (
-                      <div className="p-3 rounded-lg bg-surface-50 dark:bg-surface-800/40 border-l-2 border-primary-500 text-xs">
+                      <div className="p-3 rounded-lg glass-surface-subtle border-l-2 border-[var(--text-primary)] text-xs">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-surface-500 block mb-1">
                           Verbatim Candidate Evidence
                         </span>
@@ -668,11 +688,11 @@ export default function EvaluationReportPage() {
 
                     {/* Reference Answer */}
                     {q.suggestedReferenceAnswer && (
-                      <div className="p-3 rounded-lg bg-primary-50 dark:bg-primary-950/20 border border-primary-200 dark:border-primary-800 text-xs">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400 block mb-1">
+                      <div className="p-3 rounded-lg glass-surface-subtle text-xs">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-primary)] block mb-1">
                           Benchmark Reference Answer
                         </span>
-                        <p className="text-surface-700 dark:text-surface-300 leading-relaxed font-sans">
+                        <p className="text-[var(--text-secondary)] leading-relaxed font-sans">
                           {q.suggestedReferenceAnswer}
                         </p>
                       </div>
@@ -688,50 +708,243 @@ export default function EvaluationReportPage() {
   }
 
   // ----------------------------------------------------
+  // DETAIL VIEW: EXPERT INTERVIEWER SCORECARD (?type=expert)
+  // ----------------------------------------------------
+  if (activeExpertId) {
+    if (loading) {
+      return (
+        <div className="min-h-[60vh] flex flex-col items-center justify-center space-y-4">
+          <div className="w-10 h-10 border-4 border-[var(--accent-primary)] border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm text-[var(--text-secondary)]">Loading expert interviewer scorecard...</p>
+        </div>
+      );
+    }
+
+    const expEval = expertReport?.evaluation;
+    const expDual = expertReport?.dualScorecard;
+
+    if (!expEval) {
+      return (
+        <div className="max-w-2xl mx-auto p-12 text-center space-y-4">
+          <HiOutlineExclamationCircle className="w-12 h-12 text-red-500 mx-auto" />
+          <h2 className="text-xl font-bold text-[var(--text-primary)]">Expert Scorecard Not Found</h2>
+          <p className="text-xs text-[var(--text-secondary)]">
+            The requested expert interviewer scorecard is unavailable or has not been published yet.
+          </p>
+          <div className="flex justify-center gap-3">
+            <Button variant="outline" onClick={() => navigate('/reports')}>All Reports</Button>
+            <Button variant="primary" onClick={() => navigate('/interviewers')}>Back to Interviewers</Button>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6 pb-16">
+        <PageHeader
+          title={`${expEval.interviewType || 'Expert'} Interview Scorecard`}
+          subtitle={`Conducted ${expEval.scheduledDate ? `on ${expEval.scheduledDate}` : 'live'}${expEval.durationMinutes ? ` • ${expEval.durationMinutes} mins` : ''}`}
+          badge="Human Expert Evaluation"
+          actions={
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={() => navigate('/reports')}>
+                <HiOutlineArrowLeft className="w-4 h-4 mr-1.5" /> All Reports
+              </Button>
+              <Button variant="primary" size="sm" onClick={() => navigate('/interviewers')}>
+                Book Another Session
+              </Button>
+            </div>
+          }
+        />
+
+        {/* Participant Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Card>
+            <CardContent className="p-4 flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-full bg-[var(--bg-subtle)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-primary)] shrink-0">
+                <HiOutlineUser className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Candidate</p>
+                <p className="text-sm font-bold text-[var(--text-primary)]">{expEval.candidate?.name || 'Candidate'}</p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-4 flex items-center justify-between gap-3.5">
+              <div className="flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-full bg-[var(--accent-subtle)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+                  <HiOutlineBriefcase className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Expert Interviewer</p>
+                  <p className="text-sm font-bold text-[var(--text-primary)]">{expEval.interviewer?.name || 'Expert Interviewer'}</p>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    {[expEval.interviewer?.designation, expEval.interviewer?.company].filter(Boolean).join(' • ') || 'Verified Mentor'}
+                  </p>
+                </div>
+              </div>
+              {getRecommendationBadge(expEval.recommendation)}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Scores Grid */}
+        <Card>
+          <CardHeader className="border-b border-[var(--border-color)] pb-4">
+            <CardTitle>Evaluation Rubric Breakdown</CardTitle>
+            <CardDescription>Scores out of 10.0 awarded by your human interviewer</CardDescription>
+          </CardHeader>
+          <CardContent className="p-5 space-y-6">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              {[
+                ['Overall', expEval.overallScore],
+                ['Technical', expEval.technicalScore],
+                ['Problem Solving', expEval.problemSolvingScore],
+                ['Communication', expEval.communicationScore],
+                ['Confidence', expEval.confidenceScore],
+              ].map(([label, score]) => (
+                <div key={label} className="p-3.5 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-color)] text-center">
+                  <p className="text-[11px] font-semibold uppercase text-[var(--text-muted)]">{label}</p>
+                  <p className={`text-2xl font-bold mt-1 ${getScoreColor(Number(score || 0))}`}>
+                    {Number(score || 0).toFixed(1)}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {Array.isArray(expEval.strengths) && expEval.strengths.length > 0 && (
+                <div className="p-4 rounded-lg bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 space-y-2">
+                  <p className="text-xs font-bold uppercase text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                    <HiOutlineCheckCircle className="w-4 h-4" /> Observed Strengths
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {expEval.strengths.map((s, idx) => (
+                      <span key={`${s}-${idx}`} className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200 text-xs font-medium">
+                        {s}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {Array.isArray(expEval.growthAreas) && expEval.growthAreas.length > 0 && (
+                <div className="p-4 rounded-lg bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/60 space-y-2">
+                  <p className="text-xs font-bold uppercase text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                    <HiOutlineExclamationCircle className="w-4 h-4" /> Areas for Growth
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {expEval.growthAreas.map((g, idx) => (
+                      <span key={`${g}-${idx}`} className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 text-xs font-medium">
+                        {g}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {expEval.detailedFeedback && (
+              <div className="p-4 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-color)] space-y-1.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Detailed Mentor Feedback</p>
+                <p className="text-sm text-[var(--text-primary)] whitespace-pre-line leading-relaxed">
+                  {expEval.detailedFeedback}
+                </p>
+              </div>
+            )}
+
+            {Array.isArray(expEval.recommendedTopics) && expEval.recommendedTopics.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Recommended Study Topics</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {expEval.recommendedTopics.map((topic, idx) => (
+                    <span key={`${topic}-${idx}`} className="px-2.5 py-1 rounded bg-[var(--bg-subtle)] border border-[var(--border-color)] text-xs font-medium text-[var(--text-primary)]">
+                      {topic}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Dual Scorecard Alignment Summary if present */}
+        {expertReport?.hasDualScorecard && expDual && (
+          <Card>
+            <CardHeader className="border-b border-[var(--border-color)] pb-3">
+              <CardTitle>AI + Human Dual Perspective Synthesis</CardTitle>
+              <CardDescription>Alignment analysis between your AI mock session and human interviewer rubric</CardDescription>
+            </CardHeader>
+            <CardContent className="p-5 space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
+                <div className="p-3 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-color)]">
+                  <span className="text-xs text-[var(--text-muted)] block">AI Score</span>
+                  <span className="text-xl font-bold text-[var(--accent-primary)]">{expDual.overallComparison?.aiOverallScore}/10</span>
+                </div>
+                <div className="p-3 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-color)]">
+                  <span className="text-xs text-[var(--text-muted)] block">Human Expert Score</span>
+                  <span className="text-xl font-bold text-emerald-600">{expDual.overallComparison?.humanOverallScore}/10</span>
+                </div>
+                <div className="p-3 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-color)]">
+                  <span className="text-xs text-[var(--text-muted)] block">Alignment</span>
+                  <span className="text-sm font-bold text-[var(--text-primary)] uppercase mt-1 block">
+                    {expDual.overallComparison?.agreementLevel?.replace('_', ' ') || 'Synthesized'}
+                  </span>
+                </div>
+              </div>
+              {expDual.synthesizedSummary && (
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{expDual.synthesizedSummary}</p>
+              )}
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    );
+  }
+
+  // ----------------------------------------------------
   // LIST VIEW: ALL MY EVALUATIONS (WHEN NO ID SPECIFIED)
   // ----------------------------------------------------
   if (!activeRequestId && !activeAiId) {
     return (
-      <div className="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6 animate-fade-in pb-16">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-surface-200 dark:border-surface-800 pb-5">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-surface-900 dark:text-white tracking-tight">
-              Interview Evaluation Reports
-            </h1>
-            <p className="text-sm text-surface-500 mt-1">
-              Review comprehensive scorecards, rubrics, and feedback across AI mocks and live interviews.
-            </p>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => navigate('/dashboard')}>
-            <HiOutlineArrowLeft className="w-4 h-4 mr-2" /> Back to Dashboard
-          </Button>
-        </div>
+      <div className="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6 pb-16">
+        <PageHeader
+          title="Interview Evaluation Reports"
+          subtitle="Review comprehensive scorecards, rubrics, and feedback across AI mocks and live interviews."
+          actions={
+            <Button variant="outline" size="sm" onClick={() => navigate('/dashboard')}>
+              <HiOutlineArrowLeft className="w-4 h-4 mr-2" /> Back to Dashboard
+            </Button>
+          }
+        />
 
         {/* Tab Switcher */}
-        <div className="flex border-b border-surface-200 dark:border-surface-800 gap-6">
+        <div className="flex border-b border-[var(--border-color)] gap-6">
           <button
             onClick={() => setActiveTab('ai')}
-            className={`pb-3 text-sm font-bold transition-colors border-b-2 flex items-center gap-2 ${
+            className={`pb-3 text-sm font-semibold transition-colors border-b-2 flex items-center gap-2 ${
               activeTab === 'ai'
-                ? 'border-primary-600 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-surface-500 hover:text-surface-700 dark:hover:text-surface-300'
+                ? 'border-[var(--accent-primary)] text-[var(--accent-primary)]'
+                : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
             <span>AI Mock Interviews</span>
-            <span className="px-2 py-0.5 rounded-full text-xs bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-400 font-mono">
+            <span className="px-2 py-0.5 rounded text-xs bg-[var(--bg-subtle)] text-[var(--text-secondary)] font-mono border border-[var(--border-color)]">
               {aiInterviews.length}
             </span>
           </button>
           <button
             onClick={() => setActiveTab('recruiter')}
-            className={`pb-3 text-sm font-bold transition-colors border-b-2 flex items-center gap-2 ${
+            className={`pb-3 text-sm font-semibold transition-colors border-b-2 flex items-center gap-2 ${
               activeTab === 'recruiter'
-                ? 'border-primary-600 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-surface-500 hover:text-surface-700 dark:hover:text-surface-300'
+                ? 'border-[var(--accent-primary)] text-[var(--accent-primary)]'
+                : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
             <span>Live Recruiter Interviews</span>
-            <span className="px-2 py-0.5 rounded-full text-xs bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-400 font-mono">
+            <span className="px-2 py-0.5 rounded text-xs bg-[var(--bg-subtle)] text-[var(--text-secondary)] font-mono border border-[var(--border-color)]">
               {pastEvaluations.length}
             </span>
           </button>
@@ -830,7 +1043,7 @@ export default function EvaluationReportPage() {
                       {getRecommendationBadge(item.recommendation)}
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 p-3 rounded-xl bg-surface-50 dark:bg-surface-800 text-center">
+                    <div className="grid grid-cols-3 gap-2 p-3 rounded-xl glass-surface-subtle text-center">
                       <div>
                         <p className="text-[10px] text-surface-500 font-semibold uppercase">Tech</p>
                         <p className="text-sm font-bold text-primary-600">{item.technicalScore}/10</p>
@@ -919,7 +1132,7 @@ export default function EvaluationReportPage() {
         {/* Candidate Card */}
         <Card>
           <CardContent className="p-4 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-full bg-primary-100 dark:bg-primary-950/60 flex items-center justify-center text-primary-600 font-bold shrink-0">
+            <div className="w-12 h-12 rounded-full glass-surface-subtle flex items-center justify-center text-[var(--text-primary)] font-bold shrink-0">
               <HiOutlineUser className="w-6 h-6" />
             </div>
             <div>
@@ -958,7 +1171,7 @@ export default function EvaluationReportPage() {
       {/* -------------------------------------------------- */}
       {evaluation ? (
         <div className="space-y-6">
-          <Card className="glass-card-strong">
+          <Card className="glass-surface-strong border-[var(--glass-border-strong)]">
             <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-surface-200 dark:border-surface-800 pb-4">
               <div>
                 <CardTitle className="text-lg">Recruiter Performance Evaluation</CardTitle>
@@ -1110,7 +1323,7 @@ export default function EvaluationReportPage() {
                       className={`p-3 rounded-xl border text-xs font-bold transition-all ${
                         recommendation === rec.id
                           ? `${rec.color} glass-surface-strong shadow-sm ring-2 ring-[var(--btn-primary-bg)]`
-                          : 'border-surface-200 dark:border-surface-700 text-surface-500 hover:bg-surface-50 dark:hover:bg-surface-800'
+                          : 'border-[var(--glass-border)] text-[var(--text-secondary)] hover:bg-[var(--glass-hover)]'
                       }`}
                     >
                       {rec.label}
@@ -1192,7 +1405,7 @@ export default function EvaluationReportPage() {
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-3 gap-3 p-3 rounded-xl bg-surface-50 dark:bg-surface-800/60 text-center text-xs">
+            <div className="grid grid-cols-3 gap-3 p-3 rounded-xl glass-surface-subtle text-center text-xs">
               <div>
                 <span className="text-surface-500 font-medium">Punctuality:</span>{' '}
                 <strong className="text-surface-900 dark:text-white">{review.punctualityRating}/5</strong>

@@ -1,255 +1,286 @@
 import { useState } from 'react';
 import {
+  LayoutDashboard,
   MessageSquareText,
   FileCheck2,
   BarChart3,
-  Sparkles,
   CheckCircle2,
   AlertTriangle,
   Clock,
   Quote,
-  ArrowRight,
   Mic,
+  Target,
 } from 'lucide-react';
-import Reveal from './Reveal';
 
 const SHOWCASE_TABS = [
   {
+    id: 'dashboard',
+    label: 'Student Dashboard',
+    route: '/candidate/dashboard',
+    icon: LayoutDashboard,
+    caption:
+      'Unified candidate workspace displaying onboarding profile context, interview launchers, resume ATS status, and recent reports.',
+  },
+  {
     id: 'interview',
-    label: 'Interview Interface Preview',
-    shortLabel: 'Interview Interface',
+    label: 'AI Interview Workspace',
+    route: '/interview',
     icon: MessageSquareText,
     caption:
-      'Focused practice interface displaying prompt metadata, structured answering flow, and adaptive follow-up logic.',
+      'Focused practice interface with role-tuned prompts, text or voice response input, and adaptive follow-up logic.',
   },
   {
     id: 'resume',
-    label: 'Resume Analysis Preview',
-    shortLabel: 'Resume Analysis',
+    label: 'Resume Analysis Results',
+    route: '/resume',
     icon: FileCheck2,
     caption:
-      'ATS screening, keyword alignment against a pasted job description, and one-click custom mock question launch.',
+      'ATS analysis, skill extraction, job description keyword matching, and reviewed synchronization back to your profile.',
   },
   {
     id: 'report',
-    label: 'Performance Report Preview',
-    shortLabel: 'Performance Report',
+    label: 'Interview Performance Reports',
+    route: '/reports',
     icon: BarChart3,
     caption:
-      'Transparent multi-criterion rubric scorecard with quoted candidate answer evidence and targeted growth priorities.',
+      'Weighted 0–10 rubric scorecard citing answer evidence, key strengths, missing concepts, and next focus drills.',
   },
 ];
 
 /**
- * Product Showcase Section (#product)
- * Displays three polished interactive UI mockups reflecting MaVi's actual modules.
+ * Section 7: Platform Preview (#preview)
+ * Interactive interface previews mirroring real MaVi modules in the ERP visual system.
  */
 export default function ProductShowcaseSection() {
-  const [activeTab, setActiveTab] = useState('interview');
+  const [activeTab, setActiveTab] = useState('dashboard');
   const activeConfig = SHOWCASE_TABS.find((t) => t.id === activeTab) || SHOWCASE_TABS[0];
 
   return (
-    <section id="product" className="scroll-mt-20 py-20 lg:py-24 bg-[var(--bg-primary)] border-b border-[var(--glass-border)]">
+    <section id="preview" className="scroll-mt-16 py-14 lg:py-16 bg-[var(--surface-card)] border-b border-[var(--border-color)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <Reveal>
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
-            <div className="max-w-2xl">
-              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider glass-surface-strong text-[var(--text-primary)] mb-4">
-                Product Showcase
-              </span>
-              <h2 className="font-display text-3xl sm:text-4xl font-bold text-[var(--text-primary)] tracking-tight">
-                Designed Around Real Workflows, Not Cluttered Dashboards
-              </h2>
-              <p className="mt-3.5 text-base text-[var(--text-secondary)] leading-relaxed">
-                Explore illustrative previews of MaVi’s interview runner, resume intelligence workspace, and rubric-backed performance reporting.
-              </p>
-            </div>
-
-            {/* Interactive Tab Controls */}
-            <div
-              role="tablist"
-              aria-label="Product showcase views"
-              className="flex flex-wrap gap-1.5 p-1.5 rounded-xl glass-surface self-start lg:self-auto"
-            >
-              {SHOWCASE_TABS.map((tab) => {
-                const Icon = tab.icon;
-                const isActive = tab.id === activeTab;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all duration-150 ${
-                      isActive
-                        ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-2xs'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    <span>{tab.shortLabel}</span>
-                  </button>
-                );
-              })}
-            </div>
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-8">
+          <div className="max-w-2xl">
+            <span className="badge-primary mb-2.5">Platform Preview</span>
+            <h2 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight">
+              Explore the Mavi-AI Experience
+            </h2>
+            <p className="mt-2 text-sm text-[var(--text-secondary)] leading-relaxed">
+              Switch through interactive previews of the Student Dashboard, AI Interview Workspace, Resume Analysis Results, and Performance Reports.
+            </p>
           </div>
-        </Reveal>
 
-        {/* Main Showcase Browser Frame */}
-        <Reveal delay={0.05}>
-          <div className="rounded-2xl glass-surface-strong p-3 sm:p-4">
-            <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--bg-elevated)]/90 backdrop-blur-md overflow-hidden">
-              {/* Top App Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3 bg-[var(--glass-surface)] border-b border-[var(--glass-border)]">
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-1.5" aria-hidden="true">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[var(--glass-border-strong)]" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-[var(--glass-border-strong)]" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-[var(--glass-border-strong)]" />
-                  </div>
-                  <span className="text-xs font-semibold text-[var(--text-primary)]">
-                    {activeConfig.label}
-                  </span>
-                </div>
+          {/* 4 Module Switcher Tabs */}
+          <div
+            role="tablist"
+            aria-label="Platform preview views"
+            className="flex flex-wrap gap-1 p-1 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-color)] self-start lg:self-auto"
+          >
+            {SHOWCASE_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = tab.id === activeTab;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+                    isActive
+                      ? 'bg-[var(--btn-primary-bg)] text-white'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Browser Frame Container */}
+        <div className="rounded-lg erp-panel-elevated p-2 sm:p-3">
+          <div className="rounded-md border border-[var(--border-color)] bg-[var(--bg-canvas)] overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-[var(--surface-card)] border-b border-[var(--border-color)]">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-[var(--text-primary)]">
+                  {activeConfig.label}
+                </span>
                 <span className="text-[11px] font-mono text-[var(--text-muted)]">
-                  Illustrative interface preview · Non-live sample view
+                  {activeConfig.route}
                 </span>
               </div>
-
-              {/* Active Mockup Body */}
-              <div className="p-5 sm:p-8">
-                {activeTab === 'interview' && <InterviewPreviewPanel />}
-                {activeTab === 'resume' && <ResumePreviewPanel />}
-                {activeTab === 'report' && <ReportPreviewPanel />}
-              </div>
+              <span className="badge-neutral text-[11px]">
+                Sample Interface Preview
+              </span>
             </div>
 
-            <p className="mt-3 px-2 text-xs text-[var(--text-muted)]">{activeConfig.caption}</p>
+            <div className="p-4 sm:p-6">
+              {activeTab === 'dashboard' && <DashboardPreviewPanel />}
+              {activeTab === 'interview' && <InterviewPreviewPanel />}
+              {activeTab === 'resume' && <ResumePreviewPanel />}
+              {activeTab === 'report' && <ReportPreviewPanel />}
+            </div>
           </div>
-        </Reveal>
 
-        {/* Secondary Mini Switcher Strip for Quick Scannability */}
-        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-          {SHOWCASE_TABS.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = tab.id === activeTab;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`text-left rounded-xl border p-4 transition-all duration-150 ${
-                  isActive
-                    ? 'glass-surface-strong border-[var(--glass-border-strong)] shadow-2xs'
-                    : 'glass-card hover:border-[var(--glass-border-strong)]'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <div
-                      className={`w-8 h-8 rounded-lg flex items-center justify-center border ${
-                        isActive
-                          ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent'
-                          : 'bg-[var(--glass-surface-strong)] text-[var(--text-primary)] border-[var(--glass-border)]'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <span className="text-sm font-bold text-[var(--text-primary)]">{tab.label}</span>
-                  </div>
-                  <ArrowRight
-                    className={`w-4 h-4 transition-transform ${
-                      isActive ? 'text-[var(--text-primary)] translate-x-0.5' : 'text-[var(--text-muted)]'
-                    }`}
-                  />
-                </div>
-                <p className="mt-2 text-xs text-[var(--text-secondary)] leading-relaxed">{tab.caption}</p>
-              </button>
-            );
-          })}
+          <p className="mt-2.5 px-1 text-xs text-[var(--text-muted)]">{activeConfig.caption}</p>
         </div>
       </div>
     </section>
   );
 }
 
+function DashboardPreviewPanel() {
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="erp-card p-4">
+          <p className="text-xs font-medium text-[var(--text-muted)]">Career Direction</p>
+          <p className="text-sm font-semibold text-[var(--text-primary)] mt-1">
+            Technical Track · Mid-Level
+          </p>
+          <p className="text-xs text-[var(--text-secondary)] mt-1">
+            Target Role configured via onboarding
+          </p>
+        </div>
+        <div className="erp-card p-4">
+          <p className="text-xs font-medium text-[var(--text-muted)]">Practice Activity</p>
+          <p className="text-sm font-semibold text-[var(--text-primary)] mt-1">
+            Session History &amp; Score Trend
+          </p>
+          <p className="text-xs text-[var(--text-secondary)] mt-1">
+            Logged live after each completed interview
+          </p>
+        </div>
+        <div className="erp-card p-4">
+          <p className="text-xs font-medium text-[var(--text-muted)]">Resume Readiness</p>
+          <p className="text-sm font-semibold text-[var(--text-primary)] mt-1">
+            ATS &amp; Skill Gap Diagnostics
+          </p>
+          <p className="text-xs text-[var(--text-secondary)] mt-1">
+            Synced safely from uploaded versions
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="erp-card p-4 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-[var(--text-primary)]">
+              Recommended Interview Launchers
+            </span>
+            <span className="badge-primary text-[10px]">Role-Aware</span>
+          </div>
+          <div className="space-y-2 text-xs">
+            <div className="p-2.5 rounded-md bg-[var(--surface-subtle)] border border-[var(--border-color)] flex items-center justify-between">
+              <span className="font-medium text-[var(--text-primary)]">AI Technical Interview Session</span>
+              <span className="font-mono text-[var(--accent-primary)]">Launch →</span>
+            </div>
+            <div className="p-2.5 rounded-md bg-[var(--surface-subtle)] border border-[var(--border-color)] flex items-center justify-between">
+              <span className="font-medium text-[var(--text-primary)]">HR Behavioral STAR Round</span>
+              <span className="font-mono text-[var(--accent-primary)]">Launch →</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="erp-card p-4 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+              <Target className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <span>Skill Intelligence Overview</span>
+            </span>
+            <span className="badge-neutral text-[10px]">Target Aligned</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center text-xs">
+            <div className="p-2.5 rounded-md bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40">
+              <span className="block font-semibold text-emerald-700 dark:text-emerald-300">Met</span>
+              <span className="text-[11px] text-[var(--text-secondary)]">Verified</span>
+            </div>
+            <div className="p-2.5 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40">
+              <span className="block font-semibold text-amber-700 dark:text-amber-300">Partial</span>
+              <span className="text-[11px] text-[var(--text-secondary)]">Developing</span>
+            </div>
+            <div className="p-2.5 rounded-md bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/40">
+              <span className="block font-semibold text-rose-700 dark:text-rose-300">Gap</span>
+              <span className="text-[11px] text-[var(--text-secondary)]">Focus Next</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function InterviewPreviewPanel() {
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      {/* Main Question & Answer Workspace */}
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
       <div className="lg:col-span-8 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--glass-border)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-color)]">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]">
+            <span className="px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-[var(--btn-primary-bg)] text-white">
               Question 2 of 5
             </span>
-            <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border)]">
-              System Architecture & Reliability
-            </span>
-            <span className="px-2.5 py-1 rounded-md text-xs font-medium bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25">
-              Intermediate
-            </span>
+            <span className="badge-neutral">System Architecture &amp; Reliability</span>
+            <span className="badge-warning">Intermediate</span>
           </div>
           <span className="inline-flex items-center gap-1.5 text-xs font-mono text-[var(--text-muted)]">
             <Clock className="w-3.5 h-3.5" />
-            <span>Est. 2 min</span>
+            <span>Timed Prompt</span>
           </span>
         </div>
 
-        <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--glass-surface-subtle)] p-5">
+        <div className="erp-card p-5">
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
             Active Prompt
           </p>
-          <p className="text-base sm:text-lg font-semibold text-[var(--text-primary)] leading-relaxed">
+          <p className="text-sm sm:text-base font-semibold text-[var(--text-primary)] leading-relaxed">
             How would you design an idempotent API endpoint for submitting critical interview answers so concurrent retries never duplicate responses or skip questions?
           </p>
         </div>
 
-        <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--glass-surface)] p-4 space-y-3">
+        <div className="erp-card p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[var(--text-secondary)]">Candidate Response Draft</span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-[var(--glass-surface-strong)] text-[var(--text-primary)] border border-[var(--glass-border)]">
-              <Mic className="w-3.5 h-3.5 text-[var(--text-primary)]" />
-              <span>Text / Voice Mode Supported</span>
+            <span className="text-xs font-semibold text-[var(--text-secondary)]">Candidate Answer Input</span>
+            <span className="inline-flex items-center gap-1.5 badge-neutral text-[11px]">
+              <Mic className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <span>Text &amp; Speech Input</span>
             </span>
           </div>
-          <div className="rounded-lg bg-[var(--glass-surface-subtle)] border border-[var(--glass-border)] p-3.5 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+          <div className="rounded-md bg-[var(--surface-subtle)] border border-[var(--border-color)] p-3.5 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
             Pair an atomic conditional update on the interview progress pointer with a unique compound database index on (interviewId, questionNumber), guarded by a leased operation lock...
           </div>
           <div className="flex items-center justify-between pt-1">
             <span className="text-[11px] text-[var(--text-muted)]">
-              Atomic submission lock & schema validation active
+              Role-calibrated follow-up logic enabled
             </span>
-            <span className="px-3.5 py-1.5 rounded-lg bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] text-xs font-semibold">
-              Submit & Evaluate Answer
+            <span className="px-3.5 py-1.5 rounded-md bg-[var(--btn-primary-bg)] text-white text-xs font-semibold">
+              Submit Answer
             </span>
           </div>
         </div>
       </div>
 
-      {/* Right Adaptive Engine Context */}
-      <div className="lg:col-span-4 space-y-4">
-        <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--glass-surface-subtle)] p-4 space-y-3">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
-            <Sparkles className="w-4 h-4 text-[var(--text-primary)]" />
-            <span>Adaptive Flow Logic</span>
-          </div>
+      <div className="lg:col-span-4">
+        <div className="erp-card p-4 space-y-3 h-full">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
+            Adaptive Flow States
+          </p>
           <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-            After evaluating your response, MaVi selects the next step based on rubric evidence:
+            After grading each response, MaVi adapts the conversation path:
           </p>
           <div className="space-y-2 text-xs">
-            <div className="p-2.5 rounded-lg bg-[var(--glass-surface-strong)] border border-[var(--glass-border)]">
+            <div className="p-2.5 rounded-md bg-[var(--surface-subtle)] border border-[var(--border-color)]">
               <p className="font-semibold text-[var(--text-primary)]">Probe Edge Cases</p>
-              <p className="text-[var(--text-muted)] mt-0.5">Triggered when core logic holds but failure recovery is brief.</p>
+              <p className="text-[var(--text-muted)] mt-0.5">Follows up when core logic is sound but failure handling is brief.</p>
             </div>
-            <div className="p-2.5 rounded-lg bg-[var(--glass-surface-strong)] border border-[var(--glass-border)]">
+            <div className="p-2.5 rounded-md bg-[var(--surface-subtle)] border border-[var(--border-color)]">
               <p className="font-semibold text-[var(--text-primary)]">Scaffold Foundation</p>
-              <p className="text-[var(--text-muted)] mt-0.5">Steps back cleanly if key concepts are missing.</p>
+              <p className="text-[var(--text-muted)] mt-0.5">Clarifies conceptual gaps before increasing complexity.</p>
             </div>
-            <div className="p-2.5 rounded-lg bg-[var(--glass-surface-strong)] border border-[var(--glass-border)]">
-              <p className="font-semibold text-[var(--text-primary)]">Advance Competency</p>
-              <p className="text-[var(--text-muted)] mt-0.5">Moves immediately to the next domain topic when mastered.</p>
+            <div className="p-2.5 rounded-md bg-[var(--surface-subtle)] border border-[var(--border-color)]">
+              <p className="font-semibold text-[var(--text-primary)]">Advance Topic</p>
+              <p className="text-[var(--text-muted)] mt-0.5">Transitions cleanly to the next competency area.</p>
             </div>
           </div>
         </div>
@@ -260,57 +291,54 @@ function InterviewPreviewPanel() {
 
 function ResumePreviewPanel() {
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
       <div className="lg:col-span-7 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--glass-border)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-color)]">
           <div>
-            <p className="text-sm font-bold text-[var(--text-primary)]">
-              Resume Screening & Job Description Matcher
+            <p className="text-sm font-semibold text-[var(--text-primary)]">
+              Resume Screening &amp; Job Description Matcher
             </p>
             <p className="text-xs text-[var(--text-muted)]">
-              Target Role Benchmark: Backend Software Engineer
+              Sample Target Benchmark: Backend Software Engineer
             </p>
           </div>
-          <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
-            PDF & DOCX Supported
-          </span>
+          <span className="badge-success">PDF &amp; DOCX Supported</span>
         </div>
 
-        {/* Extracted & Gap Skill Classification */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+          <div className="rounded-md border border-emerald-200 dark:border-emerald-800/50 bg-emerald-50 dark:bg-emerald-950/30 p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
               Matched Skills
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {['Node.js', 'REST APIs', 'SQL', 'Express'].map((s) => (
-                <span key={s} className="px-2 py-0.5 rounded bg-[var(--glass-surface-strong)] text-[11px] font-medium text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                <span key={s} className="px-2 py-0.5 rounded bg-[var(--surface-card)] text-[11px] font-medium text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50">
                   {s}
                 </span>
               ))}
             </div>
           </div>
 
-          <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3.5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+          <div className="rounded-md border border-amber-200 dark:border-amber-800/50 bg-amber-50 dark:bg-amber-950/30 p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">
               Needs Depth
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {['Redis Caching', 'Distributed Locks'].map((s) => (
-                <span key={s} className="px-2 py-0.5 rounded bg-[var(--glass-surface-strong)] text-[11px] font-medium text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                <span key={s} className="px-2 py-0.5 rounded bg-[var(--surface-card)] text-[11px] font-medium text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/50">
                   {s}
                 </span>
               ))}
             </div>
           </div>
 
-          <div className="rounded-xl border border-rose-500/25 bg-rose-500/10 p-3.5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300">
+          <div className="rounded-md border border-rose-200 dark:border-rose-800/50 bg-rose-50 dark:bg-rose-950/30 p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-300">
               Critical Gaps
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {['Container CI/CD', 'Observability'].map((s) => (
-                <span key={s} className="px-2 py-0.5 rounded bg-[var(--glass-surface-strong)] text-[11px] font-medium text-rose-700 dark:text-rose-300 border border-rose-500/25">
+                <span key={s} className="px-2 py-0.5 rounded bg-[var(--surface-card)] text-[11px] font-medium text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/50">
                   {s}
                 </span>
               ))}
@@ -318,41 +346,39 @@ function ResumePreviewPanel() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--glass-surface-subtle)] p-4 space-y-2">
-          <p className="text-xs font-bold text-[var(--text-primary)]">
-            Actionable Resume Diagnostics
+        <div className="erp-card p-4 space-y-2">
+          <p className="text-xs font-semibold text-[var(--text-primary)]">
+            Resume Structure &amp; Relevance Feedback
           </p>
           <ul className="space-y-1.5 text-xs text-[var(--text-secondary)]">
             <li className="flex items-start gap-2">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-              <span>Quantify system throughput or latency impact across project bullet points.</span>
+              <span>Quantify system throughput or latency impact across project bullets.</span>
             </li>
             <li className="flex items-start gap-2">
               <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-              <span>Surface observability tooling and CI deployment ownership near top experience entries.</span>
+              <span>Highlight missing deployment or observability terms matched from your target JD.</span>
             </li>
           </ul>
         </div>
       </div>
 
-      {/* Right Column: Resume-to-Interview Bridge */}
-      <div className="lg:col-span-5 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-surface-subtle)] p-5 flex flex-col justify-between space-y-4">
+      <div className="lg:col-span-5 erp-card p-5 flex flex-col justify-between space-y-4">
         <div className="space-y-3">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
-            <Sparkles className="w-4 h-4 text-[var(--text-primary)]" />
-            <span>Resume-Tailored Mock Launch</span>
+          <span className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
+            Resume-Grounded Practice Prompt
           </span>
           <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-            Turn any parsed resume project or missing JD keyword directly into an interview prompt:
+            Launch targeted questions directly from parsed projects or sync reviewed skills safely to your profile:
           </p>
-          <div className="rounded-lg bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] p-3.5 text-xs text-[var(--text-primary)] leading-relaxed">
-            “Your resume highlights API concurrency work. Walk through how you validated lock timeouts and prevented race conditions in production.”
+          <div className="rounded-md bg-[var(--surface-subtle)] border border-[var(--border-color)] p-3.5 text-xs text-[var(--text-primary)] leading-relaxed">
+            “Your resume highlights API concurrency work. Walk through how you validated lock timeouts and prevented duplicate state transitions.”
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-3 border-t border-[var(--glass-border)] text-xs">
-          <span className="text-[var(--text-muted)]">Version history tracked automatically</span>
-          <span className="font-semibold text-[var(--text-primary)]">Practice Prompt →</span>
+        <div className="flex items-center justify-between pt-3 border-t border-[var(--border-color)] text-xs">
+          <span className="text-[var(--text-muted)]">Personal contact fields remain protected</span>
+          <span className="font-semibold text-[var(--accent-primary)]">Review &amp; Sync →</span>
         </div>
       </div>
     </div>
@@ -369,35 +395,33 @@ function ReportPreviewPanel() {
   ];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
       <div className="lg:col-span-7 space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--glass-border)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-color)]">
           <div>
-            <p className="text-sm font-bold text-[var(--text-primary)]">
+            <p className="text-sm font-semibold text-[var(--text-primary)]">
               Dimensioned Evaluation Scorecard
             </p>
             <p className="text-xs text-[var(--text-muted)]">
-              Illustrative breakdown using Technical Competence fixed weights
+              Sample weighted criteria structure (Technical Competence rubric)
             </p>
           </div>
-          <span className="px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]">
-            Rubric Scale: 0–10
-          </span>
+          <span className="badge-primary font-mono">0–10 Scale</span>
         </div>
 
         <div className="space-y-3">
           {sampleDimensions.map((dim) => (
             <div key={dim.label} className="space-y-1">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-[var(--text-primary)]">
+                <span className="font-medium text-[var(--text-primary)]">
                   {dim.label}{' '}
-                  <span className="font-mono text-[var(--text-muted)] font-normal">({dim.weight})</span>
+                  <span className="font-mono text-[var(--text-muted)]">({dim.weight})</span>
                 </span>
-                <span className="font-mono font-bold text-[var(--text-primary)]">{dim.score}</span>
+                <span className="font-mono font-semibold text-[var(--text-primary)]">{dim.score}</span>
               </div>
-              <div className="h-2 rounded-full bg-[var(--glass-surface-strong)] overflow-hidden border border-[var(--glass-border)]">
+              <div className="h-2 rounded-full bg-[var(--surface-subtle)] overflow-hidden border border-[var(--border-color)]">
                 <div
-                  className="h-full rounded-full bg-[var(--btn-primary-bg)]"
+                  className="h-full rounded-full bg-[var(--accent-primary)]"
                   style={{ width: dim.width }}
                 />
               </div>
@@ -406,27 +430,24 @@ function ReportPreviewPanel() {
         </div>
       </div>
 
-      {/* Right Column: Verifiable Evidence Citations */}
-      <div className="lg:col-span-5 space-y-3.5">
-        <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--glass-surface-subtle)] p-4 space-y-3">
+      <div className="lg:col-span-5">
+        <div className="erp-card p-4 space-y-3 h-full">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
-              <Quote className="w-3.5 h-3.5 text-[var(--text-primary)]" />
-              <span>Evidence Citation Guard</span>
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+              <Quote className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <span>Evidence-Grounded Feedback</span>
             </span>
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
-              Verbatim Verified
-            </span>
+            <span className="badge-success text-[10px]">Sample Excerpt</span>
           </div>
 
-          <blockquote className="rounded-lg bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] p-3 text-xs text-[var(--text-secondary)] italic leading-relaxed">
+          <blockquote className="rounded-md bg-[var(--surface-subtle)] border border-[var(--border-color)] p-3 text-xs text-[var(--text-secondary)] italic leading-relaxed">
             “...unique compound database index on (interviewId, questionNumber), guarded by a leased operation lock...”
           </blockquote>
 
-          <div className="text-xs text-[var(--text-secondary)] space-y-1.5 pt-1">
-            <p className="font-semibold text-[var(--text-primary)]">Next Focus Drill</p>
+          <div className="text-xs text-[var(--text-secondary)] space-y-1 pt-1">
+            <p className="font-semibold text-[var(--text-primary)]">Recommended Improvement Focus</p>
             <p className="leading-relaxed">
-              Expand on lock expiry handling and stale worker fencing when a downstream request stalls past lease duration.
+              Expand on lock expiry handling and recovery paths when downstream requests exceed the lease duration.
             </p>
           </div>
         </div>

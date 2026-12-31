@@ -1,7 +1,8 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import PageHeader from '../components/layout/PageHeader';
 import { settingsAPI } from '../api';
 import { toast } from 'react-hot-toast';
 import {
@@ -22,18 +23,12 @@ import {
   LogOut,
   Trash2,
   Download,
-  RefreshCw,
   Sun,
   Moon,
   Monitor,
   CheckCircle2,
-  ChevronRight,
-  Sparkles,
   KeyRound,
   ShieldAlert,
-  Globe,
-  Clock,
-  Calendar,
 } from 'lucide-react';
 
 const SECTIONS = [
@@ -49,8 +44,8 @@ const SECTIONS = [
 export default function SettingsPage() {
   const { section = 'account' } = useParams();
   const navigate = useNavigate();
-  const { user, updateUser, logout, updatePassword, resetPassword } = useAuth();
-  const { theme, setTheme } = useTheme();
+  const { updateUser, logout, updatePassword, resetPassword } = useAuth();
+  const { theme, setTheme, density, setDensity } = useTheme();
 
   // Active section validation
   const activeSection = useMemo(() => {
@@ -128,16 +123,18 @@ export default function SettingsPage() {
   const [deleting, setDeleting] = useState(false);
 
   // Fetch settings from backend
-  const fetchSettings = async () => {
+  const fetchSettings = useCallback(async () => {
     try {
       setLoading(true);
       const res = await settingsAPI.getSettings();
       if (res?.data?.data?.settings) {
         const s = res.data.data.settings;
         setSettings(s);
-        // Sync appearance theme if present
-        if (s.appearance?.theme && s.appearance.theme !== theme) {
+        if (s.appearance?.theme) {
           setTheme(s.appearance.theme);
+        }
+        if (s.appearance?.fontSize) {
+          setDensity(s.appearance.fontSize);
         }
       }
     } catch (err) {
@@ -146,11 +143,15 @@ export default function SettingsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [setTheme, setDensity]);
 
   useEffect(() => {
-    fetchSettings();
-  }, []);
+    const init = async () => {
+      await Promise.resolve();
+      fetchSettings();
+    };
+    init();
+  }, [fetchSettings]);
 
   const handleSelectSection = (id) => {
     navigate(`/settings/${id}`);
@@ -338,36 +339,21 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-12">
-      {/* Page Title & Breadcrumb Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-surface-200 dark:border-surface-800 pb-5">
-        <div>
-          <div className="flex items-center gap-2 text-xs text-surface-500 mb-1">
-            <Link to="/dashboard" className="hover:text-[var(--text-primary)] transition-colors">
-              Dashboard
+      <div className="space-y-2">
+        <span className="text-xs font-medium text-[var(--accent-primary)]">{currentNav.label}</span>
+        <PageHeader
+          title="Account Settings Center"
+          subtitle="Manage your personal credentials, communication rules, appearance, and privacy controls."
+          actions={
+            <Link
+              to="/profile"
+              className="btn-secondary px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1.5 rounded-md"
+            >
+              <User className="w-3.5 h-3.5 text-[var(--text-primary)]" />
+              <span>View Public Profile</span>
             </Link>
-            <ChevronRight className="w-3 h-3 text-surface-400" />
-            <span className="text-[var(--text-primary)] font-medium">Settings</span>
-            <ChevronRight className="w-3 h-3 text-surface-400" />
-            <span className="text-[var(--text-primary)] font-semibold">{currentNav.label}</span>
-          </div>
-          <h1 className="text-2xl font-bold text-[var(--text-primary)] tracking-tight">
-            Account Settings Center
-          </h1>
-          <p className="text-sm text-surface-600 dark:text-surface-400 mt-0.5">
-            Manage your personal credentials, communication rules, appearance, and privacy controls.
-          </p>
-        </div>
-
-        {/* Profile Link Shortcut */}
-        <div className="flex items-center gap-2">
-          <Link
-            to="/profile"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-surface-700 dark:text-surface-300 glass-surface border border-[var(--glass-border)] rounded-xl hover:bg-surface-50 dark:hover:bg-surface-700/60 transition-colors shadow-2xs"
-          >
-            <User className="w-3.5 h-3.5 text-[var(--text-primary)]" />
-            <span>View Public Profile</span>
-          </Link>
-        </div>
+          }
+        />
       </div>
 
       {/* Main Grid: Left Settings Navigation + Right Content Panel */}
@@ -412,7 +398,7 @@ export default function SettingsPage() {
               </span>
             </div>
             <div className="mt-1">
-              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300">
+              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold glass-surface-subtle text-[var(--text-secondary)]">
                 {primaryRole}
               </span>
             </div>
@@ -427,7 +413,7 @@ export default function SettingsPage() {
           {activeSection === 'account' && (
             <div className="space-y-6 animate-in fade-in duration-200">
               {/* Account Basic Info Form */}
-              <div className="bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-xs backdrop-blur-md">
+              <div className="glass-card p-6">
                 <div className="border-b border-[var(--glass-border)] pb-4 mb-5">
                   <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
                     <User className="w-4 h-4 text-[var(--text-primary)]" />
@@ -476,7 +462,7 @@ export default function SettingsPage() {
                           type="email"
                           value={settings.account.email}
                           disabled
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/50 text-sm text-surface-500 dark:text-surface-400 cursor-not-allowed"
+                          className="input-field opacity-70 cursor-not-allowed"
                         />
                         <Mail className="w-4 h-4 text-surface-400 absolute right-3.5 top-3" />
                       </div>
@@ -522,7 +508,7 @@ export default function SettingsPage() {
               </div>
 
               {/* Account Metadata & Identity Card */}
-              <div className="bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-xs backdrop-blur-md">
+              <div className="glass-card p-6">
                 <h3 className="text-xs font-bold text-surface-500 uppercase tracking-wider mb-4">
                   Account Credentials & Metadata
                 </h3>
@@ -629,7 +615,7 @@ export default function SettingsPage() {
           {activeSection === 'security' && (
             <div className="space-y-6 animate-in fade-in duration-200">
               {/* Change Password Card */}
-              <div className="bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-xs backdrop-blur-md">
+              <div className="glass-card p-6">
                 <div className="border-b border-[var(--glass-border)] pb-4 mb-5">
                   <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
                     <KeyRound className="w-4 h-4 text-[var(--text-primary)]" />
@@ -703,7 +689,7 @@ export default function SettingsPage() {
                   <button
                     type="button"
                     onClick={handleSendPasswordReset}
-                    className="px-3.5 py-1.5 rounded-xl border border-surface-200 dark:border-surface-700 text-xs font-semibold text-surface-700 dark:text-surface-300 hover:bg-surface-50 dark:hover:bg-surface-800 transition-colors"
+                    className="glass-button px-3.5 py-1.5 text-xs font-semibold"
                   >
                     Send Reset Link
                   </button>
@@ -711,7 +697,7 @@ export default function SettingsPage() {
               </div>
 
               {/* Active Sessions & Security Guidance */}
-              <div className="bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-xs backdrop-blur-md">
+              <div className="glass-card p-6">
                 <h3 className="text-xs font-bold text-surface-500 uppercase tracking-wider mb-4">
                   Session Management & Device Activity
                 </h3>
@@ -763,7 +749,7 @@ export default function SettingsPage() {
           {/* ========================================================================= */}
           {activeSection === 'notifications' && (
             <div className="space-y-6 animate-in fade-in duration-200">
-              <div className="bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-xs backdrop-blur-md">
+              <div className="glass-card p-6">
                 <div className="border-b border-[var(--glass-border)] pb-4 mb-5">
                   <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
                     <Bell className="w-4 h-4 text-[var(--text-primary)]" />
@@ -1018,15 +1004,15 @@ export default function SettingsPage() {
           {/* SECTION 4: APPEARANCE */}
           {/* ========================================================================= */}
           {activeSection === 'appearance' && (
-            <div className="space-y-6 animate-in fade-in duration-200">
-              <div className="bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-xs backdrop-blur-md">
-                <div className="border-b border-[var(--glass-border)] pb-4 mb-5">
-                  <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                    <Palette className="w-4 h-4 text-[var(--text-primary)]" />
+            <div className="space-y-6">
+              <div className="erp-card p-6">
+                <div className="border-b border-[var(--border-color)] pb-4 mb-5">
+                  <h2 className="erp-section-title flex items-center gap-2">
+                    <Palette className="w-4 h-4 text-[var(--accent-primary)]" />
                     Appearance & Theme Settings
                   </h2>
-                  <p className="text-xs text-surface-500 mt-1">
-                    Select your preferred visual style across all dashboards, interview rooms, and evaluation reports.
+                  <p className="text-xs text-[var(--text-secondary)] mt-1">
+                    Select your preferred visual theme and interface density across dashboards, interview rooms, and reports.
                   </p>
                 </div>
 
@@ -1036,21 +1022,21 @@ export default function SettingsPage() {
                   <button
                     type="button"
                     onClick={() => handleThemeChange('light')}
-                    className={`p-4 rounded-2xl border-2 text-left transition-all ${
+                    className={`p-4 rounded-lg border text-left transition-colors ${
                       theme === 'light'
-                        ? 'glass-surface-strong border-[var(--glass-border-strong)] shadow-sm ring-1 ring-[var(--glass-border-strong)]'
-                        : 'glass-surface border-[var(--glass-border)] hover:border-[var(--glass-border-strong)]'
+                        ? 'bg-[var(--accent-subtle)] border-[var(--accent-primary)]'
+                        : 'bg-[var(--surface-card)] border-[var(--border-color)] hover:border-[var(--border-strong)]'
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center">
+                    <div className="flex items-center justify-between mb-2.5">
+                      <div className="w-8 h-8 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center">
                         <Sun className="w-4 h-4" />
                       </div>
-                      {theme === 'light' && <CheckCircle2 className="w-4 h-4 text-[var(--text-primary)]" />}
+                      {theme === 'light' && <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)]" />}
                     </div>
-                    <span className="text-xs font-bold text-[var(--text-primary)] block">Porcelain (Light)</span>
+                    <span className="text-xs font-semibold text-[var(--text-primary)] block">Light Theme</span>
                     <span className="text-[11px] text-[var(--text-secondary)] mt-1 block">
-                      Crisp alabaster frosted glass surfaces with deep charcoal ink typography.
+                      Clean white workspace cards on neutral gray canvas with royal blue accents.
                     </span>
                   </button>
 
@@ -1058,21 +1044,21 @@ export default function SettingsPage() {
                   <button
                     type="button"
                     onClick={() => handleThemeChange('dark')}
-                    className={`p-4 rounded-2xl border-2 text-left transition-all ${
+                    className={`p-4 rounded-lg border text-left transition-colors ${
                       theme === 'dark'
-                        ? 'glass-surface-strong border-[var(--glass-border-strong)] shadow-sm ring-1 ring-[var(--glass-border-strong)]'
-                        : 'glass-surface border-[var(--glass-border)] hover:border-[var(--glass-border-strong)]'
+                        ? 'bg-[var(--accent-subtle)] border-[var(--accent-primary)]'
+                        : 'bg-[var(--surface-card)] border-[var(--border-color)] hover:border-[var(--border-strong)]'
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="w-8 h-8 rounded-xl bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border)] flex items-center justify-center">
+                    <div className="flex items-center justify-between mb-2.5">
+                      <div className="w-8 h-8 rounded-md bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-color)] flex items-center justify-center">
                         <Moon className="w-4 h-4" />
                       </div>
-                      {theme === 'dark' && <CheckCircle2 className="w-4 h-4 text-[var(--text-primary)]" />}
+                      {theme === 'dark' && <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)]" />}
                     </div>
-                    <span className="text-xs font-bold text-[var(--text-primary)] block">Obsidian (Dark)</span>
+                    <span className="text-xs font-semibold text-[var(--text-primary)] block">Dark Theme</span>
                     <span className="text-[11px] text-[var(--text-secondary)] mt-1 block">
-                      Pure black obsidian backdrop with smoked translucent glass panels and silver depth.
+                      Low-glare dark slate surface hierarchy designed for comfortable extended sessions.
                     </span>
                   </button>
 
@@ -1080,59 +1066,63 @@ export default function SettingsPage() {
                   <button
                     type="button"
                     onClick={() => handleThemeChange('system')}
-                    className={`p-4 rounded-2xl border-2 text-left transition-all ${
+                    className={`p-4 rounded-lg border text-left transition-colors ${
                       theme === 'system'
-                        ? 'glass-surface-strong border-[var(--glass-border-strong)] shadow-sm ring-1 ring-[var(--glass-border-strong)]'
-                        : 'glass-surface border-[var(--glass-border)] hover:border-[var(--glass-border-strong)]'
+                        ? 'bg-[var(--accent-subtle)] border-[var(--accent-primary)]'
+                        : 'bg-[var(--surface-card)] border-[var(--border-color)] hover:border-[var(--border-strong)]'
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="w-8 h-8 rounded-xl bg-[var(--glass-hover)] text-[var(--text-secondary)] border border-[var(--glass-border)] flex items-center justify-center">
+                    <div className="flex items-center justify-between mb-2.5">
+                      <div className="w-8 h-8 rounded-md bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--border-color)] flex items-center justify-center">
                         <Monitor className="w-4 h-4" />
                       </div>
-                      {theme === 'system' && <CheckCircle2 className="w-4 h-4 text-[var(--text-primary)]" />}
+                      {theme === 'system' && <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)]" />}
                     </div>
-                    <span className="text-xs font-bold text-[var(--text-primary)] block">System Default</span>
+                    <span className="text-xs font-semibold text-[var(--text-primary)] block">System Default</span>
                     <span className="text-[11px] text-[var(--text-secondary)] mt-1 block">
-                      Automatically syncs with your operating system light / dark mode preference.
+                      Automatically syncs with your operating system light or dark preference.
                     </span>
                   </button>
                 </div>
 
                 {/* UI Density Selector */}
-                <div className="mt-8 pt-5 border-t border-surface-100 dark:border-surface-800">
-                  <h3 className="text-xs font-bold text-surface-500 uppercase tracking-wider mb-3">
+                <div className="mt-6 pt-5 border-t border-[var(--border-color)]">
+                  <h3 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-3">
                     Interface Density
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {['normal', 'compact', 'large'].map((density) => (
-                      <button
-                        key={density}
-                        type="button"
-                        onClick={() =>
-                          setSettings({
-                            ...settings,
-                            appearance: { ...settings.appearance, fontSize: density },
-                          })
-                        }
-                        className={`p-3 rounded-xl border text-left text-xs capitalize font-semibold transition-all ${
-                          settings.appearance.fontSize === density
-                            ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent'
-                            : 'bg-[var(--glass-surface)] border-[var(--glass-border)] text-[var(--text-secondary)] hover:bg-[var(--glass-hover)]'
-                        }`}
-                      >
-                        {density} Density
-                      </button>
-                    ))}
+                    {['normal', 'compact', 'large'].map((densityOption) => {
+                      const activeDensity = settings.appearance.fontSize || density || 'normal';
+                      return (
+                        <button
+                          key={densityOption}
+                          type="button"
+                          onClick={() => {
+                            setDensity(densityOption);
+                            setSettings({
+                              ...settings,
+                              appearance: { ...settings.appearance, fontSize: densityOption },
+                            });
+                          }}
+                          className={`p-3 rounded-lg border text-left text-xs capitalize font-semibold transition-colors ${
+                            activeDensity === densityOption
+                              ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent'
+                              : 'bg-[var(--surface-card)] border-[var(--border-color)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
+                          }`}
+                        >
+                          {densityOption} Density
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-3 pt-5 border-t border-surface-100 dark:border-surface-800 mt-6">
+                <div className="flex items-center justify-end gap-3 pt-5 border-t border-[var(--border-color)] mt-6">
                   <button
                     type="button"
                     onClick={() => handleSaveSettings('appearance', 'Appearance settings saved')}
                     disabled={saving}
-                    className="btn-primary px-5 py-2.5 rounded-xl text-xs font-bold"
+                    className="btn-primary px-5 py-2.5 rounded-lg text-xs font-semibold"
                   >
                     <Check className="w-4 h-4" />
                     {saving ? 'Saving...' : 'Save Appearance'}
@@ -1147,7 +1137,7 @@ export default function SettingsPage() {
           {/* ========================================================================= */}
           {activeSection === 'preferences' && (
             <div className="space-y-6 animate-in fade-in duration-200">
-              <div className="bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-xs backdrop-blur-md">
+              <div className="glass-card p-6">
                 <div className="border-b border-[var(--glass-border)] pb-4 mb-5">
                   <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
                     <Sliders className="w-4 h-4 text-[var(--text-primary)]" />
@@ -1298,7 +1288,7 @@ export default function SettingsPage() {
           {/* ========================================================================= */}
           {activeSection === 'privacy' && (
             <div className="space-y-6 animate-in fade-in duration-200">
-              <div className="bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-xs backdrop-blur-md">
+              <div className="glass-card p-6">
                 <div className="border-b border-[var(--glass-border)] pb-4 mb-5">
                   <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
                     <Eye className="w-4 h-4 text-[var(--text-primary)]" />
@@ -1447,7 +1437,7 @@ export default function SettingsPage() {
           {activeSection === 'data' && (
             <div className="space-y-6 animate-in fade-in duration-200">
               {/* Data Export Card */}
-              <div className="bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-xs backdrop-blur-md">
+              <div className="glass-card p-6">
                 <div className="border-b border-[var(--glass-border)] pb-4 mb-5">
                   <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
                     <Download className="w-4 h-4 text-[var(--text-primary)]" />
@@ -1523,23 +1513,23 @@ export default function SettingsPage() {
 
       {/* Confirmation Modal for Account Deletion */}
       {deleteModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="glass-surface-strong rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-5 animate-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <div className="bg-[var(--surface-card)] border border-[var(--border-color)] rounded-lg p-6 max-w-md w-full shadow-erp-elevated space-y-5">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-lg bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 flex items-center justify-center shrink-0">
                 <ShieldAlert className="w-5 h-5" />
               </div>
               <div>
                 <h3 className="text-base font-bold text-[var(--text-primary)]">
                   Confirm Account Deletion
                 </h3>
-                <p className="text-xs text-surface-500">
+                <p className="text-xs text-[var(--text-muted)]">
                   Verify your intent to permanently delete your account.
                 </p>
               </div>
             </div>
 
-            <p className="text-xs text-surface-600 dark:text-surface-300 leading-relaxed">
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               To confirm, type <strong className="text-rose-600 font-mono">DELETE MY ACCOUNT</strong> in the field below:
             </p>
 
@@ -1548,14 +1538,14 @@ export default function SettingsPage() {
               value={deleteConfirmText}
               onChange={(e) => setDeleteConfirmText(e.target.value)}
               placeholder="DELETE MY ACCOUNT"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-surface)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
+              className="w-full px-3.5 py-2 rounded-lg border border-[var(--border-color)] bg-[var(--surface-card)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
             />
 
             <div className="flex items-center justify-end gap-3 pt-3 border-t border-surface-100 dark:border-surface-800">
               <button
                 type="button"
                 onClick={() => setDeleteModalOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-surface-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+                className="btn-ghost px-4 py-2 text-xs font-semibold"
               >
                 Cancel
               </button>

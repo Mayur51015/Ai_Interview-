@@ -1,19 +1,17 @@
 import { Link } from 'react-router-dom';
-import { FileCheck2, ArrowRight, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
+import { FileCheck2, ArrowRight, Clock, CheckCircle2 } from 'lucide-react';
 
 /**
  * RecentEvaluations Component
- * Displays candidate's recent mock interview evaluations with real scores,
- * statuses, and direct links to evaluation reports.
  */
 export default function RecentEvaluations({ interviews = [], loading = false }) {
   if (loading) {
     return (
-      <div className="glass-card p-5 space-y-4">
-        <div className="w-48 h-5 bg-[var(--glass-hover)] rounded animate-pulse" />
-        <div className="space-y-3">
+      <div className="erp-card p-5 space-y-3 animate-pulse">
+        <div className="w-48 h-5 bg-[var(--surface-hover)] rounded" />
+        <div className="space-y-2.5">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-16 bg-[var(--glass-surface-subtle)] rounded-xl animate-pulse" />
+            <div key={i} className="h-14 bg-[var(--surface-subtle)] rounded-lg" />
           ))}
         </div>
       </div>
@@ -38,27 +36,27 @@ export default function RecentEvaluations({ interviews = [], loading = false }) 
     switch (status?.toLowerCase()) {
       case 'completed':
         return (
-          <span className="badge-success text-[10px] font-bold uppercase tracking-wider">
-            <CheckCircle2 className="w-2.5 h-2.5" />
+          <span className="badge-success text-[11px]">
+            <CheckCircle2 className="w-3 h-3" />
             Completed
           </span>
         );
       case 'in_progress':
         return (
-          <span className="badge-warning text-[10px] font-bold uppercase tracking-wider">
-            <Clock className="w-2.5 h-2.5 animate-pulse" />
+          <span className="badge-warning text-[11px]">
+            <Clock className="w-3 h-3" />
             In Progress
           </span>
         );
       case 'cancelled':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[var(--glass-hover)] text-[var(--text-muted)] border border-[var(--glass-border)]">
+          <span className="badge-neutral text-[11px]">
             Cancelled
           </span>
         );
       default:
         return (
-          <span className="badge-primary text-[10px] font-bold uppercase tracking-wider">
+          <span className="badge-primary text-[11px]">
             {status || 'Pending'}
           </span>
         );
@@ -66,10 +64,10 @@ export default function RecentEvaluations({ interviews = [], loading = false }) 
   };
 
   return (
-    <div className="glass-card p-5 sm:p-6 space-y-4">
-      <div className="flex items-center justify-between">
+    <div className="erp-card p-5 space-y-4">
+      <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold text-[var(--text-primary)] tracking-tight">
+          <h2 className="erp-section-title">
             Recent Interview Evaluations
           </h2>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
@@ -80,40 +78,38 @@ export default function RecentEvaluations({ interviews = [], loading = false }) 
         {interviews.length > 0 && (
           <Link
             to="/reports"
-            className="text-xs font-semibold text-[var(--text-primary)] hover:underline flex items-center gap-1"
+            className="text-xs font-medium text-[var(--accent-primary)] hover:underline flex items-center gap-1 shrink-0"
           >
             <span>All Reports</span>
-            <ArrowRight className="w-3 h-3" />
+            <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         )}
       </div>
 
       {interviews.length === 0 ? (
-        /* Empty State */
-        <div className="p-8 text-center border border-dashed border-[var(--glass-border)] rounded-xl space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-[var(--glass-hover)] border border-[var(--glass-border)] text-[var(--text-muted)] flex items-center justify-center mx-auto">
-            <FileCheck2 className="w-6 h-6" />
+        <div className="p-7 text-center border border-dashed border-[var(--border-color)] rounded-lg space-y-2.5 erp-surface-subtle">
+          <div className="w-10 h-10 rounded-lg bg-[var(--surface-card)] border border-[var(--border-color)] text-[var(--text-muted)] flex items-center justify-center mx-auto">
+            <FileCheck2 className="w-5 h-5" />
           </div>
           <div className="max-w-sm mx-auto">
-            <h3 className="text-sm font-bold text-[var(--text-primary)]">
+            <h3 className="erp-card-title">
               No Interview Evaluations Yet
             </h3>
             <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
-              Complete a technical, behavioral, or coding interview to establish your score baseline and receive in-depth AI feedback.
+              Complete a technical or behavioral interview to establish your score baseline and receive AI feedback.
             </p>
           </div>
-          <div className="pt-2">
+          <div className="pt-1">
             <Link
               to="/interview"
-              className="btn-primary px-4 py-2 rounded-xl text-xs font-semibold"
+              className="btn-primary px-4 py-2 text-xs font-semibold"
             >
               Start First Mock Interview
             </Link>
           </div>
         </div>
       ) : (
-        /* Real Evaluations List */
-        <div className="divide-y divide-[var(--glass-border)] border border-[var(--glass-border)] rounded-xl overflow-hidden bg-[var(--glass-surface-subtle)]">
+        <div className="divide-y divide-[var(--border-color)] border border-[var(--border-color)] rounded-lg overflow-hidden">
           {interviews.map((item) => {
             const rawScore = item.overallScore;
             const displayScore =
@@ -126,11 +122,11 @@ export default function RecentEvaluations({ interviews = [], loading = false }) 
             return (
               <div
                 key={item._id || item.id}
-                className="p-4 hover:bg-[var(--glass-hover)] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="p-3.5 bg-[var(--surface-card)] hover:bg-[var(--surface-hover)] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-bold text-xs text-[var(--text-primary)] truncate">
+                    <span className="font-semibold text-[13px] text-[var(--text-primary)] truncate">
                       {item.role || 'Software Engineering'}
                     </span>
                     {getStatusBadge(item.status)}
@@ -138,12 +134,12 @@ export default function RecentEvaluations({ interviews = [], loading = false }) 
 
                   <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
                     <span className="capitalize">{item.category || 'Technical'}</span>
-                    <span>•</span>
+                    <span>·</span>
                     <span>{formatInterviewDate(item.createdAt || item.startedAt)}</span>
                     {item.duration && (
                       <>
-                        <span>•</span>
-                        <span>{Math.round(item.duration / 60)} mins</span>
+                        <span>·</span>
+                        <span className="tabular-nums">{Math.round(item.duration / 60)} mins</span>
                       </>
                     )}
                   </div>
@@ -152,18 +148,18 @@ export default function RecentEvaluations({ interviews = [], loading = false }) 
                 <div className="flex items-center gap-3 self-end sm:self-auto shrink-0">
                   {displayScore !== null ? (
                     <div className="text-right">
-                      <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                      <span className="text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
                         {displayScore}%
                       </span>
-                      <span className="text-[10px] text-[var(--text-muted)] block">Overall Score</span>
+                      <span className="text-[11px] text-[var(--text-muted)] block">Overall</span>
                     </div>
                   ) : (
-                    <span className="text-xs text-[var(--text-muted)] italic">Pending Score</span>
+                    <span className="text-xs text-[var(--text-muted)]">Pending</span>
                   )}
 
                   <Link
                     to={item.status === 'in_progress' ? '/interview' : `/reports?type=ai&id=${item._id || item.id}`}
-                    className="glass-button px-3.5 py-1.5 rounded-lg text-xs font-semibold hover:!bg-[var(--btn-primary-bg)] hover:!text-[var(--btn-primary-text)]"
+                    className="btn-secondary px-3 py-1.5 text-xs font-medium"
                   >
                     {item.status === 'in_progress' ? 'Resume' : 'View Report'}
                   </Link>
@@ -176,4 +172,3 @@ export default function RecentEvaluations({ interviews = [], loading = false }) 
     </div>
   );
 }
-

@@ -1,19 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import {
-  BarChart3,
-  TrendingUp,
-  Users,
   Video,
   ShieldCheck,
   CheckCircle2,
   Clock,
   RefreshCw,
   Download,
-  Calendar,
   Layers,
-  ArrowUpRight,
+  TrendingUp,
   PieChart,
 } from 'lucide-react';
 import { adminAPI } from '../api';
@@ -38,7 +34,7 @@ export default function AdminAnalyticsPage() {
     completedInterviews: 0,
   });
 
-  const fetchAnalytics = async (isManual = false) => {
+  const fetchAnalytics = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
     else setLoading(true);
 
@@ -54,11 +50,14 @@ export default function AdminAnalyticsPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchAnalytics();
-  }, []);
+    const timer = setTimeout(() => {
+      fetchAnalytics();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchAnalytics]);
 
   const handleExportJSON = () => {
     const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(analytics, null, 2));
@@ -95,9 +94,9 @@ export default function AdminAnalyticsPage() {
             <button
               onClick={() => fetchAnalytics(true)}
               disabled={refreshing}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-surface-200 dark:border-surface-700 text-xs font-medium text-surface-700 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 transition"
+              className="glass-button px-3 py-1.5 text-xs font-medium"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-primary-500' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-[var(--text-primary)]' : ''}`} />
               Refresh
             </button>
             <button
@@ -117,7 +116,7 @@ export default function AdminAnalyticsPage() {
         <div className="glass-card p-4">
           <div className="flex items-center justify-between text-surface-500 dark:text-surface-400 mb-2">
             <span className="text-xs font-medium uppercase tracking-wider">Total Mock Sessions</span>
-            <div className="p-1.5 rounded-lg bg-primary-50 dark:bg-primary-950/40 text-primary-600 dark:text-primary-400">
+            <div className="p-1.5 rounded-lg bg-[var(--glass-hover)] border border-[var(--glass-border)] text-[var(--text-primary)]">
               <Video className="w-4 h-4" />
             </div>
           </div>
@@ -144,7 +143,7 @@ export default function AdminAnalyticsPage() {
             {loading ? '...' : `${analytics.completionRate}%`}
           </div>
           {/* Progress Bar */}
-          <div className="w-full bg-surface-100 dark:bg-surface-800 rounded-full h-1.5 mt-2 overflow-hidden">
+          <div className="w-full bg-[var(--glass-hover)] rounded-full h-1.5 mt-2 overflow-hidden">
             <div
               className="bg-emerald-500 h-1.5 rounded-full transition-all duration-500"
               style={{ width: `${analytics.completionRate || 0}%` }}
@@ -190,54 +189,54 @@ export default function AdminAnalyticsPage() {
       {/* Main Charts Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* User Registration Velocity Chart */}
-        <div className="bg-white dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 p-5 shadow-xs flex flex-col justify-between">
+        <div className="glass-card p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h3 className="text-sm font-semibold text-surface-900 dark:text-surface-100 flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-primary-500" />
+                <h3 className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4 text-[var(--text-primary)]" />
                   Monthly User Registration Trend
                 </h3>
-                <p className="text-xs text-surface-500 mt-0.5">Historical user onboarding velocity across all roles</p>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">Historical user onboarding velocity across all roles</p>
               </div>
             </div>
 
             {loading ? (
               <div className="h-48 flex items-center justify-center">
-                <RefreshCw className="w-6 h-6 text-primary-500 animate-spin" />
+                <RefreshCw className="w-6 h-6 text-[var(--text-primary)] animate-spin" />
               </div>
             ) : analytics.userTrends?.length === 0 ? (
-              <div className="h-48 flex items-center justify-center text-xs text-surface-400">
+              <div className="h-48 flex items-center justify-center text-xs text-[var(--text-muted)]">
                 No monthly trend data recorded yet.
               </div>
             ) : (
               <div className="space-y-3 pt-2">
-                <div className="h-44 flex items-end gap-3 pt-6 pb-2 px-2 border-b border-surface-200 dark:border-surface-800">
+                <div className="h-44 flex items-end gap-3 pt-6 pb-2 px-2 border-b border-[var(--glass-border)]">
                   {analytics.userTrends.map((t, idx) => {
                     const heightPercent = Math.max(12, Math.round((t.count / maxUserCount) * 100));
                     const trendKey = t.month || t.date || `user-trend-${idx}`;
                     return (
                       <div key={trendKey} className="flex-1 flex flex-col items-center gap-1.5 group relative">
                         {/* Tooltip */}
-                        <div className="absolute -top-7 opacity-0 group-hover:opacity-100 transition duration-150 pointer-events-none bg-surface-900 text-white text-[10px] font-semibold px-2 py-0.5 rounded shadow">
+                        <div className="absolute -top-7 opacity-0 group-hover:opacity-100 transition duration-150 pointer-events-none glass-surface-strong text-[var(--text-primary)] text-[10px] font-semibold px-2 py-0.5 rounded">
                           {t.count} users
                         </div>
                         {/* Bar */}
                         <div
-                          className="w-full max-w-[36px] bg-primary-500/80 hover:bg-primary-500 dark:bg-primary-600 dark:hover:bg-primary-500 rounded-t-md transition-all duration-300"
+                          className="w-full max-w-[36px] bg-[var(--btn-primary-bg)] opacity-80 hover:opacity-100 rounded-t-md transition-all duration-300"
                           style={{ height: `${heightPercent}%` }}
                         />
                         {/* Month Label */}
-                        <span className="text-[10px] font-mono text-surface-500 truncate max-w-full">
+                        <span className="text-[10px] font-mono text-[var(--text-muted)] truncate max-w-full">
                           {t.label?.slice(5) || t.label}
                         </span>
                       </div>
                     );
                   })}
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-surface-400 px-1">
+                <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] px-1">
                   <span>Last 12 Months</span>
-                  <span className="font-medium text-surface-700 dark:text-surface-300">
+                  <span className="font-medium text-[var(--text-secondary)]">
                     Peak: {maxUserCount} users/mo
                   </span>
                 </div>
@@ -247,7 +246,7 @@ export default function AdminAnalyticsPage() {
         </div>
 
         {/* Interview Lifecycle Distribution */}
-        <div className="bg-white dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 p-5 shadow-xs flex flex-col justify-between">
+        <div className="glass-card p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
               <div>
@@ -297,8 +296,8 @@ export default function AdminAnalyticsPage() {
                     label: 'Pending Candidate Match',
                     key: 'pending',
                     count: analytics.interviewBreakdown?.pending || 0,
-                    color: 'bg-surface-400',
-                    textColor: 'text-surface-600 dark:text-surface-400',
+                    color: 'bg-[var(--text-muted)]',
+                    textColor: 'text-[var(--text-secondary)]',
                   },
                   {
                     label: 'Cancelled / Rejected',
@@ -315,12 +314,12 @@ export default function AdminAnalyticsPage() {
                   return (
                     <div key={item.key} className="space-y-1">
                       <div className="flex justify-between text-xs">
-                        <span className="font-medium text-surface-700 dark:text-surface-300">{item.label}</span>
-                        <span className="font-semibold text-surface-900 dark:text-surface-100">
-                          {item.count} <span className="text-[11px] font-normal text-surface-400">({pct}%)</span>
+                        <span className="font-medium text-[var(--text-secondary)]">{item.label}</span>
+                        <span className="font-semibold text-[var(--text-primary)]">
+                          {item.count} <span className="text-[11px] font-normal text-[var(--text-muted)]">({pct}%)</span>
                         </span>
                       </div>
-                      <div className="w-full bg-surface-100 dark:bg-surface-800 rounded-full h-2 overflow-hidden">
+                      <div className="w-full bg-[var(--glass-hover)] rounded-full h-2 overflow-hidden">
                         <div
                           className={`${item.color} h-2 rounded-full transition-all duration-500`}
                           style={{ width: `${pct}%` }}
@@ -336,38 +335,38 @@ export default function AdminAnalyticsPage() {
       </div>
 
       {/* Target Domain / Technical Role Distribution */}
-      <div className="bg-white dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 p-5 shadow-xs">
+      <div className="glass-card p-5">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h3 className="text-sm font-semibold text-surface-900 dark:text-surface-100 flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2">
               <Layers className="w-4 h-4 text-[var(--text-primary)]" />
               Candidate Domain & Technical Role Demand
             </h3>
-            <p className="text-xs text-surface-500 mt-0.5">Most frequently selected target positions for mock interviews</p>
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">Most frequently selected target positions for mock interviews</p>
           </div>
         </div>
 
         {loading ? (
           <div className="p-8 text-center">
-            <RefreshCw className="w-6 h-6 text-primary-500 animate-spin mx-auto mb-2" />
-            <p className="text-xs text-surface-500">Loading domain metrics...</p>
+            <RefreshCw className="w-6 h-6 text-[var(--text-primary)] animate-spin mx-auto mb-2" />
+            <p className="text-xs text-[var(--text-secondary)]">Loading domain metrics...</p>
           </div>
         ) : analytics.roleDistribution?.length === 0 ? (
-          <p className="text-xs text-surface-400 italic p-4 text-center">No role specialization metrics recorded yet.</p>
+          <p className="text-xs text-[var(--text-muted)] italic p-4 text-center">No role specialization metrics recorded yet.</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
             {analytics.roleDistribution.map((r, idx) => (
               <div
                 key={r.role || `role-dist-${idx}`}
-                className="p-3.5 rounded-xl border border-[var(--glass-border)] glass-surface-subtle flex items-center justify-between"
+                className="p-3.5 rounded-xl glass-surface-subtle flex items-center justify-between"
               >
                 <div className="min-w-0">
-                  <p className="font-medium text-xs text-surface-900 dark:text-surface-100 truncate">
+                  <p className="font-medium text-xs text-[var(--text-primary)] truncate">
                     {r.role}
                   </p>
-                  <p className="text-[11px] text-surface-500">Target Track</p>
+                  <p className="text-[11px] text-[var(--text-muted)]">Target Track</p>
                 </div>
-                <div className="px-2.5 py-1 rounded-lg bg-primary-100 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 font-bold text-xs">
+                <div className="px-2.5 py-1 rounded-lg bg-[var(--glass-hover)] border border-[var(--glass-border)] text-[var(--text-primary)] font-bold text-xs">
                   {r.count}
                 </div>
               </div>

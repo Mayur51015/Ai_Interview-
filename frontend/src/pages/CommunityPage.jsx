@@ -3,6 +3,7 @@ import { communityAPI } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { POST_TYPES, timeAgo } from '../utils/constants';
 import LoadingSpinner from '../components/common/LoadingSpinner';
+import PageHeader from '../components/layout/PageHeader';
 import toast from 'react-hot-toast';
 import {
   Heart,
@@ -12,7 +13,6 @@ import {
   MoreVertical,
   Trash2,
   Clock,
-  User,
   Tag,
   AlertCircle,
   ShieldAlert,
@@ -112,20 +112,24 @@ export default function CommunityPage() {
 
   useEffect(() => {
     let isMounted = true;
-    setLoading(true);
-    const params = { limit: 30 };
-    if (selectedFilter !== 'all') {
-      params.type = selectedFilter;
-    }
-    communityAPI
-      .listPosts(params)
-      .then((res) => {
+    const loadPosts = async () => {
+      await Promise.resolve();
+      if (!isMounted) return;
+      setLoading(true);
+      const params = { limit: 30 };
+      if (selectedFilter !== 'all') {
+        params.type = selectedFilter;
+      }
+      try {
+        const res = await communityAPI.listPosts(params);
         if (isMounted) setPosts(res.data.data || []);
-      })
-      .catch((e) => console.error('Initial load error:', e))
-      .finally(() => {
+      } catch (e) {
+        console.error('Initial load error:', e);
+      } finally {
         if (isMounted) setLoading(false);
-      });
+      }
+    };
+    loadPosts();
     return () => {
       isMounted = false;
     };
@@ -330,42 +334,36 @@ export default function CommunityPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-12 animate-in fade-in duration-150">
-      {/* Header Section with Strong Contrast */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--glass-border)] pb-5">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight">
-            Community Discussions
-          </h1>
-          <p className="text-sm text-surface-600 dark:text-surface-400 mt-1">
-            Discuss interview questions, share preparation strategies, and exchange insights with candidates.
-          </p>
-        </div>
-
-        {isAuthenticated && (
-          <button
-            type="button"
-            onClick={() => setShowForm(!showForm)}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all shadow-2xs shrink-0 ${
-              showForm
-                ? 'glass-button'
-                : 'btn-primary'
-            }`}
-          >
-            {showForm ? (
-              <>
-                <X className="w-4 h-4" />
-                <span>Cancel</span>
-              </>
-            ) : (
-              <>
-                <Plus className="w-4 h-4" />
-                <span>New Discussion</span>
-              </>
-            )}
-          </button>
-        )}
-      </div>
+    <div className="max-w-4xl mx-auto space-y-6 pb-12">
+      <PageHeader
+        title="Community Discussions"
+        subtitle="Discuss interview questions, share preparation strategies, and exchange insights with candidates."
+        actions={
+          isAuthenticated && (
+            <button
+              type="button"
+              onClick={() => setShowForm(!showForm)}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold transition-colors shrink-0 ${
+                showForm
+                  ? 'btn-secondary'
+                  : 'btn-primary'
+              }`}
+            >
+              {showForm ? (
+                <>
+                  <X className="w-4 h-4" />
+                  <span>Cancel</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="w-4 h-4" />
+                  <span>New Discussion</span>
+                </>
+              )}
+            </button>
+          )
+        }
+      />
 
       {/* Filter Tabs */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1" role="tablist">
@@ -775,28 +773,28 @@ export default function CommunityPage() {
 
       {/* Delete Confirmation Modal */}
       {deleteModalOpen && postToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="glass-surface-strong rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4 animate-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <div className="bg-[var(--surface-card)] border border-[var(--border-color)] rounded-lg p-6 max-w-md w-full shadow-erp-elevated space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-lg bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 flex items-center justify-center shrink-0">
                 <ShieldAlert className="w-5 h-5" />
               </div>
               <div>
                 <h3 className="text-base font-bold text-[var(--text-primary)]">
                   Delete Community Post
                 </h3>
-                <p className="text-xs text-surface-500">
+                <p className="text-xs text-[var(--text-muted)]">
                   This action removes the post from the community.
                 </p>
               </div>
             </div>
 
-            <p className="text-xs text-surface-600 dark:text-surface-300 leading-relaxed">
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               Are you sure you want to delete this discussion post? Associated comments will also be hidden from the feed. This action cannot be undone.
             </p>
 
-            <div className="p-3 rounded-xl glass-surface-subtle">
-              <span className="text-[11px] font-medium text-surface-400 uppercase tracking-wider block mb-0.5">
+            <div className="p-3 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-color)]">
+              <span className="text-[11px] font-medium text-[var(--text-muted)] uppercase tracking-wider block mb-0.5">
                 Target Post
               </span>
               <p className="text-xs font-bold text-[var(--text-primary)] line-clamp-2">
@@ -804,7 +802,7 @@ export default function CommunityPage() {
               </p>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--glass-border)]">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--border-color)]">
               <button
                 type="button"
                 onClick={() => {

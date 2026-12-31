@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom';
 import {
   Users,
   ShieldCheck,
+  UserCheck,
+  ShieldAlert,
   Video,
   BarChart3,
   Shield,
@@ -12,7 +14,7 @@ import {
 
 /**
  * AdminShortcutsGrid Component
- * Clear 1-click navigation cards for all 7 primary governance operational areas.
+ * Quick-access operational directory covering all administrative governance routes.
  */
 export default function AdminShortcutsGrid() {
   const shortcuts = [
@@ -31,36 +33,50 @@ export default function AdminShortcutsGrid() {
       badge: 'Governance',
     },
     {
+      title: 'Interviewer Approvals',
+      description: 'Approve or review expert interviewers for peer bookings',
+      link: '/admin/expert-interviewers',
+      icon: UserCheck,
+      badge: 'Approvals',
+    },
+    {
+      title: 'Evaluation Review Queue',
+      description: 'Audit disputes, low-confidence AI reviews, and overrides',
+      link: '/admin/review-queue',
+      icon: ShieldAlert,
+      badge: 'Audit',
+    },
+    {
       title: 'Interview Monitoring',
-      description: 'Real-time mock interview telemetry, active rooms & status',
+      description: 'Monitor mock interview telemetry, active rooms, and statuses',
       link: '/admin/interviews',
       icon: Video,
-      badge: 'Live Operations',
+      badge: 'Operations',
     },
     {
       title: 'Platform Analytics',
-      description: 'User registration growth, interview throughput & funnel metrics',
+      description: 'Registration growth, interview throughput, and role breakdown',
       link: '/admin/analytics',
       icon: BarChart3,
       badge: 'Telemetry',
     },
     {
       title: 'Audit Logs',
-      description: 'Searchable, immutable ledger of all administrative actions',
+      description: 'Immutable ledger of all administrative security actions',
       link: '/admin/audit-logs',
       icon: Shield,
       badge: 'Security',
     },
     {
       title: 'System Health',
-      description: 'MySQL, MongoDB, Supabase, uptime, and latency status',
+      description: 'MySQL, MongoDB, Supabase, uptime, and response latency',
       link: '/admin/health',
       icon: Server,
       badge: 'Infrastructure',
     },
     {
       title: 'Platform Settings',
-      description: 'Configure platform parameters, interview policies, and flags',
+      description: 'Inspect platform policies, thresholds, and runtime settings',
       link: '/admin/settings',
       icon: Settings,
       badge: 'Configuration',
@@ -69,40 +85,40 @@ export default function AdminShortcutsGrid() {
 
   return (
     <div className="space-y-3">
-      <h2 className="text-base font-bold text-[var(--text-primary)] tracking-tight">
-        Administrative Command Center
+      <h2 className="erp-section-title">
+        Administrative Modules
       </h2>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {shortcuts.map((sc, i) => {
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        {shortcuts.map((sc) => {
           const Icon = sc.icon;
           return (
             <Link
-              key={i}
+              key={sc.link}
               to={sc.link}
-              className="glass-card-hover p-4 flex flex-col justify-between group space-y-3"
+              className="erp-card-hover p-4 flex flex-col justify-between group space-y-3"
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <div className="w-8 h-8 rounded-xl bg-[var(--glass-hover)] border border-[var(--glass-border)] text-[var(--text-primary)] flex items-center justify-center shadow-2xs group-hover:bg-[var(--btn-primary-bg)] group-hover:text-[var(--btn-primary-text)] transition-colors">
+                  <div className="w-8 h-8 rounded-lg bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] flex items-center justify-center group-hover:bg-[var(--btn-primary-bg)] group-hover:text-white transition-colors">
                     <Icon className="w-4 h-4" />
                   </div>
-                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[var(--glass-surface)] border border-[var(--glass-border)] text-[var(--text-muted)]">
+                  <span className="badge-neutral text-[11px]">
                     {sc.badge}
                   </span>
                 </div>
                 <div>
-                  <h3 className="text-xs font-bold text-[var(--text-primary)] transition-colors">
+                  <h3 className="erp-card-title">
                     {sc.title}
                   </h3>
-                  <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-relaxed">
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
                     {sc.description}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1 text-[11px] font-semibold text-[var(--text-primary)] pt-1">
-                <span>Manage</span>
-                <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+              <div className="flex items-center gap-1 text-xs font-medium text-[var(--accent-primary)] pt-1">
+                <span>Open Module</span>
+                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
               </div>
             </Link>
           );
@@ -111,4 +127,3 @@ export default function AdminShortcutsGrid() {
     </div>
   );
 }
-

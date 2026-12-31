@@ -35,26 +35,26 @@ export default function ForgotPasswordPage() {
   return (
     <div className="min-h-[85vh] flex items-center justify-center px-4 animate-fade-in">
       <div className="w-full max-w-md">
-        <div className="glass-card p-8">
+        <div className="erp-card p-7 sm:p-8 shadow-erp-elevated">
           <div className="flex items-center justify-between mb-6">
             <Link
               to="/login"
-              className="inline-flex items-center text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+              className="inline-flex items-center text-[13px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
             >
               <HiOutlineArrowLeft className="mr-1.5" /> Back to Login
             </Link>
             <MaViLogo size="sm" showWordmark to="/" />
           </div>
 
-          <h2 className="text-2xl font-display font-bold text-[var(--text-primary)] mb-2">Reset Password</h2>
-          <p className="text-sm text-[var(--text-secondary)] mb-6">
+          <h2 className="erp-page-title mb-1.5">Reset Password</h2>
+          <p className="text-[13px] text-[var(--text-secondary)] mb-6">
             Enter your account email to receive a secure password reset link.
           </p>
 
           {sent ? (
-            <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-center">
+            <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 text-center">
               <HiOutlineMail className="text-3xl text-emerald-600 dark:text-emerald-400 mx-auto mb-2" />
-              <p className="text-sm text-emerald-700 dark:text-emerald-300 font-medium">Check your inbox</p>
+              <p className="text-sm text-emerald-700 dark:text-emerald-300 font-semibold">Check your inbox</p>
               <p className="text-xs text-[var(--text-secondary)] mt-1">
                 We sent instructions to <span className="text-[var(--text-primary)] font-medium">{email}</span>.
               </p>
@@ -62,7 +62,7 @@ export default function ForgotPasswordPage() {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-[var(--text-secondary)] mb-1.5">
+                <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1.5">
                   Email Address
                 </label>
                 <div className="relative">
@@ -92,4 +92,3 @@ export default function ForgotPasswordPage() {
     </div>
   );
 }
-

@@ -1,25 +1,21 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import {
   Video,
   Search,
-  Filter,
   CheckCircle2,
   Clock,
-  AlertCircle,
   XCircle,
-  ExternalLink,
   RefreshCw,
   Eye,
-  Calendar,
   User,
   Briefcase,
   ChevronLeft,
   ChevronRight,
-  Shield,
   Radio,
   FileText,
+  AlertCircle,
   X
 } from 'lucide-react';
 import { adminAPI } from '../api';
@@ -38,12 +34,12 @@ export default function AdminInterviewsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [currentPage, setCurrentPage] = useState(1);
-  const [rowsPerPage, setRowsPerPage] = useState(15);
+  const rowsPerPage = 15;
 
   // Detail Modal State
   const [selectedSession, setSelectedSession] = useState(null);
 
-  const fetchInterviews = async (isManual = false) => {
+  const fetchInterviews = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
     else setLoading(true);
 
@@ -67,11 +63,14 @@ export default function AdminInterviewsPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, [currentPage, statusFilter, searchTerm]);
 
   useEffect(() => {
-    fetchInterviews();
-  }, [currentPage, rowsPerPage, statusFilter]);
+    const timer = setTimeout(() => {
+      fetchInterviews();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchInterviews]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -88,8 +87,8 @@ export default function AdminInterviewsPage() {
       case 'in_progress':
       case 'live':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+          <span className="badge-success text-xs">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             <Radio className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
             Live Now
           </span>
@@ -120,8 +119,8 @@ export default function AdminInterviewsPage() {
       case 'pending':
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-surface-100 text-surface-700 dark:bg-surface-800 dark:text-surface-300 border border-surface-200 dark:border-surface-700">
-            <AlertCircle className="w-3 h-3 text-surface-400" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium glass-surface-subtle text-[var(--text-secondary)]">
+            <AlertCircle className="w-3 h-3 text-[var(--text-muted)]" />
             Pending Match
           </span>
         );
@@ -157,10 +156,10 @@ export default function AdminInterviewsPage() {
             <button
               onClick={() => fetchInterviews(true)}
               disabled={refreshing}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-surface-200 dark:border-surface-700 text-xs font-medium text-surface-700 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 transition"
+              className="glass-button px-3 py-1.5 text-xs font-medium"
               title="Refresh telemetry"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-primary-500' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-[var(--text-primary)]' : ''}`} />
               Refresh
             </button>
             <Link
@@ -195,8 +194,8 @@ export default function AdminInterviewsPage() {
                 }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
                   statusFilter === tab.id
-                    ? 'bg-primary-50 text-primary-700 dark:bg-primary-950/40 dark:text-primary-300 border border-primary-200 dark:border-primary-800'
-                    : 'text-surface-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800 border border-transparent'
+                    ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-2xs'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--glass-hover)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {tab.label}
@@ -249,7 +248,7 @@ export default function AdminInterviewsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-surface-200 dark:border-surface-800 bg-surface-50/75 dark:bg-surface-800/50 text-surface-500 dark:text-surface-400 font-semibold uppercase tracking-wider text-[11px]">
+                <tr className="border-b border-[var(--glass-border)] bg-[var(--table-head-bg)] text-[var(--text-muted)] font-semibold uppercase tracking-wider text-[11px]">
                   <th className="py-3 px-4">Candidate</th>
                   <th className="py-3 px-4">Recruiter / Partner</th>
                   <th className="py-3 px-4">Target Role</th>
@@ -258,11 +257,11 @@ export default function AdminInterviewsPage() {
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-surface-200 dark:divide-surface-800">
+              <tbody className="divide-y divide-[var(--glass-border)]">
                 {interviews.map((item) => (
                   <tr
                     key={item.id}
-                    className="hover:bg-surface-50/75 dark:hover:bg-surface-800/30 transition group"
+                    className="hover:bg-[var(--table-row-hover)] transition group"
                   >
                     {/* Candidate */}
                     <td className="py-3.5 px-4">
@@ -271,10 +270,10 @@ export default function AdminInterviewsPage() {
                           <img
                             src={item.candidate.avatar}
                             alt=""
-                            className="w-8 h-8 rounded-full object-cover border border-surface-200 dark:border-surface-700"
+                            className="w-8 h-8 rounded-full object-cover border border-[var(--glass-border)]"
                           />
                         ) : (
-                          <div className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 font-bold flex items-center justify-center text-xs border border-primary-200 dark:border-primary-800">
+                          <div className="w-8 h-8 rounded-full bg-[var(--glass-hover)] border border-[var(--glass-border)] text-[var(--text-primary)] font-bold flex items-center justify-center text-xs">
                             {item.candidate?.name?.[0]?.toUpperCase() || 'C'}
                           </div>
                         )}
@@ -340,7 +339,7 @@ export default function AdminInterviewsPage() {
                       <div className="flex items-center justify-end gap-1.5">
                         <button
                           onClick={() => setSelectedSession(item)}
-                          className="p-1.5 rounded-lg border border-surface-200 dark:border-surface-700 text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 transition"
+                          className="glass-button p-1.5"
                           title="View Session Dossier"
                         >
                           <Eye className="w-3.5 h-3.5" />
@@ -357,7 +356,7 @@ export default function AdminInterviewsPage() {
                         {item.status === 'completed' && (
                           <Link
                             to={`/reports/${item.id}`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-100 dark:bg-surface-800 hover:bg-surface-200 dark:hover:bg-surface-700 text-surface-700 dark:text-surface-200 text-[11px] font-medium transition"
+                            className="glass-button px-2.5 py-1 text-[11px] font-medium"
                           >
                             <FileText className="w-3 h-3" />
                             Report
@@ -382,7 +381,7 @@ export default function AdminInterviewsPage() {
             <button
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage <= 1 || loading}
-              className="px-2.5 py-1 rounded border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300 disabled:opacity-40 hover:bg-surface-100 dark:hover:bg-surface-800 transition"
+              className="px-2.5 py-1 rounded border border-[var(--glass-border)] text-[var(--text-secondary)] disabled:opacity-40 hover:bg-[var(--glass-hover)] transition"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
@@ -392,7 +391,7 @@ export default function AdminInterviewsPage() {
             <button
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage >= totalPages || loading}
-              className="px-2.5 py-1 rounded border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300 disabled:opacity-40 hover:bg-surface-100 dark:hover:bg-surface-800 transition"
+              className="px-2.5 py-1 rounded border border-[var(--glass-border)] text-[var(--text-secondary)] disabled:opacity-40 hover:bg-[var(--glass-hover)] transition"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -402,22 +401,22 @@ export default function AdminInterviewsPage() {
 
       {/* Session Dossier Inspection Modal */}
       {selectedSession && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="glass-surface-strong rounded-2xl border border-[var(--glass-border-strong)] max-w-lg w-full shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 bg-slate-900/55 flex items-center justify-center p-4">
+          <div className="erp-card max-w-lg w-full shadow-erp-elevated overflow-hidden">
             {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-surface-200 dark:border-surface-800 flex items-center justify-between">
+            <div className="px-6 py-4 border-b border-[var(--glass-border)] flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-primary-50 dark:bg-primary-950/40 text-primary-600 dark:text-primary-400 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl glass-surface-subtle text-[var(--text-primary)] flex items-center justify-center">
                   <Video className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-surface-900 dark:text-surface-100">Interview Session Dossier</h3>
-                  <p className="text-[11px] text-surface-500 font-mono">ID: {selectedSession.id}</p>
+                  <h3 className="text-sm font-bold text-[var(--text-primary)]">Interview Session Dossier</h3>
+                  <p className="text-[11px] text-[var(--text-muted)] font-mono">ID: {selectedSession.id}</p>
                 </div>
               </div>
               <button
                 onClick={() => setSelectedSession(null)}
-                className="p-1 rounded-lg text-surface-400 hover:text-surface-600 dark:hover:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800"
+                className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-hover)] transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -489,10 +488,10 @@ export default function AdminInterviewsPage() {
             </div>
 
             {/* Modal Footer */}
-            <div className="px-6 py-3.5 bg-surface-50 dark:bg-surface-800/60 border-t border-surface-200 dark:border-surface-800 flex justify-end gap-2">
+            <div className="px-6 py-3.5 glass-surface-subtle border-t border-[var(--glass-border)] flex justify-end gap-2">
               <button
                 onClick={() => setSelectedSession(null)}
-                className="px-3.5 py-1.5 rounded-lg border border-surface-200 dark:border-surface-700 text-xs font-medium text-surface-700 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800"
+                className="glass-button px-3.5 py-1.5 text-xs font-medium"
               >
                 Close
               </button>
@@ -508,7 +507,7 @@ export default function AdminInterviewsPage() {
               {selectedSession.status === 'completed' && (
                 <Link
                   to={`/reports/${selectedSession.id}`}
-                  className="px-3.5 py-1.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-xs font-medium shadow-sm transition inline-flex items-center gap-1.5"
+                  className="btn-primary px-3.5 py-1.5 text-xs"
                 >
                   <FileText className="w-3.5 h-3.5" />
                   View Evaluation Report

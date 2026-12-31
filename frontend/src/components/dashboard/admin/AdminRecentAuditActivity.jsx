@@ -1,10 +1,9 @@
 import { Link } from 'react-router-dom';
-import { Shield, ArrowRight, User, Clock, FileText } from 'lucide-react';
+import { Shield, ArrowRight } from 'lucide-react';
 
 /**
  * AdminRecentAuditActivity Component
- * Displays the latest immutable events recorded in administrative audit logs.
- * Strictly uses real database audit entries.
+ * Displays latest immutable administrative audit events.
  */
 export default function AdminRecentAuditActivity({ logs = [], loading = false }) {
   const formatDate = (dateStr) => {
@@ -27,10 +26,10 @@ export default function AdminRecentAuditActivity({ logs = [], loading = false })
   };
 
   return (
-    <div className="glass-card p-5 sm:p-6 space-y-4">
-      <div className="flex items-center justify-between">
+    <div className="erp-card p-5 space-y-4">
+      <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold text-[var(--text-primary)] tracking-tight">
+          <h2 className="erp-section-title">
             Recent Administrative Activity
           </h2>
           <p className="text-xs text-[var(--text-secondary)] mt-0.5">
@@ -40,47 +39,47 @@ export default function AdminRecentAuditActivity({ logs = [], loading = false })
 
         <Link
           to="/admin/audit-logs"
-          className="text-xs font-semibold text-[var(--text-primary)] hover:underline flex items-center gap-1"
+          className="text-xs font-medium text-[var(--accent-primary)] hover:underline flex items-center gap-1 shrink-0"
         >
           <span>All Audit Logs</span>
-          <ArrowRight className="w-3 h-3" />
+          <ArrowRight className="w-3.5 h-3.5" />
         </Link>
       </div>
 
       {loading ? (
         <div className="p-6 text-center text-xs text-[var(--text-muted)]">Loading audit logs...</div>
       ) : logs.length === 0 ? (
-        <div className="p-8 text-center border border-dashed border-[var(--glass-border)] rounded-xl space-y-2 glass-surface-subtle">
-          <div className="w-10 h-10 rounded-xl bg-[var(--glass-hover)] text-[var(--text-muted)] border border-[var(--glass-border)] flex items-center justify-center mx-auto">
+        <div className="p-7 text-center border border-dashed border-[var(--border-color)] rounded-lg space-y-2 erp-surface-subtle">
+          <div className="w-10 h-10 rounded-lg bg-[var(--surface-card)] text-[var(--text-muted)] border border-[var(--border-color)] flex items-center justify-center mx-auto">
             <Shield className="w-5 h-5" />
           </div>
-          <h3 className="text-xs font-bold text-[var(--text-primary)]">No Audit Events Logged</h3>
-          <p className="text-xs text-[var(--text-secondary)] max-w-sm mx-auto leading-relaxed">
-            Administrative actions, status modifications, and verification reviews will be audited here.
+          <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">No Audit Events Logged</h3>
+          <p className="text-xs text-[var(--text-secondary)] max-w-sm mx-auto">
+            Administrative actions, status modifications, and verification reviews will be logged here.
           </p>
         </div>
       ) : (
-        <div className="divide-y divide-[var(--glass-border)] border border-[var(--glass-border)] rounded-xl overflow-hidden text-xs">
+        <div className="divide-y divide-[var(--border-color)] border border-[var(--border-color)] rounded-lg overflow-hidden text-xs">
           {logs.slice(0, 5).map((l) => (
             <div
               key={l.id}
-              className="p-3.5 glass-surface-subtle hover:bg-[var(--glass-hover)] transition-colors flex items-center justify-between gap-3"
+              className="p-3 bg-[var(--surface-card)] hover:bg-[var(--surface-hover)] transition-colors flex items-center justify-between gap-3"
             >
               <div className="space-y-0.5 min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[var(--glass-surface-strong)] border border-[var(--glass-border)] text-[var(--text-primary)] uppercase">
+                  <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-[var(--surface-subtle)] border border-[var(--border-color)] text-[var(--text-primary)] uppercase">
                     {formatAction(l.action)}
                   </span>
-                  <span className="text-[var(--text-secondary)] text-[11px] truncate">
-                    by <strong>{l.actor?.email || 'Admin'}</strong>
+                  <span className="text-[var(--text-secondary)] truncate">
+                    by <strong className="font-medium text-[var(--text-primary)]">{l.actor?.email || 'Admin'}</strong>
                   </span>
                 </div>
                 <p className="text-[var(--text-muted)] text-[11px] truncate">
-                  Target: {l.resourceType} • {formatDate(l.createdAt)}
+                  Target: {l.resourceType} · {formatDate(l.createdAt)}
                 </p>
               </div>
 
-              <span className="font-mono text-[10px] text-[var(--text-muted)] shrink-0 hidden sm:inline">
+              <span className="font-mono text-[11px] text-[var(--text-muted)] shrink-0 hidden sm:inline">
                 {l.ipAddress}
               </span>
             </div>
@@ -90,4 +89,3 @@ export default function AdminRecentAuditActivity({ logs = [], loading = false })
     </div>
   );
 }
-

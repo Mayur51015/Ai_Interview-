@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { profileAPI, taxonomyAPI, resumeAPI } from '../api';
 import LoadingSpinner from '../components/common/LoadingSpinner';
+import PageHeader from '../components/layout/PageHeader';
 import toast from 'react-hot-toast';
 import {
   Code,
@@ -11,25 +12,14 @@ import {
   Check,
   ChevronRight,
   ChevronLeft,
-  User,
-  GraduationCap,
   Upload,
   Shield,
   ArrowRight,
-  FileText,
-  Layers,
-  Compass,
-  Award,
-  Terminal,
-  Cpu,
-  Database,
-  TrendingUp,
   X,
   Plus,
   Trash2,
   ExternalLink,
   CheckCircle2,
-  AlertCircle
 } from 'lucide-react';
 import { PRESENTATION_TIERS } from '../utils/taxonomy';
 
@@ -53,7 +43,7 @@ const CURRENT_STATUS_OPTIONS = [
 
 export default function CandidateOnboardingPage() {
   const navigate = useNavigate();
-  const { user, updateUser } = useAuth();
+  const { updateUser } = useAuth();
 
   const [currentStep, setCurrentStep] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -578,38 +568,35 @@ export default function CandidateOnboardingPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto py-6 px-4 sm:px-6 space-y-8 animate-fade-in font-sans">
-      {/* 1. Header Banner */}
-      <div className="glass-card p-6 sm:p-8 relative overflow-hidden">
+    <div className="max-w-4xl mx-auto py-6 px-4 sm:px-6 space-y-6 font-sans">
+      <PageHeader
+        title="Candidate Onboarding & Career Personalization"
+        subtitle="Configure your career track, experience level, and competencies to unlock customized AI mock interviews and analytics."
+        badge={`Step ${currentStep} of 7`}
+      />
+
+      {/* 1. Progress Card */}
+      <div className="erp-card p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border-strong)] inline-flex items-center gap-1">
-                <Shield className="w-3.5 h-3.5" />
-                MaVi Career Intelligence
-              </span>
-              <span className="text-xs text-[var(--text-muted)]">Step {currentStep} of 7</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight">
-              Candidate Onboarding & Career Personalization
-            </h1>
-            <p className="text-sm text-[var(--text-secondary)] mt-1">
-              Configure your career track, experience level, and competencies to unlock customized AI mock interviews and analytics.
-            </p>
+          <div className="flex items-center gap-2">
+            <span className="px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-[var(--accent-subtle)] text-[var(--accent-primary)] border border-[var(--border-color)] inline-flex items-center gap-1">
+              <Shield className="w-3.5 h-3.5" />
+              MaVi Career Intelligence
+            </span>
           </div>
 
           <div className="shrink-0 text-right">
-            <span className="text-xs font-semibold text-[var(--text-muted)] block">Completion</span>
-            <span className="text-2xl font-bold font-mono text-[var(--text-primary)]">
+            <span className="text-xs font-medium text-[var(--text-muted)] block">Completion</span>
+            <span className="text-xl font-bold font-mono text-[var(--text-primary)]">
               {Math.round(((currentStep - 1) / 6) * 100)}%
             </span>
           </div>
         </div>
 
         {/* Progress Bar */}
-        <div className="w-full bg-[var(--glass-hover)] border border-[var(--glass-border)] h-2 rounded-full overflow-hidden mt-6">
+        <div className="w-full bg-[var(--bg-subtle)] border border-[var(--border-color)] h-2 rounded-full overflow-hidden mt-4">
           <div
-            className="h-full bg-[var(--btn-primary-bg)] rounded-full transition-all duration-300 ease-out"
+            className="h-full bg-[var(--accent-primary)] rounded-full transition-all duration-300 ease-out"
             style={{ width: `${Math.round(((currentStep - 1) / 6) * 100)}%` }}
           />
         </div>

@@ -1,7 +1,7 @@
 import Button from './Button';
 
 /**
- * Obsidian Glass Empty State Component
+ * Clean Empty State Component
  */
 export default function EmptyState({
   icon: Icon,
@@ -12,22 +12,22 @@ export default function EmptyState({
   className = '',
 }) {
   return (
-    <div className={`glass-card p-12 text-center flex flex-col items-center justify-center ${className}`}>
+    <div className={`erp-card p-10 text-center flex flex-col items-center justify-center ${className}`}>
       {Icon && (
-        <div className="w-12 h-12 rounded-xl glass-surface-subtle border border-[var(--glass-border)] text-[var(--text-secondary)] flex items-center justify-center mb-4">
-          <Icon className="w-6 h-6" />
+        <div className="w-11 h-11 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-color)] text-[var(--text-muted)] flex items-center justify-center mb-3.5">
+          <Icon className="w-5 h-5" />
         </div>
       )}
-      <h3 className="text-base font-semibold text-[var(--text-primary)]">
+      <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
         {title}
       </h3>
       {description && (
-        <p className="text-sm text-[var(--text-secondary)] mt-1.5 max-w-sm">
+        <p className="text-[13px] text-[var(--text-secondary)] mt-1 max-w-sm">
           {description}
         </p>
       )}
       {actionLabel && onAction && (
-        <div className="mt-5">
+        <div className="mt-4">
           <Button variant="secondary" size="sm" onClick={onAction}>
             {actionLabel}
           </Button>

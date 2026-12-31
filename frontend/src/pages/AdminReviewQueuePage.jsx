@@ -1,27 +1,23 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   ShieldAlert,
-  ShieldCheck,
   AlertTriangle,
   CheckCircle,
-  XCircle,
   Search,
   Filter,
   Clock,
-  User,
   RefreshCw,
   FileText,
   Edit3,
   Scale,
   History,
-  Award,
-  ChevronRight,
   Sliders,
 } from 'lucide-react';
 import { reviewQueueAPI } from '../api';
-import Card, { CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/Card';
+import Card, { CardHeader, CardContent } from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
+import PageHeader from '../components/layout/PageHeader';
 import toast from 'react-hot-toast';
 
 export default function AdminReviewQueuePage() {
@@ -92,11 +88,17 @@ export default function AdminReviewQueuePage() {
   }, [activeTab, filterType, search, page]);
 
   useEffect(() => {
-    loadStats();
+    const timer = setTimeout(() => {
+      loadStats();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadStats]);
 
   useEffect(() => {
-    loadQueue();
+    const timer = setTimeout(() => {
+      loadQueue();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadQueue]);
 
   // Open inspection modal
@@ -206,18 +208,10 @@ export default function AdminReviewQueuePage() {
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] flex items-center gap-2">
-            <ShieldCheck className="w-7 h-7 text-emerald-500" />
-            Evaluation Review Queue
-          </h1>
-          <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Audit flagged AI evaluations, resolve adversarial input detections, and arbitrate score disputes.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+      <PageHeader
+        title="Evaluation Review Queue"
+        subtitle="Audit flagged AI evaluations, resolve adversarial input detections, and arbitrate score disputes."
+        actions={
           <Button
             variant="outline"
             size="sm"
@@ -230,8 +224,8 @@ export default function AdminReviewQueuePage() {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       {/* KPI Stats Bar */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -482,7 +476,7 @@ export default function AdminReviewQueuePage() {
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
         title="Human Reviewer Audit & Dispute Resolution"
-        className="max-w-4xl"
+        maxWidth="4xl"
       >
         {detailLoading || !sessionDetail ? (
           <div className="p-8 text-center text-[var(--text-muted)]">

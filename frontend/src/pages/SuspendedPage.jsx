@@ -7,26 +7,26 @@ export default function SuspendedPage() {
   return (
     <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md text-center">
-        <div className="glass-card p-8 sm:p-10 border-red-500/30">
-          <div className="w-16 h-16 rounded-2xl bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto mb-5 border border-red-500/25">
-            <RiForbidLine className="text-3xl" />
+        <div className="erp-card p-8 sm:p-9 border-red-300 dark:border-red-900/50 shadow-erp-elevated">
+          <div className="w-14 h-14 rounded-lg bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto mb-5 border border-red-200 dark:border-red-800/50">
+            <RiForbidLine className="text-2xl" />
           </div>
 
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-500/10 text-red-700 dark:text-red-300 border border-red-500/25 mb-2">
+          <span className="badge-danger mb-2">
             ACCOUNT SUSPENDED
           </span>
 
-          <h1 className="text-2xl font-display font-bold text-[var(--text-primary)] mt-2">
+          <h1 className="erp-page-title mt-2">
             Account Disabled
           </h1>
-          <p className="text-[var(--text-secondary)] text-sm mt-3 leading-relaxed">
+          <p className="text-[var(--text-secondary)] text-[13px] mt-2.5 leading-relaxed">
             Your account has been suspended by a platform administrator due to an administrative policy action. If you believe this is an error, please reach out to platform support.
           </p>
 
-          <div className="mt-8">
+          <div className="mt-7">
             <button
               onClick={logout}
-              className="glass-button w-full py-2.5 text-sm"
+              className="btn-secondary w-full py-2.5 text-sm"
             >
               Sign Out
             </button>
@@ -36,4 +36,3 @@ export default function SuspendedPage() {
     </div>
   );
 }
-

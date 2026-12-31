@@ -10,7 +10,7 @@ import AdminPlatformAnalytics from './AdminPlatformAnalytics';
 import AdminRecentAuditActivity from './AdminRecentAuditActivity';
 import AdminSystemHealth from './AdminSystemHealth';
 import AdminShortcutsGrid from './AdminShortcutsGrid';
-import { RefreshCw, Users, ShieldCheck, Settings } from 'lucide-react';
+import { RefreshCw, Users, ShieldCheck } from 'lucide-react';
 
 /**
  * AdminDashboard Orchestrator Component
@@ -85,8 +85,12 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (isAuthenticated && (user?.id || user?.email)) {
-      loadAdminWorkspace();
+      const timer = setTimeout(() => {
+        loadAdminWorkspace();
+      }, 0);
+      return () => clearTimeout(timer);
     }
+    return undefined;
   }, [isAuthenticated, user]);
 
   const headerActions = (
@@ -95,23 +99,23 @@ export default function AdminDashboard() {
         type="button"
         onClick={() => loadAdminWorkspace(true)}
         disabled={loading || refreshing}
-        className="glass-button p-2"
+        className="btn-secondary p-2"
         title="Refresh Platform Telemetry"
       >
-        <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-[var(--text-primary)]' : ''}`} />
+        <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-[var(--accent-primary)]' : ''}`} />
       </button>
 
       <Link
         to="/admin/users"
-        className="glass-button px-3.5 py-2 text-xs font-semibold"
+        className="btn-secondary px-3.5 py-2 text-xs font-medium"
       >
-        <Users className="w-3.5 h-3.5 text-[var(--text-primary)]" />
+        <Users className="w-3.5 h-3.5" />
         <span>User Directory</span>
       </Link>
 
       <Link
         to="/admin/recruiters"
-        className="btn-primary px-4 py-2 text-xs"
+        className="btn-primary px-3.5 py-2 text-xs font-medium"
       >
         <ShieldCheck className="w-3.5 h-3.5" />
         <span>Verification Queue</span>
@@ -120,11 +124,10 @@ export default function AdminDashboard() {
   );
 
   return (
-    <div className="space-y-6 pb-12 font-sans animate-fade-in">
-      {/* Page Header (No Horizontal Navbar) */}
+    <div className="space-y-6 pb-10 animate-fade-in">
       <PageHeader
         title="Platform Governance & Control Center"
-        subtitle="Operational telemetry, recruiter verification reviews, mock session monitoring, and audit log oversight."
+        subtitle="Operational telemetry, recruiter verification reviews, session monitoring, and audit log oversight."
         actions={headerActions}
       />
 

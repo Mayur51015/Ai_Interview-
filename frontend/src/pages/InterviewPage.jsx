@@ -3,6 +3,7 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { interviewAPI, interviewConfigAPI } from '../api';
 import { INTERVIEW_CATEGORIES, getScoreColor } from '../utils/constants';
 import LoadingSpinner from '../components/common/LoadingSpinner';
+import PageHeader from '../components/layout/PageHeader';
 import EvidenceCitation from '../components/common/EvidenceCitation';
 import toast from 'react-hot-toast';
 import {
@@ -20,8 +21,6 @@ import {
   HiOutlineDocumentText,
   HiOutlineLightBulb,
   HiOutlineClock,
-  HiOutlineBriefcase,
-  HiOutlineAcademicCap,
   HiOutlineX,
 } from 'react-icons/hi';
 
@@ -55,15 +54,6 @@ const DIFFICULTY_CONFIG = [
     activeText: 'text-rose-900 dark:text-rose-200',
     dotColor: 'bg-rose-500',
   },
-];
-
-const POPULAR_ROLES = [
-  'Full Stack Developer',
-  'Frontend Developer',
-  'Backend Systems Engineer',
-  'Node.js Engineer',
-  'React Developer',
-  'DevOps / Cloud Engineer',
 ];
 
 export default function InterviewPage() {
@@ -307,7 +297,9 @@ export default function InterviewPage() {
           if (activeRes.data?.data?.active) {
             setActiveSession(activeRes.data.data.active);
           }
-        } catch (_) {}
+        } catch {
+          // Ignore secondary active session reload errors
+        }
       }
     } finally {
       setIsStarting(false);
@@ -389,17 +381,12 @@ export default function InterviewPage() {
     const displayedTypes = showAllTypes ? [...(primaryType ? [primaryType] : []), ...recommendedTypes, ...electiveTypes] : [...(primaryType ? [primaryType] : []), ...recommendedTypes];
 
     return (
-      <div className="page-container animate-fade-in">
+      <div className="page-container">
         <div className="max-w-4xl mx-auto">
-          {/* Header with High-Contrast Typography */}
-          <div className="mb-6">
-            <h1 className="text-2xl sm:text-3xl font-display font-bold text-[var(--text-primary)] tracking-tight">
-              Role-Aware Interview Configuration
-            </h1>
-            <p className="text-sm text-[var(--text-muted)] mt-1">
-              Personalized AI mock interview calibrated to your professional career track, target role, and experience tier.
-            </p>
-          </div>
+          <PageHeader
+            title="Role-Aware Interview Configuration"
+            subtitle="Personalized AI mock interview calibrated to your professional career track, target role, and experience tier."
+          />
 
           {/* Active Session Warning Banner */}
           {activeSession && (() => {
@@ -689,7 +676,7 @@ export default function InterviewPage() {
 
             {/* 2. Assessed Competencies Showcase */}
             {((selectedTypeObj && selectedTypeObj.competencies?.length > 0) || (setup.competencies && setup.competencies.length > 0)) && (
-              <div className="p-4 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700">
+              <div className="p-4 rounded-xl glass-surface-subtle">
                 <div className="flex items-center gap-2 mb-2">
                   <HiOutlineShieldCheck className="w-4 h-4 text-primary-600 dark:text-primary-400 shrink-0" />
                   <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
@@ -749,12 +736,22 @@ export default function InterviewPage() {
                     Calibrated for {candidateSummary?.experienceLabel || 'your experience tier'}.
                   </p>
                 </div>
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full capitalize bg-surface-100 dark:bg-surface-800 text-[var(--text-primary)] border border-surface-200 dark:border-surface-700">
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full capitalize glass-surface-subtle text-[var(--text-primary)]">
                   Selected: {setup.difficulty}
                 </span>
               </div>
 
-              <div className={`grid grid-cols-1 sm:grid-cols-${filteredDiffConfigs.length} gap-3`}>
+              <div
+                className={`grid grid-cols-1 gap-3 ${
+                  filteredDiffConfigs.length === 1
+                    ? 'sm:grid-cols-1'
+                    : filteredDiffConfigs.length === 2
+                    ? 'sm:grid-cols-2'
+                    : filteredDiffConfigs.length === 3
+                    ? 'sm:grid-cols-3'
+                    : 'sm:grid-cols-4'
+                }`}
+              >
                 {filteredDiffConfigs.map((d) => {
                   const isSelected = setup.difficulty === d.value;
                   return (
@@ -947,7 +944,7 @@ export default function InterviewPage() {
           <div className="flex flex-wrap items-center gap-2">
             <div className="badge-primary">Q{question?.questionNumber || 1}/{question?.totalQuestions || interview?.totalQuestions || 5}</div>
             {question?.questionType && (
-              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-surface-100 dark:bg-surface-800 text-[var(--text-secondary)] border border-surface-200 dark:border-surface-700 font-mono">
+              <span className="text-[11px] px-2.5 py-0.5 rounded-full glass-surface-subtle text-[var(--text-secondary)] font-mono">
                 {String(question.questionType).replace(/_/g, ' ')}
               </span>
             )}
@@ -957,7 +954,7 @@ export default function InterviewPage() {
               </span>
             )}
             {question?.isFollowUp && (
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-primary-500/20 text-primary-300 border border-primary-500/40 font-medium">
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-[var(--glass-hover)] text-[var(--text-primary)] border border-[var(--glass-border-strong)] font-medium">
                 Adaptive Follow-up {question.parentQuestionNumber ? `(re: Q${question.parentQuestionNumber})` : ''}
               </span>
             )}
@@ -1060,9 +1057,9 @@ export default function InterviewPage() {
                 <span>Interview Progress</span>
                 <span>{progressPercent}% Complete</span>
               </div>
-              <div className="w-full bg-surface-200 dark:bg-surface-700 h-2 rounded-full overflow-hidden">
+              <div className="w-full bg-[var(--glass-hover)] h-2 rounded-full overflow-hidden">
                 <div
-                  className="bg-primary-600 dark:bg-primary-500 h-full rounded-full transition-all duration-500"
+                  className="bg-[var(--btn-primary-bg)] h-full rounded-full transition-all duration-500"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
@@ -1084,7 +1081,7 @@ export default function InterviewPage() {
                     / 10
                   </span>
                   {evalData.rawWeightedScore !== undefined && evalData.rawWeightedScore !== evalData.score && (
-                    <span className="text-xs font-mono px-2 py-0.5 rounded bg-surface-100 dark:bg-surface-800 text-[var(--text-muted)] border border-surface-200 dark:border-surface-700">
+                    <span className="text-xs font-mono px-2 py-0.5 rounded glass-surface-subtle text-[var(--text-muted)]">
                       Raw: {evalData.rawWeightedScore}/10
                     </span>
                   )}
@@ -1093,7 +1090,7 @@ export default function InterviewPage() {
 
               {/* Confidence methodology explanation */}
               {evalData.confidenceExplanation && (
-                <div className="sm:max-w-md bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700/60 rounded-xl p-3 text-left">
+                <div className="sm:max-w-md glass-surface-subtle rounded-xl p-3 text-left">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)] mb-1">
                     <HiOutlineInformationCircle className="w-3.5 h-3.5 text-primary-500 shrink-0" />
                     <span>Evidence-Based Confidence Audit</span>
@@ -1148,7 +1145,7 @@ export default function InterviewPage() {
                           <span className="text-xs font-bold text-[var(--text-primary)] leading-snug">
                             {c.label}
                           </span>
-                          <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-surface-100 dark:bg-surface-800 text-[var(--text-secondary)] border border-surface-200 dark:border-surface-700 shrink-0">
+                          <span className="text-[11px] font-mono px-2 py-0.5 rounded glass-surface-subtle text-[var(--text-secondary)] shrink-0">
                             Weight {pct}%
                           </span>
                         </div>
@@ -1164,7 +1161,7 @@ export default function InterviewPage() {
                             </span>
                           </div>
 
-                          <div className="w-full bg-surface-100 dark:bg-surface-800 h-2 rounded-full overflow-hidden">
+                          <div className="w-full bg-[var(--glass-hover)] h-2 rounded-full overflow-hidden">
                             <div
                               className={`h-full rounded-full ${barColor} transition-all duration-500`}
                               style={{ width: `${Math.min(100, Math.max(5, c.score * 10))}%` }}
@@ -1300,7 +1297,7 @@ export default function InterviewPage() {
 
           {/* ── 6. Benchmark Reference Answer (Collapsible with toggle) ── */}
           {evalData.suggestedReferenceAnswer && (
-            <div className="glass-card-strong border border-[var(--glass-border-strong)] rounded-2xl p-6 space-y-3">
+            <div className="glass-surface-strong rounded-2xl p-6 space-y-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
                   <HiOutlineSparkles className="w-5 h-5 text-[var(--text-primary)]" />
@@ -1320,7 +1317,7 @@ export default function InterviewPage() {
               </div>
 
               {isRefExpanded ? (
-                <div className="mt-3 p-4 sm:p-5 rounded-xl bg-surface-50 dark:bg-surface-950/80 border border-surface-200 dark:border-surface-800 animate-fade-in">
+                <div className="mt-3 p-4 sm:p-5 rounded-xl glass-surface-subtle animate-fade-in">
                   <div className="text-xs sm:text-sm text-[var(--text-secondary)] font-sans leading-relaxed whitespace-pre-wrap">
                     {evalData.suggestedReferenceAnswer}
                   </div>
@@ -1347,7 +1344,7 @@ export default function InterviewPage() {
                 {(evalData.improvements || evalData.suggestions).map((item, i) => (
                   <div
                     key={i}
-                    className="flex items-start gap-3 p-3 rounded-xl bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700/50 text-xs sm:text-sm text-[var(--text-secondary)]"
+                    className="flex items-start gap-3 p-3 rounded-xl glass-surface-subtle text-xs sm:text-sm text-[var(--text-secondary)]"
                   >
                     <span className="w-5 h-5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950/80 dark:text-amber-300 font-bold text-xs flex items-center justify-center shrink-0 border border-amber-300 dark:border-amber-700/60">
                       {i + 1}
@@ -1441,15 +1438,15 @@ export default function InterviewPage() {
             Interview Performance Report
           </h1>
           <div className="flex flex-wrap items-center justify-center gap-2 mb-6 text-xs text-[var(--text-muted)]">
-            <span className="px-2.5 py-1 rounded-md bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700/60 font-semibold text-[var(--text-primary)]">
+            <span className="px-2.5 py-1 rounded-md glass-surface-subtle font-semibold text-[var(--text-primary)]">
               {report.role}
             </span>
             <span>•</span>
-            <span className="px-2.5 py-1 rounded-md bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700/60 capitalize text-[var(--text-secondary)]">
+            <span className="px-2.5 py-1 rounded-md glass-surface-subtle capitalize text-[var(--text-secondary)]">
               {report.category}
             </span>
             <span>•</span>
-            <span className="px-2.5 py-1 rounded-md bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700/60 capitalize text-[var(--text-secondary)]">
+            <span className="px-2.5 py-1 rounded-md glass-surface-subtle capitalize text-[var(--text-secondary)]">
               {report.difficulty}
             </span>
             {report.duration && (
@@ -1471,19 +1468,19 @@ export default function InterviewPage() {
             </div>
 
             <div className="grid grid-cols-3 gap-3">
-              <div className="bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700/50 rounded-xl p-3 text-center min-w-[80px]">
+              <div className="glass-surface-subtle rounded-xl p-3 text-center min-w-[80px]">
                 <p className="text-[10px] uppercase font-bold text-[var(--text-muted)] mb-0.5">Relevance</p>
                 <p className={`text-base font-bold font-display ${getScoreColor(report.scores?.relevance)}`}>
                   {report.scores?.relevance ?? report.scores?.overall}/10
                 </p>
               </div>
-              <div className="bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700/50 rounded-xl p-3 text-center min-w-[80px]">
+              <div className="glass-surface-subtle rounded-xl p-3 text-center min-w-[80px]">
                 <p className="text-[10px] uppercase font-bold text-[var(--text-muted)] mb-0.5">Clarity</p>
                 <p className={`text-base font-bold font-display ${getScoreColor(report.scores?.clarity)}`}>
                   {report.scores?.clarity ?? report.scores?.overall}/10
                 </p>
               </div>
-              <div className="bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700/50 rounded-xl p-3 text-center min-w-[80px]">
+              <div className="glass-surface-subtle rounded-xl p-3 text-center min-w-[80px]">
                 <p className="text-[10px] uppercase font-bold text-[var(--text-muted)] mb-0.5">Completeness</p>
                 <p className={`text-base font-bold font-display ${getScoreColor(report.scores?.completeness)}`}>
                   {report.scores?.completeness ?? report.scores?.overall}/10
@@ -1500,11 +1497,11 @@ export default function InterviewPage() {
 
         {/* Adaptive Assessment Summary (if follow-ups were generated) */}
         {report.adaptiveSummary?.followUpsTriggered > 0 && (
-          <div className="glass-card p-5 border-l-4 border-l-primary-500 bg-primary-50/50 dark:bg-primary-950/20">
+          <div className="glass-card p-5 border-l-4 border-l-[var(--text-primary)]">
             <div className="flex items-center gap-2 mb-2">
               <span className="text-base">⚡</span>
               <h3 className="text-sm font-bold text-[var(--text-primary)]">Adaptive Follow-Up Execution</h3>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-primary-100 text-primary-800 dark:bg-primary-500/20 dark:text-primary-300 font-mono">
+              <span className="text-xs px-2 py-0.5 rounded-full glass-surface-subtle text-[var(--text-primary)] font-mono">
                 {report.adaptiveSummary.followUpsTriggered} {report.adaptiveSummary.followUpsTriggered === 1 ? 'follow-up' : 'follow-ups'}
               </span>
             </div>
@@ -1515,7 +1512,7 @@ export default function InterviewPage() {
               <div className="flex flex-wrap gap-1.5 items-center text-xs">
                 <span className="text-[var(--text-muted)]">Strategies calibrated:</span>
                 {report.adaptiveSummary.strategiesUsed.map((st, i) => (
-                  <span key={i} className="px-2 py-0.5 rounded bg-surface-100 dark:bg-surface-800 text-[var(--text-secondary)] font-mono text-[11px] border border-surface-200 dark:border-surface-700">
+                  <span key={i} className="px-2 py-0.5 rounded glass-surface-subtle text-[var(--text-secondary)] font-mono text-[11px]">
                     {st}
                   </span>
                 ))}
@@ -1620,7 +1617,7 @@ export default function InterviewPage() {
                           </span>
                         )}
                         {q.followUpType && (
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-surface-100 dark:bg-surface-800 text-[var(--text-muted)] border border-surface-200 dark:border-surface-700 uppercase">
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded glass-surface-subtle text-[var(--text-muted)] uppercase">
                             {q.followUpType}
                           </span>
                         )}
@@ -1657,7 +1654,7 @@ export default function InterviewPage() {
                       </span>
                       <div className="grid sm:grid-cols-2 gap-2.5">
                         {q.criteria.map((c) => (
-                          <div key={c.name} className="bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700/40 rounded-lg p-2.5 text-xs">
+                          <div key={c.name} className="glass-surface-subtle rounded-lg p-2.5 text-xs">
                             <div className="flex justify-between items-center mb-1">
                               <span className="font-semibold text-[var(--text-primary)]">{c.label}</span>
                               <span className="text-primary-600 dark:text-primary-400 font-bold">{c.score}/10</span>

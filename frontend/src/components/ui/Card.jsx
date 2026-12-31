@@ -1,12 +1,12 @@
 /**
- * Obsidian Liquid Glass Card System
- * Composable primitives: Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter
+ * Unified Educational ERP Card System
+ * Crisp 1px border surface with subtle card shadow and 8px radius.
  */
 
 export function Card({ children, className = '', hover = false, ...props }) {
   return (
     <div
-      className={`${hover ? 'glass-card-hover' : 'glass-card'} ${className}`}
+      className={`${hover ? 'erp-card-hover' : 'erp-card'} ${className}`}
       {...props}
     >
       {children}
@@ -16,7 +16,7 @@ export function Card({ children, className = '', hover = false, ...props }) {
 
 export function CardHeader({ children, className = '', ...props }) {
   return (
-    <div className={`p-6 border-b border-[var(--glass-border)] ${className}`} {...props}>
+    <div className={`px-5 py-4 border-b border-[var(--border-color)] ${className}`} {...props}>
       {children}
     </div>
   );
@@ -25,7 +25,7 @@ export function CardHeader({ children, className = '', ...props }) {
 export function CardTitle({ children, className = '', ...props }) {
   return (
     <h3
-      className={`text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight ${className}`}
+      className={`erp-card-title ${className}`}
       {...props}
     >
       {children}
@@ -35,7 +35,7 @@ export function CardTitle({ children, className = '', ...props }) {
 
 export function CardDescription({ children, className = '', ...props }) {
   return (
-    <p className={`text-sm text-[var(--text-secondary)] mt-1 ${className}`} {...props}>
+    <p className={`text-[13px] text-[var(--text-secondary)] mt-0.5 ${className}`} {...props}>
       {children}
     </p>
   );
@@ -43,7 +43,7 @@ export function CardDescription({ children, className = '', ...props }) {
 
 export function CardContent({ children, className = '', ...props }) {
   return (
-    <div className={`p-6 ${className}`} {...props}>
+    <div className={`p-5 ${className}`} {...props}>
       {children}
     </div>
   );
@@ -52,7 +52,7 @@ export function CardContent({ children, className = '', ...props }) {
 export function CardFooter({ children, className = '', ...props }) {
   return (
     <div
-      className={`p-6 border-t border-[var(--glass-border)] flex items-center justify-between gap-4 ${className}`}
+      className={`px-5 py-3.5 border-t border-[var(--border-color)] bg-[var(--surface-subtle)] rounded-b-lg flex items-center justify-between gap-4 ${className}`}
       {...props}
     >
       {children}

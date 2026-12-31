@@ -47,15 +47,15 @@ const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 function PageLoader() {
   return (
-    <div className="flex items-center justify-center min-h-[40vh] p-8">
-      <div className="flex flex-col items-center gap-3">
+    <div className="flex items-center justify-center min-h-[45vh] p-8">
+      <div className="flex flex-col items-center gap-3 bg-[var(--surface-card)] border border-[var(--border-color)] rounded-lg px-8 py-6 shadow-erp">
         <img
           src="/brand/mavi-logo.png"
           alt="Loading MaVi AI..."
-          className="w-12 h-12 object-contain animate-pulse select-none"
+          className="w-10 h-10 object-contain select-none"
         />
-        <div className="w-5 h-5 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
-        <p className="text-xs text-surface-500 dark:text-surface-400 font-medium">Loading workspace...</p>
+        <div className="w-5 h-5 border-2 border-[var(--accent-primary)] border-t-transparent rounded-full animate-spin" />
+        <p className="text-xs text-[var(--text-secondary)] font-medium">Loading workspace...</p>
       </div>
     </div>
   );
@@ -294,7 +294,7 @@ export default function App() {
               <Route
                 path="/interviewer/dashboard"
                 element={
-                  <ProtectedRoute>
+                  <ProtectedRoute rolesAllowed={['RECRUITER']} adminGovernance>
                     <InterviewerDashboardPage />
                   </ProtectedRoute>
                 }
@@ -302,8 +302,8 @@ export default function App() {
               <Route
                 path="/interviewer/availability"
                 element={
-                  <ProtectedRoute>
-                    <InterviewerDashboardPage />
+                  <ProtectedRoute rolesAllowed={['RECRUITER']} adminGovernance>
+                    <InterviewerDashboardPage initialTab="availability" />
                   </ProtectedRoute>
                 }
               />
@@ -363,7 +363,7 @@ export default function App() {
             toastOptions={{
               duration: 3500,
               className:
-                '!bg-[var(--glass-surface-strong)] !backdrop-blur-md !text-[var(--text-primary)] !border !border-[var(--glass-border-strong)] !rounded-xl !shadow-glass !text-xs sm:!text-sm',
+                '!bg-[var(--surface-card)] !text-[var(--text-primary)] !border !border-[var(--border-color)] !rounded-lg !shadow-erp-elevated !text-xs sm:!text-sm',
               success: { iconTheme: { primary: '#16A34A', secondary: '#fff' } },
               error: { iconTheme: { primary: '#DC2626', secondary: '#fff' } },
             }}

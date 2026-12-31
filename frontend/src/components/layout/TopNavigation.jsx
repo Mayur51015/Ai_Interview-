@@ -1,31 +1,71 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Menu, User, LogOut, Settings, ChevronDown, Shield, Camera } from 'lucide-react';
+import { Menu, User, LogOut, Settings, ChevronDown, Shield, Camera, Radio, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { liveAPI } from '../../api';
 import NotificationBell from '../common/NotificationBell';
+import ThemeToggle from '../common/ThemeToggle';
 import Breadcrumbs from './Breadcrumbs';
 import AvatarModal from '../common/AvatarModal';
 
 /**
- * Enterprise Top Navigation Bar (Zeal ERP Style)
- * Height: 64px, Sticky, Top-level actions, breadcrumbs, search, user menu.
+ * Global Enterprise Top Navigation Bar
+ * Compact 56px sticky bar across all authenticated portal views:
+ * - Left: Mobile menu / Desktop sidebar collapse toggle & Breadcrumbs
+ * - Right: Active live interview rejoin pill, Role indicator, NotificationBell, ThemeToggle, Profile menu
  */
-export default function TopNavigation({ onToggleSidebar, onToggleMobile }) {
-  const { user, logout } = useAuth();
+export default function TopNavigation({ isCollapsed = false, onToggleSidebar, onToggleMobile }) {
+  const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
   const [profileOpen, setProfileOpen] = useState(false);
   const [avatarModalOpen, setAvatarModalOpen] = useState(false);
+  const [activeInterview, setActiveInterview] = useState(null);
   const dropdownRef = useRef(null);
 
-  // Close dropdown when clicking outside
+  // Check active live interview for one-click session reentry
+  const checkActiveInterview = useCallback(async () => {
+    if (!isAuthenticated) return;
+    try {
+      const res = await liveAPI.getActiveSession();
+      if (res.data?.success && res.data.data?.hasActive) {
+        setActiveInterview(res.data.data.activeInterview);
+      } else {
+        setActiveInterview(null);
+      }
+    } catch {
+      setActiveInterview(null);
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      checkActiveInterview();
+    }, 0);
+    const interval = setInterval(checkActiveInterview, 30000);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(interval);
+    };
+  }, [checkActiveInterview]);
+
+  // Close profile dropdown on outside click or Escape
   useEffect(() => {
     function handleClickOutside(e) {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
         setProfileOpen(false);
       }
     }
+    function handleKeyDown(e) {
+      if (e.key === 'Escape') {
+        setProfileOpen(false);
+      }
+    }
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const handleLogout = async () => {
@@ -34,162 +74,146 @@ export default function TopNavigation({ onToggleSidebar, onToggleMobile }) {
     navigate('/login');
   };
 
-  const primaryRole = (user?.role || 'FRESHER').toUpperCase();
+  const rawRole = (user?.role || (user?.roles && user.roles[0]) || 'CANDIDATE').toUpperCase();
+  const primaryRole = rawRole === 'FRESHER' ? 'CANDIDATE' : rawRole;
   const displayName = user?.name || user?.user_metadata?.name || user?.email?.split('@')[0] || 'User';
   const displayEmail = user?.email || '';
+  const avatarUrl = user?.avatar || user?.avatarUrl || user?.user_metadata?.avatar_url;
   const initial = displayName.charAt(0).toUpperCase();
 
   return (
-    <header className="sticky top-0 z-30 h-16 bg-white dark:bg-surface-800 border-b border-surface-200 dark:border-surface-700/80 px-4 sm:px-6 flex items-center justify-between shadow-2xs transition-colors">
-      {/* Left: Sidebar Toggle & Breadcrumbs */}
-      <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-        {/* Mobile Hamburger */}
+    <header className="sticky top-0 z-30 h-14 bg-[var(--surface-card)] border-b border-[var(--border-color)] px-4 sm:px-6 flex items-center justify-between gap-3">
+      {/* Left: Sidebar Controls & Persistent Breadcrumbs */}
+      <div className="flex items-center gap-3 min-w-0">
         <button
+          type="button"
           onClick={onToggleMobile}
-          className="md:hidden p-2 rounded-lg text-[#64748B] hover:text-[#172033] dark:hover:text-white hover:bg-surface-100 dark:hover:bg-surface-700 focus:outline-none transition-colors"
-          aria-label="Open mobile menu"
+          className="md:hidden p-1.5 rounded-md text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] focus:outline-none transition-colors"
+          aria-label="Open navigation menu"
         >
           <Menu className="w-5 h-5" />
         </button>
 
-        {/* Desktop Collapse Toggle */}
         <button
+          type="button"
           onClick={onToggleSidebar}
-          className="hidden md:flex p-2 rounded-lg text-[#64748B] hover:text-[#172033] dark:hover:text-white hover:bg-surface-100 dark:hover:bg-surface-700 focus:outline-none transition-colors"
-          aria-label="Toggle sidebar collapse"
+          className="hidden md:flex p-1.5 rounded-md text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] focus:outline-none transition-colors"
+          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
-          <Menu className="w-5 h-5" />
+          {isCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
         </button>
 
-        {/* Breadcrumb Navigation */}
-        <div className="hidden sm:block">
+        <div className="min-w-0">
           <Breadcrumbs />
         </div>
       </div>
 
-      {/* Right: Actions, Notifications, Theme, User Menu */}
-      <div className="flex items-center gap-2 sm:gap-3">
-        {/* Interactive Role Portal Switcher */}
-        <div className="relative group">
-          <button
-            type="button"
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold tracking-wider uppercase border border-surface-200 bg-surface-50 text-[#1E3A5F] hover:bg-surface-100 hover:border-surface-300 transition-all shadow-2xs"
+      {/* Right: Active Session Pill, Notifications, Theme, Profile */}
+      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        {activeInterview && (
+          <Link
+            to={activeInterview.rejoinUrl || `/live-interview?room=${activeInterview.roomId}`}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white transition-colors"
+            title="Return to active live interview room"
           >
-            <Shield className="w-3.5 h-3.5 text-[#2563EB]" />
-            <span>{primaryRole} PORTAL</span>
-            <ChevronDown className="w-3 h-3 text-slate-400" />
-          </button>
+            <Radio className="w-3.5 h-3.5 animate-pulse" />
+            <span className="hidden sm:inline">Live Interview Active — Rejoin</span>
+            <span className="sm:hidden">Rejoin</span>
+          </Link>
+        )}
 
-          {/* Quick Portal Switcher Dropdown */}
-          <div className="absolute right-0 mt-1 w-52 bg-white border border-surface-200 rounded-xl shadow-xl hidden group-hover:block z-50 py-1.5 text-xs animate-slide-down">
-            <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-surface-100 mb-1">
-              Switch Role Portal View
-            </div>
-            <Link
-              to="/fresher/dashboard"
-              className="flex items-center justify-between px-3 py-2 text-slate-700 hover:bg-blue-50 hover:text-[#2563EB] transition-colors"
-            >
-              <span>Fresher / Learner Hub</span>
-              {primaryRole === 'FRESHER' && <span className="w-1.5 h-1.5 rounded-full bg-[#2563EB]" />}
-            </Link>
-            <Link
-              to="/recruiter/dashboard"
-              className="flex items-center justify-between px-3 py-2 text-slate-700 hover:bg-blue-50 hover:text-[#2563EB] transition-colors"
-            >
-              <span>Recruiter Pipeline</span>
-              {primaryRole === 'RECRUITER' && <span className="w-1.5 h-1.5 rounded-full bg-[#2563EB]" />}
-            </Link>
-            <Link
-              to="/admin/dashboard"
-              className="flex items-center justify-between px-3 py-2 text-slate-700 hover:bg-blue-50 hover:text-[#2563EB] transition-colors"
-            >
-              <span>Admin Control Center</span>
-              {primaryRole === 'ADMIN' && <span className="w-1.5 h-1.5 rounded-full bg-[#2563EB]" />}
-            </Link>
-          </div>
-        </div>
-
-        {/* Notification Bell */}
         <NotificationBell />
 
-        <div className="h-5 w-px bg-surface-200 dark:bg-surface-700 mx-1 hidden sm:block" />
+        <ThemeToggle variant="icon" />
 
-        {/* User Profile Dropdown */}
+        <div className="h-5 w-px bg-[var(--border-color)] mx-0.5 hidden sm:block" />
+
+        {/* Profile Dropdown */}
         <div className="relative" ref={dropdownRef}>
           <button
-            onClick={() => setProfileOpen(!profileOpen)}
-            className="flex items-center gap-2.5 p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border border-transparent hover:border-surface-200 dark:hover:border-surface-700 hover:bg-surface-50 dark:hover:bg-surface-700/60 transition-all focus:outline-none"
+            type="button"
+            onClick={() => setProfileOpen((prev) => !prev)}
+            className="flex items-center gap-2 px-1.5 py-1 rounded-lg border border-transparent hover:border-[var(--border-color)] hover:bg-[var(--surface-hover)] transition-colors focus:outline-none"
             aria-expanded={profileOpen}
+            aria-label="User account menu"
           >
-            {user?.avatar || user?.avatarUrl ? (
+            {avatarUrl ? (
               <img
-                src={user.avatar || user.avatarUrl}
+                src={avatarUrl}
                 alt={displayName}
-                className="w-8 h-8 rounded-lg object-cover border border-surface-200 shadow-xs"
+                className="w-7 h-7 rounded-md object-cover border border-[var(--border-color)]"
               />
             ) : (
-              <div className="w-8 h-8 rounded-lg bg-[#1E3A5F] text-white flex items-center justify-center font-bold text-xs uppercase shadow-xs">
+              <div className="w-7 h-7 rounded-md bg-[var(--accent-primary)] text-white flex items-center justify-center font-semibold text-xs uppercase">
                 {initial}
               </div>
             )}
 
-            <div className="hidden md:block text-left">
-              <p className="text-xs font-semibold text-[#172033] dark:text-white leading-tight truncate max-w-[120px]">
+            <div className="hidden md:block text-left max-w-[130px]">
+              <p className="text-xs font-semibold text-[var(--text-primary)] leading-tight truncate">
                 {displayName}
               </p>
-              <p className="text-[11px] text-[#64748B] dark:text-surface-400 leading-tight">
+              <p className="text-[11px] text-[var(--text-muted)] leading-tight">
                 {primaryRole}
               </p>
             </div>
 
-            <ChevronDown className={`w-3.5 h-3.5 text-[#64748B] transition-transform duration-200 ${profileOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown className={`w-3.5 h-3.5 text-[var(--text-muted)] transition-transform duration-150 ${profileOpen ? 'rotate-180' : ''}`} />
           </button>
 
-          {/* Dropdown Menu */}
           {profileOpen && (
-            <div className="absolute right-0 mt-2 w-64 erp-card shadow-lg py-2 z-50 animate-fade-in divide-y divide-surface-100 dark:divide-surface-700/60">
-              <div className="px-4 py-3">
-                <p className="text-sm font-semibold text-[#172033] dark:text-white truncate">
+            <div
+              className="absolute right-0 mt-1.5 w-60 bg-[var(--surface-card)] border border-[var(--border-color)] shadow-[var(--shadow-elevated)] rounded-lg py-1.5 z-50 animate-scale-in divide-y divide-[var(--border-color)]"
+              role="menu"
+              aria-label="User account options"
+            >
+              <div className="px-3.5 py-2.5">
+                <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
                   {displayName}
                 </p>
-                <p className="text-xs text-[#64748B] dark:text-surface-400 truncate mt-0.5">
+                <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
                   {displayEmail}
                 </p>
-                <div className="mt-2">
-                  <span className="inline-block px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded bg-[#1E3A5F]/10 dark:bg-primary-950/60 text-[#1E3A5F] dark:text-primary-300">
+                <div className="mt-1.5">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide rounded bg-[var(--accent-subtle)] text-[var(--accent-primary)] border border-[var(--accent-border)]">
+                    <Shield className="w-2.5 h-2.5" />
                     {primaryRole}
                   </span>
                 </div>
               </div>
 
-              <div className="py-1">
+              <div className="py-1 text-xs">
                 <button
                   type="button"
                   onClick={() => {
                     setProfileOpen(false);
                     setAvatarModalOpen(true);
                   }}
-                  className="w-full flex items-center gap-2.5 px-4 py-2 text-xs text-[#2563EB] hover:bg-blue-50 transition-colors text-left font-medium"
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] transition-colors text-left"
+                  role="menuitem"
                 >
-                  <Camera className="w-4 h-4 text-[#2563EB]" />
+                  <Camera className="w-4 h-4 text-[var(--text-muted)]" />
                   <span>Change Profile Picture</span>
                 </button>
 
                 <Link
                   to="/profile"
                   onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-2.5 px-4 py-2 text-xs text-[#172033] dark:text-surface-200 hover:bg-surface-50 dark:hover:bg-surface-700/60 transition-colors"
+                  className="flex items-center gap-2.5 px-3.5 py-2 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] transition-colors"
+                  role="menuitem"
                 >
-                  <User className="w-4 h-4 text-[#64748B]" />
+                  <User className="w-4 h-4 text-[var(--text-muted)]" />
                   <span>My Profile</span>
                 </Link>
 
                 <Link
                   to="/settings"
                   onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-2.5 px-4 py-2 text-xs text-[#172033] dark:text-surface-200 hover:bg-surface-50 dark:hover:bg-surface-700/60 transition-colors"
+                  className="flex items-center gap-2.5 px-3.5 py-2 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] transition-colors"
+                  role="menuitem"
                 >
-                  <Settings className="w-4 h-4 text-[#64748B]" />
+                  <Settings className="w-4 h-4 text-[var(--text-muted)]" />
                   <span>Settings</span>
                 </Link>
 
@@ -197,32 +221,36 @@ export default function TopNavigation({ onToggleSidebar, onToggleMobile }) {
                   <Link
                     to="/recruiter/onboarding"
                     onClick={() => setProfileOpen(false)}
-                    className="flex items-center gap-2.5 px-4 py-2 text-xs text-[#172033] dark:text-surface-200 hover:bg-surface-50 dark:hover:bg-surface-700/60 transition-colors"
+                    className="flex items-center gap-2.5 px-3.5 py-2 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] transition-colors"
+                    role="menuitem"
                   >
-                    <Settings className="w-4 h-4 text-[#64748B]" />
-                    <span>Recruiter Verification Details</span>
+                    <Shield className="w-4 h-4 text-[var(--text-muted)]" />
+                    <span>Recruiter Verification</span>
                   </Link>
                 )}
 
                 {primaryRole === 'ADMIN' && (
                   <Link
-                    to="/admin/recruiters"
+                    to="/admin/settings"
                     onClick={() => setProfileOpen(false)}
-                    className="flex items-center gap-2.5 px-4 py-2 text-xs text-[#172033] dark:text-surface-200 hover:bg-surface-50 dark:hover:bg-surface-700/60 transition-colors"
+                    className="flex items-center gap-2.5 px-3.5 py-2 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] transition-colors"
+                    role="menuitem"
                   >
-                    <Shield className="w-4 h-4 text-[#64748B]" />
-                    <span>Recruiter Queue</span>
+                    <Shield className="w-4 h-4 text-[var(--text-muted)]" />
+                    <span>Platform Settings</span>
                   </Link>
                 )}
               </div>
 
-              <div className="py-1">
+              <div className="py-1 text-xs">
                 <button
+                  type="button"
                   onClick={handleLogout}
-                  className="w-full flex items-center gap-2.5 px-4 py-2 text-xs text-[#DC2626] hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors text-left font-medium"
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors text-left font-medium"
+                  role="menuitem"
                 >
                   <LogOut className="w-4 h-4" />
-                  <span>Sign out</span>
+                  <span>Sign Out</span>
                 </button>
               </div>
             </div>
@@ -230,7 +258,6 @@ export default function TopNavigation({ onToggleSidebar, onToggleMobile }) {
         </div>
       </div>
 
-      {/* Profile Picture Change Modal */}
       <AvatarModal
         isOpen={avatarModalOpen}
         onClose={() => setAvatarModalOpen(false)}
@@ -238,4 +265,3 @@ export default function TopNavigation({ onToggleSidebar, onToggleMobile }) {
     </header>
   );
 }
-

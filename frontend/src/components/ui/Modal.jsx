@@ -1,8 +1,19 @@
 import { useEffect } from 'react';
-import { HiOutlineX } from 'react-icons/hi';
+import { X } from 'lucide-react';
+
+const WIDTH_MAP = {
+  sm: 'max-w-sm',
+  md: 'max-w-md',
+  lg: 'max-w-lg',
+  xl: 'max-w-xl',
+  '2xl': 'max-w-2xl',
+  '3xl': 'max-w-3xl',
+  '4xl': 'max-w-4xl',
+};
 
 /**
- * Accessible Obsidian Glass Floating Modal Dialog
+ * Accessible Enterprise Modal Dialog
+ * Supports both `maxWidth` and `size` props, plus custom `className`.
  */
 export default function Modal({
   isOpen,
@@ -12,6 +23,8 @@ export default function Modal({
   children,
   footer,
   maxWidth = 'md',
+  size,
+  className = '',
 }) {
   useEffect(() => {
     function handleKeyDown(e) {
@@ -31,41 +44,36 @@ export default function Modal({
 
   if (!isOpen) return null;
 
-  const widthClass = {
-    sm: 'max-w-sm',
-    md: 'max-w-md',
-    lg: 'max-w-lg',
-    xl: 'max-w-xl',
-    '2xl': 'max-w-2xl',
-  }[maxWidth] || 'max-w-md';
+  const widthKey = size || maxWidth;
+  const widthClass = WIDTH_MAP[widthKey] || WIDTH_MAP.md;
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/65 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-slate-900/55 transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
 
       {/* Modal Dialog Container */}
-      <div className="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
+      <div className="flex min-h-full items-center justify-center p-4 text-center sm:p-6">
         <div
-          className={`relative transform overflow-hidden rounded-2xl glass-surface-strong text-left transition-all w-full ${widthClass} my-8`}
+          className={`relative transform overflow-hidden rounded-lg bg-[var(--surface-card)] border border-[var(--border-color)] shadow-[var(--shadow-elevated)] text-left transition-all w-full ${widthClass} ${className}`}
           role="dialog"
           aria-modal="true"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="flex items-start justify-between p-5 border-b border-[var(--glass-border)]">
-            <div>
+          <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-[var(--border-color)]">
+            <div className="min-w-0">
               {title && (
-                <h3 className="text-base sm:text-lg font-semibold text-[var(--text-primary)]">
+                <h3 className="erp-section-title">
                   {title}
                 </h3>
               )}
               {description && (
-                <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
+                <p className="text-[13px] text-[var(--text-secondary)] mt-0.5">
                   {description}
                 </p>
               )}
@@ -73,19 +81,21 @@ export default function Modal({
             <button
               type="button"
               onClick={onClose}
-              className="text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1.5 rounded-lg hover:bg-[var(--glass-hover)] transition-colors"
+              className="text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1.5 rounded-md hover:bg-[var(--surface-hover)] transition-colors shrink-0"
               aria-label="Close modal"
             >
-              <HiOutlineX className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
 
           {/* Body */}
-          <div className="p-6 text-[var(--text-primary)]">{children}</div>
+          <div className="p-5 text-[var(--text-primary)] max-h-[80vh] overflow-y-auto">
+            {children}
+          </div>
 
           {/* Optional Footer */}
           {footer && (
-            <div className="px-6 py-4 glass-surface-subtle border-t border-[var(--glass-border)] flex items-center justify-end gap-3">
+            <div className="px-5 py-3.5 bg-[var(--surface-subtle)] border-t border-[var(--border-color)] flex items-center justify-end gap-2.5">
               {footer}
             </div>
           )}

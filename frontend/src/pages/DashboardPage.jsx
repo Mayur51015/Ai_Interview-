@@ -21,21 +21,31 @@ export default function DashboardPage() {
     if (!user) return;
     const nr = normalizeRole(user.role);
     if (nr === CANONICAL_ROLES.CANDIDATE || !nr) {
-      if (!user.onboardingStatus) {
-        setProfileLoading(true);
-        profileAPI
-          .getMyProfile()
-          .then((res) => {
-            const p = res.data?.data?.profile;
-            setCandidateOnboardingStatus(p?.onboardingStatus || 'pending');
-          })
-          .catch(() => {
-            setCandidateOnboardingStatus('pending');
-          })
-          .finally(() => setProfileLoading(false));
-      } else {
-        setCandidateOnboardingStatus(user.onboardingStatus);
-      }
+      let cancelled = false;
+      const syncStatus = async () => {
+        await Promise.resolve();
+        if (cancelled) return;
+        if (!user.onboardingStatus) {
+          setProfileLoading(true);
+          try {
+            const res = await profileAPI.getMyProfile();
+            if (!cancelled) {
+              const p = res.data?.data?.profile;
+              setCandidateOnboardingStatus(p?.onboardingStatus || 'pending');
+            }
+          } catch {
+            if (!cancelled) setCandidateOnboardingStatus('pending');
+          } finally {
+            if (!cancelled) setProfileLoading(false);
+          }
+        } else {
+          setCandidateOnboardingStatus(user.onboardingStatus);
+        }
+      };
+      syncStatus();
+      return () => {
+        cancelled = true;
+      };
     }
   }, [user]);
 

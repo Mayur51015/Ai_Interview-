@@ -1,93 +1,126 @@
 /**
  * Structured data and configuration for the MaVi AI Interview landing page.
- * Keeps copy factual, grounded in real platform workflows, and free of
- * fabricated traction numbers, testimonials, or unverified claims.
+ * Grounded strictly in verified platform modules, routes, and workflows.
  */
 
 export const NAV_ITEMS = [
-  { label: 'Product', targetId: 'product', href: '/#product' },
+  { label: 'Home', targetId: 'home', href: '/#home' },
   { label: 'Features', targetId: 'features', href: '/#features' },
   { label: 'How It Works', targetId: 'how-it-works', href: '/#how-it-works' },
   { label: 'About', targetId: 'about', href: '/#about' },
+  { label: 'Contact', targetId: 'contact', href: '/#contact' },
+];
+
+export const PLATFORM_OVERVIEW_PILLARS = [
+  {
+    code: '01',
+    title: 'Practice Workspace',
+    description:
+      'Run technical mock interviews and STAR-structured HR simulations configured for your career track.',
+  },
+  {
+    code: '02',
+    title: 'Resume Screening',
+    description:
+      'Upload PDF or DOCX resumes to review extracted competencies, ATS structure, and job description alignment.',
+  },
+  {
+    code: '03',
+    title: 'Skill Diagnostics',
+    description:
+      'Compare existing capabilities against target role expectations to identify met skills and priority gaps.',
+  },
+  {
+    code: '04',
+    title: 'Feedback & Reports',
+    description:
+      'Review rubric-scored evaluation reports, historical score trends, and live interviewer scorecards.',
+  },
 ];
 
 export const CAPABILITIES = [
   {
+    number: '01',
     id: 'ai-mock-interviews',
     title: 'AI Mock Interviews',
-    badge: 'Adaptive Engine',
+    badge: 'Mock Practice',
     route: '/interview',
     description:
-      'Structured technical, coding, system design, and domain interviews tailored to your role and career track with responsive follow-up questions.',
+      'Practice interview scenarios and improve your ability to communicate technical knowledge and professional experience.',
     highlights: [
-      'Role-calibrated question difficulty across tiers',
-      'Adaptive follow-ups based on answer depth',
-      'Deterministic 0–10 evaluation rubric scoring',
+      'Supports technical coding, design, and non-technical domains',
+      'Adaptive follow-ups tuned to role and experience tier',
+      'Timed question-by-question practice workspace',
     ],
   },
   {
+    number: '02',
     id: 'resume-intelligence',
-    title: 'Resume Intelligence',
+    title: 'Resume Analysis',
     badge: 'ATS & JD Match',
     route: '/resume',
     description:
-      'Upload your resume to evaluate ATS compatibility, surface extracted skills, compare against job descriptions, and launch resume-grounded questions.',
+      'Evaluate your resume and identify opportunities to improve its structure, content and relevance to your career goals.',
     highlights: [
-      'PDF & DOCX extraction with version history',
-      'Job description alignment & keyword coverage',
-      'Direct one-click custom interview generation',
+      'PDF and DOCX resume parsing with version tracking',
+      'Job description keyword matching and missing-term checks',
+      'Reviewed profile synchronization preserving personal fields',
     ],
   },
   {
+    number: '03',
     id: 'skill-gap-analysis',
     title: 'Skill Gap Analysis',
-    badge: 'Readiness Matrix',
+    badge: 'Competency Matrix',
     route: '/dashboard',
     description:
-      'Diagnose competency readiness across target roles by combining resume evidence and past interview performance into clear priority focus areas.',
+      'Understand the difference between your current skills and the competencies expected for your target roles.',
     highlights: [
-      'Met, Partially Met, and Critical Gap mapping',
-      'Role requirement taxonomy benchmarks',
-      'Guided next-step practice routing',
+      'Classifies skills into met, partial, and critical gaps',
+      'Combines resume evidence and interview evaluations',
+      'Highlights focused topics for upcoming practice',
     ],
   },
   {
-    id: 'hr-simulator',
-    title: 'HR Interview Simulator',
-    badge: 'STAR Framework',
-    route: '/hr-coach',
-    description:
-      'Rehearse behavioral, situational, teamwork, and leadership scenarios with voice or text input and real-time coaching on narrative structure.',
-    highlights: [
-      'Situation, Task, Action, Result coaching',
-      'Voice playback & transcript review workflow',
-      'Leadership, conflict, and adaptability modes',
-    ],
-  },
-  {
-    id: 'live-expert-interviews',
-    title: 'Live Expert Interviews',
-    badge: '1-on-1 Sessions',
-    route: '/candidate/interviewers',
-    description:
-      'Schedule real-time video sessions with verified industry interviewers who match your target track and review combined human and AI feedback.',
-    highlights: [
-      'Timezone-aware availability & conflict protection',
-      'Secure WebRTC room with structured notes',
-      'Dual synthesis combining AI and expert scores',
-    ],
-  },
-  {
+    number: '04',
     id: 'performance-reports',
     title: 'Interview Performance Reports',
-    badge: 'Evidence-Backed',
+    badge: 'Detailed Rubrics',
     route: '/reports',
     description:
-      'Review transparent scorecards showing criterion weights, quoted answer excerpts, missed topics, and concrete drills to sharpen weak dimensions.',
+      'Review your interview performance, identify improvement areas and understand where further preparation is required.',
     highlights: [
-      'Quoted answer evidence validation badges',
-      'Criterion-level strengths & growth areas',
-      'Historical score progression across sessions',
+      'Structured criterion scores on a 0–10 evaluation scale',
+      'Clear breakdown of strengths, gaps, and reference answers',
+      'Combined view of AI evaluations and expert feedback',
+    ],
+  },
+  {
+    number: '05',
+    id: 'career-practice',
+    title: 'HR Simulator & Expert Sessions',
+    badge: 'Behavioral & Live',
+    route: '/candidate/interviewers',
+    description:
+      'Practice behavioral interviews using the STAR method or schedule free 1-on-1 video mock interviews with verified interviewers.',
+    highlights: [
+      'Interactive HR simulator for workplace and teamwork scenarios',
+      'Directory of verified interviewers filtered by track and skill',
+      'Built-in live interview room with structured scorecards',
+    ],
+  },
+  {
+    number: '06',
+    id: 'progress-tracking',
+    title: 'Progress Tracking',
+    badge: 'Readiness Log',
+    route: '/profile',
+    description:
+      'Monitor your preparation activities and review your progress over time across completed sessions and resume updates.',
+    highlights: [
+      'Tracks completed interview counts, streaks, and score trends',
+      'Centralizes onboarding preferences, target role, and experience level',
+      'Maintains accessible history of scorecards and resume versions',
     ],
   },
 ];
@@ -156,9 +189,9 @@ export const CAREER_TRACK_CONFIGS = {
         focusLabel: 'Distributed Systems, Latency & Resiliency',
         targetRoleExample: 'Senior / Staff Backend Architect',
         sampleQuestion:
-          'Design a multi-region evaluation pipeline that guarantees idempotent report generation under network partitions and LLM provider timeouts.',
+          'Design a multi-region evaluation pipeline that guarantees idempotent report generation under network partitions and provider timeouts.',
         rubricName: 'System Design & Architecture Rubric',
-        followUpStrategy: 'Challenges CAP trade-offs, fencing tokens, and cost bounds',
+        followUpStrategy: 'Challenges consistency trade-offs, fencing tokens, and cost bounds',
         criteria: [
           { name: 'Architecture & Component Design', weight: '30%' },
           { name: 'Scalability & Performance', weight: '25%' },
@@ -224,9 +257,9 @@ export const CAREER_TRACK_CONFIGS = {
         focusLabel: 'Cross-Org Leadership, Risk & Portfolio Metrics',
         targetRoleExample: 'Director of Operations / Senior Product Lead',
         sampleQuestion:
-          'How would you diagnose and restructure an onboarding funnel experiencing high mid-stage drop-off while protecting quarter-end revenue commitments?',
+          'How would you diagnose and restructure an onboarding funnel experiencing high mid-stage drop-off while protecting quarterly commitments?',
         rubricName: 'Executive Leadership Rubric',
-        followUpStrategy: 'Evaluates second-order org effects and KPI governance',
+        followUpStrategy: 'Evaluates second-order organizational effects and KPI governance',
         criteria: [
           { name: 'Strategic Diagnosis & Vision', weight: '25%' },
           { name: 'Cross-Functional Leadership', weight: '30%' },
@@ -241,116 +274,133 @@ export const CAREER_TRACK_CONFIGS = {
 export const HOW_IT_WORKS_STEPS = [
   {
     step: '01',
-    title: 'Select your career track',
+    title: 'Create your profile',
     description:
-      'Choose between Technical Engineering or Non-Technical Business & Operations tracks so MaVi loads domain-appropriate prompts and rubrics.',
+      'Set up your profile and provide relevant academic and professional information.',
   },
   {
     step: '02',
-    title: 'Set your target role and experience',
+    title: 'Analyse your resume',
     description:
-      'Configure your target job role, experience tier from fresher to leadership, and optional resume context for relevant screening focus.',
+      'Upload your resume to understand your existing skills and identify improvement opportunities.',
   },
   {
     step: '03',
-    title: 'Practice personalized interviews',
+    title: 'Practice interviews',
     description:
-      'Run AI mock interviews, STAR HR simulations, or live 1-on-1 expert sessions with adaptive follow-up questions tailored to your answers.',
+      'Participate in mock interviews and practise answering role-relevant questions.',
   },
   {
     step: '04',
-    title: 'Review feedback and improve',
+    title: 'Review your performance',
     description:
-      'Inspect evidence-grounded evaluation scorecards, spot critical skill gaps, and focus your next practice cycle on high-leverage dimensions.',
+      'Understand your results and use the feedback to improve your interview readiness.',
   },
 ];
 
 export const WHY_MAVI_PILLARS = [
   {
-    id: 'personalized',
-    title: 'Personalized preparation',
+    id: 'structured-prep',
+    title: 'Structured interview preparation',
     description:
-      'Every workspace configuration adapts automatically to your career track, experience tier, target role, and analyzed resume history.',
+      'Follow an organized sequence from role setup and resume diagnostics to timed practice and report review.',
   },
   {
-    id: 'structured-feedback',
-    title: 'Structured feedback',
+    id: 'resume-evaluation',
+    title: 'AI-assisted resume evaluation',
     description:
-      'Answers are graded against transparent, fixed-weight criterion rubrics with quoted response excerpts instead of vague generic summaries.',
+      'Review ATS compatibility signals, extracted skill lists, and alignment gaps against target job descriptions.',
   },
   {
-    id: 'role-specific',
-    title: 'Role-specific interview practice',
+    id: 'personalized-insights',
+    title: 'Personalized improvement insights',
     description:
-      'Move beyond generic question banks with dedicated sessions for backend engineering, frontend systems, data roles, product, HR, sales, and operations.',
+      'Surface specific technical or communication topics where your answers or resume need stronger detail.',
   },
   {
-    id: 'progress-insights',
-    title: 'Progress and performance insights',
+    id: 'practical-experience',
+    title: 'Practical interview experience',
     description:
-      'Track score trajectories, surface missing competencies against target job descriptions, and see readiness evolve before real interviews.',
+      'Practise in focused mock rooms supporting technical interviews, HR STAR rounds, and live sessions.',
+  },
+  {
+    id: 'performance-feedback',
+    title: 'Performance-based feedback',
+    description:
+      'See weighted rubric scores across correctness, clarity, depth, and problem-solving rather than generic comments.',
+  },
+  {
+    id: 'centralized-workspace',
+    title: 'Centralized preparation workspace',
+    description:
+      'Keep your profile, uploaded resumes, skill gaps, interview history, and reports organized in one portal.',
   },
 ];
 
 export const FAQ_ITEMS = [
   {
-    question: 'Who is MaVi AI Interview designed for?',
+    question: 'What is Mavi-AI?',
     answer:
-      'MaVi AI Interview supports both freshers preparing for campus or entry-level placements and experienced professionals targeting mid-level, senior, or leadership interviews across technical and non-technical roles.',
+      'Mavi-AI Interview is an educational interview preparation platform combining AI-assisted mock interviews, HR behavioral practice, resume analysis, skill-gap diagnostics, live expert sessions, and structured evaluation reports in one portal.',
   },
   {
-    question: 'How do Technical and Non-Technical career tracks differ?',
+    question: 'Who can use Mavi-AI?',
     answer:
-      'Selecting your track changes both question generation and evaluation rubrics. Technical interviews assess conceptual depth, algorithmic correctness, system design trade-offs, and practical edge cases. Non-technical sessions focus on STAR behavioral structure, situational judgment, stakeholder alignment, and functional case clarity.',
+      'Students, fresh graduates preparing for campus or entry-level placements, and working professionals targeting technical or non-technical roles can register as candidates. Experienced industry practitioners can also apply as verified interviewers.',
   },
   {
-    question: 'What happens when I upload my resume?',
+    question: 'How does the AI mock interview work?',
     answer:
-      'MaVi extracts structured skills and experience from your PDF or DOCX resume, computes an ATS compatibility assessment, highlights missing keywords against a target job description, and lets you generate tailored interview questions directly from your resume.',
+      'After selecting your career track, target role, difficulty level, and category, Mavi-AI generates role-relevant questions one at a time, lets you submit text or voice-transcribed answers, evaluates each response, and provides reference guidance.',
   },
   {
-    question: 'How is answer scoring kept structured and reliable?',
+    question: 'Can I analyse my resume?',
     answer:
-      'Evaluations use dimensioned rubrics with predefined criterion weights on a 0–10 scale rather than arbitrary single numbers. Where applicable, feedback cites excerpts from your submitted answer and highlights specific missed topics.',
+      'Yes. You can upload a PDF or DOCX resume to receive an ATS structure assessment, extract skills and work history, compare keywords against a pasted job description, and review proposed updates to sync into your profile.',
   },
   {
-    question: 'Can I practice with human interviewers as well as AI?',
+    question: 'How does interview feedback work?',
     answer:
-      'Yes. Beyond autonomous AI mock interviews and the HR Behavioral Simulator, you can browse verified expert interviewers by career track and skill specialization, book scheduled time slots, and meet in MaVi’s integrated live interview room.',
+      'Completed interviews generate rubric-based reports scoring dimensions on a 0–10 scale alongside strengths, improvement areas, missed concepts, and benchmark reference answers. Live expert sessions also provide mentor rubric evaluations.',
   },
   {
-    question: 'Do I need to configure anything complex to begin?',
+    question: 'Can I track my preparation progress?',
     answer:
-      'No. Creating an account guides you through selecting your career track, target role, and experience level so your candidate workspace recommends the most relevant starting modules immediately.',
+      'Yes. Your student dashboard and evaluation reports archive track completed sessions, average scores, practice streaks, resume version history, and evolving skill-gap readiness across interviews.',
+  },
+  {
+    question: 'How can I access my account?',
+    answer:
+      'Use the Login or Get Started links in the header to sign in with email and password or Google authentication, manage profile details, or update preferences inside Settings once authenticated.',
   },
 ];
 
 export const LEGAL_AND_CONTACT_CONTENT = {
   contact: {
-    title: 'Contact MaVi AI Interview',
-    subtitle: 'Product support, institutional inquiries, and platform feedback',
+    title: 'Contact & Support',
+    subtitle: 'Platform guidance, feedback, and repository resources',
     body: [
-      'MaVi AI Interview is built to give candidates, freshers, and experienced professionals structured, transparent interview preparation.',
-      'Once signed in, existing users can reach account and verification tools directly from Settings or the Candidate & Interviewer workspaces.',
-      'For partnership, campus deployment, or technical support inquiries, connect through our repository or support channels listed alongside your deployment.',
+      'Signed-in users can manage account details, preferences, and data controls directly inside Account Settings or their workspace navigation.',
+      'Recruiters and industry practitioners applying to conduct live mock sessions can submit and track verification status from the Recruiter Verification workflow.',
+      'For source code reference or deployment-specific inquiries, use the linked project repository.',
     ],
   },
   privacy: {
     title: 'Privacy Policy Overview',
     subtitle: 'How candidate sessions, resumes, and evaluation records are handled',
     body: [
-      'Uploaded resumes, interview responses, and performance reports remain scoped to your authenticated account and any explicit live sessions or recruiter workflows you choose to participate in.',
-      'Evaluation logs and audit trails maintain strict access controls so sensitive documents and personal review notes remain protected by role-based permissions.',
-      'Account credentials, password reset flows, and session tokens follow standard security controls across authenticated routes.',
+      'Uploaded resumes, interview responses, and performance reports remain scoped to your authenticated account and any explicit live sessions you participate in.',
+      'Personal contact fields such as name, email, phone number, and location remain strictly controlled through account settings and are never overwritten automatically during resume synchronization.',
+      'Role-based access controls restrict administrative and interviewer workspaces to authorized sessions only.',
     ],
   },
   terms: {
-    title: 'Terms of Service Overview',
-    subtitle: 'Intended use and evaluation guidance',
+    title: 'Terms & Conditions Overview',
+    subtitle: 'Intended platform scope and responsible usage',
     body: [
-      'MaVi AI Interview provides structured interview simulation, resume diagnostics, and rubric-based practice feedback to support career preparation.',
-      'AI-generated assessments and scores are designed as educational preparation benchmarks and structured coaching signals rather than automated hiring guarantees.',
-      'Users agree to submit authentic practice work and interact respectfully during scheduled live sessions with verified expert interviewers.',
+      'Mavi-AI provides structured interview practice, resume evaluation, and educational feedback tools to assist career preparation.',
+      'Automated evaluation scores and skill-gap diagnostics are educational practice indicators and do not constitute hiring decisions or formal certifications.',
+      'Participants agree to engage constructively during live mock sessions and submit authentic responses and documents.',
     ],
   },
 };

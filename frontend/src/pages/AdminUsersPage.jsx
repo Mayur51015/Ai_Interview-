@@ -1,14 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import {
-  Users,
   Search,
-  Filter,
-  Shield,
-  ShieldAlert,
-  ShieldCheck,
-  CheckCircle2,
   AlertTriangle,
   X,
   ChevronLeft,
@@ -55,7 +49,7 @@ export default function AdminUsersPage() {
   const [deleteAcknowledged, setDeleteAcknowledged] = useState(false);
   const [deletingUser, setDeletingUser] = useState(false);
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
       const res = await adminAPI.listUsers({
@@ -74,11 +68,14 @@ export default function AdminUsersPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [currentPage, rowsPerPage, searchTerm, roleFilter, statusFilter]);
 
   useEffect(() => {
-    fetchUsers();
-  }, [currentPage, rowsPerPage, roleFilter, statusFilter, searchTerm]);
+    const timer = setTimeout(() => {
+      fetchUsers();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchUsers]);
 
   const handleToggleStatus = async (user) => {
     if (user.email === PROTECTED_SUPER_ADMIN_EMAIL) {
@@ -252,23 +249,26 @@ export default function AdminUsersPage() {
                   return (
                     <tr
                       key={u.id}
-                      className="hover:bg-surface-50 dark:hover:bg-surface-800/40 transition-colors"
+                      className="hover:bg-[var(--table-row-hover)] transition-colors"
                     >
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
-                          <img
-                            src={
-                              u.avatar_url ||
-                              `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=171717&color=fff&bold=true`
-                            }
-                            alt={displayName}
-                            className="w-8 h-8 rounded-full object-cover border border-surface-200 dark:border-surface-700"
-                          />
+                          {u.avatar_url ? (
+                            <img
+                              src={u.avatar_url}
+                              alt={displayName}
+                              className="w-8 h-8 rounded-lg object-cover border border-[var(--border-color)]"
+                            />
+                          ) : (
+                            <div className="w-8 h-8 rounded-lg bg-[var(--accent-primary)] text-white flex items-center justify-center text-xs font-semibold shrink-0">
+                              {displayName.charAt(0).toUpperCase()}
+                            </div>
+                          )}
                           <div>
-                            <span className="font-bold text-[var(--text-primary)] block">
+                            <span className="font-semibold text-[var(--text-primary)] block">
                               {displayName}
                             </span>
-                            <span className="text-[11px] text-slate-400 block font-mono">
+                            <span className="text-[11px] text-[var(--text-muted)] block font-mono">
                               {u.email}
                             </span>
                           </div>
@@ -417,7 +417,7 @@ export default function AdminUsersPage() {
               type="button"
               disabled={currentPage <= 1}
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="w-6 h-6 rounded border border-surface-200 dark:border-surface-700 flex items-center justify-center text-slate-500 hover:bg-surface-50 disabled:opacity-40"
+              className="w-6 h-6 rounded border border-[var(--glass-border)] flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--glass-hover)] disabled:opacity-40"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
@@ -428,7 +428,7 @@ export default function AdminUsersPage() {
               type="button"
               disabled={users.length < rowsPerPage}
               onClick={() => setCurrentPage((p) => p + 1)}
-              className="w-6 h-6 rounded border border-surface-200 dark:border-surface-700 flex items-center justify-center text-slate-500 hover:bg-surface-50 disabled:opacity-40"
+              className="w-6 h-6 rounded border border-[var(--glass-border)] flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--glass-hover)] disabled:opacity-40"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -438,19 +438,22 @@ export default function AdminUsersPage() {
 
       {/* User Dossier Drawer */}
       {inspectUser && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-end p-0">
-          <div className="w-full max-w-lg h-full glass-surface-strong shadow-2xl p-6 flex flex-col justify-between overflow-y-auto animate-slide-left border-l border-[var(--glass-border)] space-y-5">
+        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-end p-0">
+          <div className="w-full max-w-lg h-full bg-[var(--surface-card)] shadow-erp-elevated p-6 flex flex-col justify-between overflow-y-auto border-l border-[var(--border-color)] space-y-5">
             <div>
-              <div className="flex items-start justify-between pb-4 border-b border-[var(--glass-border)]">
+              <div className="flex items-start justify-between pb-4 border-b border-[var(--border-color)]">
                 <div className="flex items-center gap-3">
-                  <img
-                    src={
-                      inspectUser.avatar_url ||
-                      `https://ui-avatars.com/api/?name=${encodeURIComponent(inspectUser.first_name || inspectUser.email)}&background=171717&color=fff&bold=true`
-                    }
-                    alt={inspectUser.email}
-                    className="w-12 h-12 rounded-2xl object-cover border border-[var(--glass-border)]"
-                  />
+                  {inspectUser.avatar_url ? (
+                    <img
+                      src={inspectUser.avatar_url}
+                      alt={inspectUser.email}
+                      className="w-11 h-11 rounded-lg object-cover border border-[var(--border-color)]"
+                    />
+                  ) : (
+                    <div className="w-11 h-11 rounded-lg bg-[var(--accent-primary)] text-white flex items-center justify-center text-sm font-semibold shrink-0">
+                      {(inspectUser.first_name || inspectUser.email || 'U').charAt(0).toUpperCase()}
+                    </div>
+                  )}
                   <div>
                     <h2 className="text-base font-bold text-[var(--text-primary)]">
                       {inspectUser.first_name} {inspectUser.last_name}
@@ -519,8 +522,8 @@ export default function AdminUsersPage() {
 
       {/* Strongly Guarded Permanent User Deletion Modal */}
       {deleteModalUser && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="glass-surface-strong rounded-2xl p-6 w-full max-w-lg shadow-2xl border border-rose-500/30 space-y-4 animate-scale-in">
+        <div className="fixed inset-0 z-50 bg-slate-900/55 flex items-center justify-center p-4">
+          <div className="erp-card p-6 w-full max-w-lg shadow-erp-elevated border-red-300 dark:border-red-900/50 space-y-4">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-2.5 text-rose-600">
                 <AlertTriangle className="w-5 h-5 shrink-0" />

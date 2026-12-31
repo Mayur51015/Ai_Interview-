@@ -8,7 +8,6 @@ import {
   UserCheck,
   Search,
   Filter,
-  Plus,
   ChevronLeft,
   ChevronRight,
   X,
@@ -17,7 +16,6 @@ import {
   Send,
   Download,
   Star,
-  Users,
   LayoutDashboard
 } from 'lucide-react';
 import { recruiterAPI } from '../api';
@@ -43,43 +41,37 @@ export default function RecruiterCandidatePage() {
   // Modals & Drawers
   const [inspectCandidate, setInspectCandidate] = useState(null);
   const [scheduleModal, setScheduleModal] = useState(null);
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [newCandidate, setNewCandidate] = useState({
-    name: '',
-    role: '',
-    location: '',
-    stage: 'Screening',
-    email: '',
-  });
-  const [scheduleForm, setScheduleForm] = useState({
-    date: '2026-07-25',
+  const [scheduleForm, setScheduleForm] = useState(() => ({
+    date: new Date(Date.now() + 86400000).toISOString().split('T')[0],
     time: '14:00',
     type: '1-on-1 Technical Mock',
-  });
+  }));
 
   // Load real-time candidate pipeline from backend
   useEffect(() => {
     let isMounted = true;
-    setLoading(true);
-    recruiterAPI
-      .getPipeline({
-        search: searchTerm,
-        stage: stageFilter,
-        page: currentPage,
-        limit: rowsPerPage,
-      })
-      .then((res) => {
+    const loadPipeline = async () => {
+      await Promise.resolve();
+      if (!isMounted) return;
+      setLoading(true);
+      try {
+        const res = await recruiterAPI.getPipeline({
+          search: searchTerm,
+          stage: stageFilter,
+          page: currentPage,
+          limit: rowsPerPage,
+        });
         if (isMounted && res.data?.success) {
           setCandidates(res.data.data.candidates || []);
           setTotalCandidates(res.data.data.total || 0);
         }
-      })
-      .catch((err) => {
+      } catch (err) {
         console.error('Failed to load candidate pipeline:', err);
-      })
-      .finally(() => {
+      } finally {
         if (isMounted) setLoading(false);
-      });
+      }
+    };
+    loadPipeline();
 
     return () => {
       isMounted = false;
@@ -98,32 +90,6 @@ export default function RecruiterCandidatePage() {
     setSelectedCandidates((prev) =>
       prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
     );
-  };
-
-  const handleAddCandidate = (e) => {
-    e.preventDefault();
-    if (!newCandidate.name || !newCandidate.role) {
-      return toast.error('Name and Role are required');
-    }
-    const created = {
-      id: Date.now(),
-      name: newCandidate.name,
-      email: newCandidate.email || `${newCandidate.name.toLowerCase().replace(/\s+/g, '.')}@candidate.mavi`,
-      role: newCandidate.role,
-      stage: newCandidate.stage,
-      score: 88,
-      rating: 4,
-      applied: 'Just now',
-      location: newCandidate.location || 'San Francisco, CA',
-      avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(newCandidate.name)}&background=2563EB&color=fff&bold=true`,
-      breakdown: { tech: 90, comm: 88, problem: 87 },
-      notes: 'New candidate profile created directly by interviewer.',
-    };
-    setCandidates([created, ...candidates]);
-    setTotalCandidates((prev) => prev + 1);
-    setShowAddModal(false);
-    setNewCandidate({ name: '', role: '', location: '', stage: 'Screening', email: '' });
-    toast.success(`Candidate ${created.name} added to pipeline`);
   };
 
   const updateCandidateStage = async (id, newStage) => {
@@ -184,25 +150,16 @@ export default function RecruiterCandidatePage() {
     <div className="flex items-center gap-2">
       <Link
         to="/recruiter/dashboard"
-        className="glass-button px-3.5 py-2 text-xs font-semibold"
+        className="btn-secondary px-3.5 py-2 text-xs font-semibold rounded-md inline-flex items-center gap-1.5"
       >
-        <LayoutDashboard className="w-3.5 h-3.5 text-[var(--text-primary)]" />
+        <LayoutDashboard className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
         <span>Recruiter Dashboard</span>
       </Link>
-
-      <button
-        onClick={() => setShowAddModal(true)}
-        className="btn-primary px-4 py-2 text-xs"
-      >
-        <Plus className="w-3.5 h-3.5" />
-        <span>Add Candidate</span>
-      </button>
     </div>
   );
 
   return (
-    <div className="space-y-6 pb-12 font-sans animate-fade-in">
-      {/* Page Header (No Horizontal Navbar) */}
+    <div className="space-y-6 pb-12 font-sans">
       <PageHeader
         title="Candidate Discovery & Pipeline"
         subtitle="Search candidates by skills, filter by hiring stage, evaluate AI competencies, and schedule interviews."
@@ -211,53 +168,49 @@ export default function RecruiterCandidatePage() {
 
       {/* 4 Pipeline Stage Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="glass-card-hover p-5 relative flex items-center justify-between">
+        <div className="erp-card p-5 flex items-center justify-between">
           <div>
             <p className="text-xs text-[var(--text-muted)] font-medium">Registered Candidates</p>
             <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{totalCandidates || 0}</p>
-            <div className="w-16 h-1 bg-[var(--btn-primary-bg)] rounded-full mt-2.5" />
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-[var(--glass-hover)] border border-[var(--glass-border)] text-[var(--text-primary)] flex items-center justify-center shadow-xs">
+          <div className="w-10 h-10 rounded-lg bg-[var(--accent-subtle)] text-[var(--accent-primary)] flex items-center justify-center">
             <Briefcase className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="glass-card-hover p-5 relative flex items-center justify-between">
+        <div className="erp-card p-5 flex items-center justify-between">
           <div>
             <p className="text-xs text-[var(--text-muted)] font-medium">Screened Round</p>
-            <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{Math.max(18, counts.screening + counts.interview)}</p>
-            <div className="w-16 h-1 bg-[var(--btn-primary-bg)] rounded-full mt-2.5" />
+            <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{counts.screening + counts.interview}</p>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-[var(--glass-hover)] border border-[var(--glass-border)] text-[var(--text-primary)] flex items-center justify-center shadow-xs">
+          <div className="w-10 h-10 rounded-lg bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-color)] flex items-center justify-center">
             <Monitor className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="glass-card-hover p-5 relative flex items-center justify-between">
+        <div className="erp-card p-5 flex items-center justify-between">
           <div>
             <p className="text-xs text-[var(--text-muted)] font-medium">Interview Scheduled</p>
-            <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{Math.max(8, counts.interview)}</p>
-            <div className="w-16 h-1 bg-[var(--btn-primary-bg)] rounded-full mt-2.5" />
+            <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{counts.interview}</p>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-xs">
+          <div className="w-10 h-10 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
             <Calendar className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="glass-card-hover p-5 relative flex items-center justify-between">
+        <div className="erp-card p-5 flex items-center justify-between">
           <div>
             <p className="text-xs text-[var(--text-muted)] font-medium">Offers & Hired</p>
-            <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{Math.max(10, counts.offer + counts.hired)}</p>
-            <div className="w-16 h-1 bg-[var(--btn-primary-bg)] rounded-full mt-2.5" />
+            <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{counts.offer + counts.hired}</p>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-xs">
+          <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
             <UserCheck className="w-5 h-5" />
           </div>
         </div>
       </div>
 
       {/* Main Candidate Table & Pipeline View */}
-      <div className="glass-card p-5 sm:p-6 space-y-4">
+      <div className="erp-card p-5 sm:p-6 space-y-4">
         {/* Table Header Controls */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -313,10 +266,10 @@ export default function RecruiterCandidatePage() {
         </div>
 
         {/* Table */}
-        <div className="overflow-x-auto border border-surface-200 dark:border-surface-800 rounded-xl">
+        <div className="overflow-x-auto border border-[var(--border-color)] rounded-lg">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="glass-surface-subtle border-b border-[var(--glass-border)] text-[11px] font-semibold text-[var(--text-muted)]">
+              <tr className="bg-[var(--bg-subtle)] border-b border-[var(--border-color)] text-xs font-semibold text-[var(--text-secondary)]">
                 <th className="py-2.5 px-3 w-8">
                   <input
                     type="checkbox"
@@ -437,7 +390,7 @@ export default function RecruiterCandidatePage() {
             <button
               type="button"
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="w-6 h-6 rounded border border-surface-200 dark:border-surface-700 flex items-center justify-center text-slate-500 hover:bg-surface-50"
+              className="w-6 h-6 rounded border border-[var(--glass-border)] flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--glass-hover)]"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
@@ -447,7 +400,7 @@ export default function RecruiterCandidatePage() {
             <button
               type="button"
               onClick={() => setCurrentPage((p) => p + 1)}
-              className="w-6 h-6 rounded border border-surface-200 dark:border-surface-700 flex items-center justify-center text-slate-500 hover:bg-surface-50"
+              className="w-6 h-6 rounded border border-[var(--glass-border)] flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--glass-hover)]"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -457,8 +410,8 @@ export default function RecruiterCandidatePage() {
 
       {/* Candidate Profile Inspector Drawer */}
       {inspectCandidate && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-end p-0">
-          <div className="w-full max-w-lg h-full glass-surface-strong shadow-2xl p-6 flex flex-col justify-between overflow-y-auto animate-slide-left border-l border-[var(--glass-border)] space-y-5">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-end p-0">
+          <div className="w-full max-w-lg h-full bg-[var(--surface-card)] shadow-erp-elevated p-6 flex flex-col justify-between overflow-y-auto border-l border-[var(--border-color)] space-y-5">
             <div>
               <div className="flex items-start justify-between pb-4 border-b border-surface-200 dark:border-surface-800">
                 <div className="flex items-center gap-3">
@@ -478,13 +431,13 @@ export default function RecruiterCandidatePage() {
                 </div>
                 <button
                   onClick={() => setInspectCandidate(null)}
-                  className="p-1.5 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 text-slate-400"
+                  className="p-1.5 rounded-lg hover:bg-[var(--glass-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <div className="my-4 p-3.5 bg-surface-50 dark:bg-surface-800/60 rounded-xl flex items-center justify-between">
+              <div className="my-4 p-3.5 glass-surface-subtle rounded-xl flex items-center justify-between">
                 <div>
                   <p className="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Pipeline Stage</p>
                   <span className={`inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${getStageBadge(inspectCandidate.stage)}`}>
@@ -559,9 +512,31 @@ export default function RecruiterCandidatePage() {
                 <span>Schedule Interview</span>
               </button>
               <button
-                onClick={() => toast.success(`Candidate dossier for ${inspectCandidate.name} downloaded`)}
-                className="p-2.5 rounded-xl border border-surface-200 dark:border-surface-700 text-slate-600 dark:text-surface-300 hover:bg-surface-50"
-                title="Download Dossier"
+                type="button"
+                onClick={() => {
+                  const payload = {
+                    name: inspectCandidate.name,
+                    email: inspectCandidate.email,
+                    role: inspectCandidate.role,
+                    stage: inspectCandidate.stage,
+                    score: inspectCandidate.score,
+                    location: inspectCandidate.location,
+                    applied: inspectCandidate.applied,
+                    breakdown: inspectCandidate.breakdown,
+                    notes: inspectCandidate.notes,
+                    exportedAt: new Date().toISOString(),
+                  };
+                  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                  const url = URL.createObjectURL(blob);
+                  const link = document.createElement('a');
+                  link.href = url;
+                  link.download = `${(inspectCandidate.name || 'candidate').toLowerCase().replace(/[^a-z0-9]+/g, '_')}_dossier.json`;
+                  link.click();
+                  URL.revokeObjectURL(url);
+                  toast.success(`Downloaded dossier for ${inspectCandidate.name}`);
+                }}
+                className="btn-secondary p-2.5 rounded-md"
+                title="Download Dossier JSON"
               >
                 <Download className="w-4 h-4" />
               </button>
@@ -572,8 +547,8 @@ export default function RecruiterCandidatePage() {
 
       {/* Schedule Interview Modal */}
       {scheduleModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="glass-surface-strong rounded-2xl p-6 w-full max-w-md shadow-2xl border border-[var(--glass-border-strong)] animate-scale-in space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-[var(--surface-card)] rounded-lg p-6 w-full max-w-md shadow-erp-elevated border border-[var(--border-color)] space-y-4">
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="text-base font-bold text-[var(--text-primary)]">Schedule Live Interview</h3>
@@ -581,7 +556,7 @@ export default function RecruiterCandidatePage() {
               </div>
               <button
                 onClick={() => setScheduleModal(null)}
-                className="p-1 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 text-slate-400"
+                className="p-1 rounded-lg hover:bg-[var(--glass-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -629,7 +604,7 @@ export default function RecruiterCandidatePage() {
                 <button
                   type="button"
                   onClick={() => setScheduleModal(null)}
-                  className="px-4 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800"
+                  className="btn-ghost px-4 py-2 text-xs font-medium"
                 >
                   Cancel
                 </button>
@@ -639,82 +614,6 @@ export default function RecruiterCandidatePage() {
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>Send Calendar Invitation</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Add Candidate Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="glass-surface-strong rounded-2xl p-6 w-full max-w-md shadow-2xl border border-[var(--glass-border-strong)] animate-scale-in">
-            <h3 className="text-base font-bold text-[var(--text-primary)] mb-4">Add Candidate to Pipeline</h3>
-            <form onSubmit={handleAddCandidate} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1">Candidate Full Name</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Maya Lin"
-                  value={newCandidate.name}
-                  onChange={(e) => setNewCandidate({ ...newCandidate, name: e.target.value })}
-                  className="input-field !px-3 !py-2 !text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1">Target Role</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Full Stack Engineer"
-                  value={newCandidate.role}
-                  onChange={(e) => setNewCandidate({ ...newCandidate, role: e.target.value })}
-                  className="input-field !px-3 !py-2 !text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1">Location</label>
-                <input
-                  type="text"
-                  placeholder="e.g. San Francisco, CA"
-                  value={newCandidate.location}
-                  onChange={(e) => setNewCandidate({ ...newCandidate, location: e.target.value })}
-                  className="input-field !px-3 !py-2 !text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1">Initial Stage</label>
-                <select
-                  value={newCandidate.stage}
-                  onChange={(e) => setNewCandidate({ ...newCandidate, stage: e.target.value })}
-                  className="input-field !px-3 !py-2 !text-xs"
-                >
-                  <option value="Screening">Screening</option>
-                  <option value="Interview">Interview</option>
-                  <option value="Offer">Offer</option>
-                  <option value="Hired">Hired</option>
-                  <option value="On Hold">On Hold</option>
-                </select>
-              </div>
-
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-surface-200 dark:border-surface-800">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-lg text-xs font-semibold btn-primary"
-                >
-                  Save Candidate
                 </button>
               </div>
             </form>
