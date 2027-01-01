@@ -158,8 +158,14 @@ const jobApplicationSchema = new mongoose.Schema(
     },
     sourceType: {
       type: String,
-      enum: ['manual', 'job_recommendation'],
+      enum: ['manual', 'job_recommendation', 'internal_opportunity', 'external_opportunity'],
       default: 'manual',
+    },
+    opportunityId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Opportunity',
+      default: null,
+      index: true,
     },
     sourceOpportunityKey: {
       type: String,
