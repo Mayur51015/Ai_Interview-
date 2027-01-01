@@ -203,6 +203,14 @@ class ReminderSchedulerService {
         }
       }
 
+      try {
+        const opportunityAlertService = require('./opportunityAlert.service');
+        const oppAlerts = await opportunityAlertService.processAlerts(scopeUserId);
+        sentCount += oppAlerts.sentCount || 0;
+      } catch (oppErr) {
+        logger.warn(`Opportunity alert sweep skipped: ${oppErr.message}`);
+      }
+
       return { checked: dueApps.length, sent: sentCount };
     } catch (err) {
       logger.warn(`[ReminderScheduler] Sweep warning: ${err.message}`);
