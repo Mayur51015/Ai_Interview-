@@ -29,6 +29,9 @@ const userRoutes = require('./user.routes');
 const projectDefenseRoutes = require('./projectDefense.routes');
 const blueprintRoutes = require('./blueprint.routes');
 const integrityRoutes = require('./integrity.routes');
+const applicationRoutes = require('./application.routes');
+const debriefRoutes = require('./debrief.routes');
+const learningRoutes = require('./learning.routes');
 
 /**
  * Route Aggregator — mounts all sub-routers under /api/v1.
@@ -85,5 +88,8 @@ router.use('/users', userRoutes);
 router.use('/project-defense', projectDefenseRoutes);
 router.use('/blueprints', blueprintRoutes);
 router.use('/integrity', integrityRoutes);
+router.use('/applications', applicationRoutes);
+router.use('/debriefs', debriefRoutes);
+router.use('/learning', learningRoutes);
 
 module.exports = router;

@@ -108,6 +108,12 @@ const startServer = async () => {
     server.listen(env.PORT, () => {
       logger.info(`Server running in ${env.NODE_ENV} mode on port ${env.PORT}`);
       logger.info(`API available at http://localhost:${env.PORT}/api/v1`);
+      try {
+        const reminderScheduler = require('./services/reminderScheduler.service');
+        reminderScheduler.start(60000);
+      } catch (remErr) {
+        logger.warn(`[Startup] Reminder scheduler notice: ${remErr.message}`);
+      }
     });
   } catch (error) {
     logger.error(`Failed to start server: ${error.message}`);
