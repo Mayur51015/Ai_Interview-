@@ -332,4 +332,57 @@ export const integrityAPI = {
   adminPurgeExpiredEvidence: () => api.post('/integrity/admin/retention/purge'),
 };
 
+export const applicationsAPI = {
+  getSummary: () => api.get('/applications/summary'),
+  checkReminders: () => api.post('/applications/check-reminders'),
+  list: (params) => api.get('/applications', { params }),
+  getById: (id) => api.get(`/applications/${encodeURIComponent(id)}`),
+  create: (data) => api.post('/applications', data),
+  importRecommendation: (data) => api.post('/applications/import-recommendation', data),
+  update: (id, data) => api.put(`/applications/${encodeURIComponent(id)}`, data),
+  updateStatus: (id, data) => api.patch(`/applications/${encodeURIComponent(id)}/status`, data),
+  delete: (id) => api.delete(`/applications/${encodeURIComponent(id)}`),
+  addSchedule: (id, data) => api.post(`/applications/${encodeURIComponent(id)}/schedules`, data),
+  toggleSchedule: (id, scheduleId) =>
+    api.patch(`/applications/${encodeURIComponent(id)}/schedules/${encodeURIComponent(scheduleId)}/toggle`),
+  deleteSchedule: (id, scheduleId) =>
+    api.delete(`/applications/${encodeURIComponent(id)}/schedules/${encodeURIComponent(scheduleId)}`),
+  addChecklist: (id, label) => api.post(`/applications/${encodeURIComponent(id)}/checklist`, { label }),
+  toggleChecklist: (id, itemId) =>
+    api.patch(`/applications/${encodeURIComponent(id)}/checklist/${encodeURIComponent(itemId)}/toggle`),
+  deleteChecklist: (id, itemId) =>
+    api.delete(`/applications/${encodeURIComponent(id)}/checklist/${encodeURIComponent(itemId)}`),
+  prepareBlueprint: (id, data) =>
+    api.post(`/applications/${encodeURIComponent(id)}/prepare-blueprint`, data, { timeout: 60000 }),
+};
+
+export const debriefAPI = {
+  list: (params) => api.get('/debriefs', { params }),
+  getById: (id) => api.get(`/debriefs/${encodeURIComponent(id)}`),
+  getApplicationRounds: (applicationId) =>
+    api.get(`/debriefs/application/${encodeURIComponent(applicationId)}`),
+  create: (data) => api.post('/debriefs', data),
+  update: (id, data) => api.put(`/debriefs/${encodeURIComponent(id)}`, data),
+  analyze: (id) => api.post(`/debriefs/${encodeURIComponent(id)}/analyze`, {}, { timeout: 60000 }),
+  delete: (id) => api.delete(`/debriefs/${encodeURIComponent(id)}`),
+};
+
+export const learningAPI = {
+  getDashboard: () => api.get('/learning/dashboard'),
+  discoverGaps: () => api.get('/learning/gap-candidates'),
+  listPlans: (params) => api.get('/learning/plans', { params }),
+  getPlan: (id) => api.get(`/learning/plans/${encodeURIComponent(id)}`),
+  createPlan: (data) => api.post('/learning/plans', data, { timeout: 60000 }),
+  updatePlan: (id, data) => api.patch(`/learning/plans/${encodeURIComponent(id)}`, data),
+  updateTask: (planId, taskId, data) =>
+    api.patch(`/learning/plans/${encodeURIComponent(planId)}/tasks/${encodeURIComponent(taskId)}`, data),
+  completeReviewStage: (planId, stageKey, notes = '') =>
+    api.patch(`/learning/plans/${encodeURIComponent(planId)}/reviews/${encodeURIComponent(stageKey)}`, { notes }),
+  createReassessment: (planId) =>
+    api.post(`/learning/plans/${encodeURIComponent(planId)}/reassess`, {}, { timeout: 60000 }),
+  submitReassessment: (planId, reassessmentId, answers) =>
+    api.post(`/learning/plans/${encodeURIComponent(planId)}/reassess/${encodeURIComponent(reassessmentId)}/submit`, { answers }, { timeout: 60000 }),
+  deletePlan: (id) => api.delete(`/learning/plans/${encodeURIComponent(id)}`),
+};
+
 export { liveAPI } from './liveApi';

@@ -24,6 +24,7 @@ import {
   Award,
   UserCheck,
   ShieldAlert,
+  BookOpen,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import AvatarModal from '../common/AvatarModal';
@@ -86,7 +87,10 @@ export default function Sidebar({
     {
       group: 'Career Intelligence',
       items: [
-        { label: 'Job Blueprints', path: '/blueprints', icon: Briefcase },
+        { label: 'Career Applications', path: '/applications', icon: Briefcase },
+        { label: 'Job Blueprints', path: '/blueprints', icon: Compass },
+        { label: 'Interview Debriefs', path: '/debriefs', icon: MessageSquare },
+        { label: 'Learning Planner', path: '/learning', icon: BookOpen },
         { label: 'Resume AI Analyzer', path: '/resume', icon: FileText },
         { label: 'Performance Reports', path: '/reports', icon: BarChart3 },
       ],

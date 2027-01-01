@@ -9,10 +9,14 @@ import {
   liveConnectAPI,
   recruiterAPI,
   profileAPI,
+  applicationsAPI,
+  debriefAPI,
+  learningAPI,
 } from '../../../api';
 import PageHeader from '../../layout/PageHeader';
 import CandidateWelcome from './CandidateWelcome';
 import CandidateStats from './CandidateStats';
+import CareerContinuityWidget from './CareerContinuityWidget';
 import InterviewLaunchHub from './InterviewLaunchHub';
 import RecentEvaluations from './RecentEvaluations';
 import ResumeATSCard from './ResumeATSCard';
@@ -43,6 +47,9 @@ export default function CandidateDashboard({
   const [upcomingRequests, setUpcomingRequests] = useState([]);
   const [verifiedRecruiters, setVerifiedRecruiters] = useState([]);
   const [userProfile, setUserProfile] = useState(null);
+  const [careerSummary, setCareerSummary] = useState(null);
+  const [recentDebriefs, setRecentDebriefs] = useState([]);
+  const [learningDashboard, setLearningDashboard] = useState(null);
 
   const launchHubRef = useRef(null);
 
@@ -57,13 +64,16 @@ export default function CandidateDashboard({
     else setLoading(true);
 
     try {
-      const [dashRes, intRes, resumeRes, reqRes, recRes, profRes] = await Promise.allSettled([
+      const [dashRes, intRes, resumeRes, reqRes, recRes, profRes, appSumRes, debRes, learnRes] = await Promise.allSettled([
         progressAPI.getDashboard(),
         interviewAPI.list({ limit: 5 }),
         resumeAPI.getLatest(),
         liveConnectAPI.getMyRequests(),
         recruiterAPI.listVerified(),
         profileAPI.getMyProfile(),
+        applicationsAPI.getSummary(),
+        debriefAPI.list({ limit: 3 }),
+        learningAPI.getDashboard(),
       ]);
 
       if (dashRes.status === 'fulfilled' && dashRes.value.data?.success) {
@@ -89,6 +99,18 @@ export default function CandidateDashboard({
 
       if (profRes.status === 'fulfilled' && profRes.value.data?.success) {
         setUserProfile(profRes.value.data.data?.profile || null);
+      }
+
+      if (appSumRes.status === 'fulfilled' && appSumRes.value.data?.success) {
+        setCareerSummary(appSumRes.value.data.data);
+      }
+
+      if (debRes.status === 'fulfilled' && debRes.value.data?.success) {
+        setRecentDebriefs(debRes.value.data.data?.debriefs || []);
+      }
+
+      if (learnRes.status === 'fulfilled' && learnRes.value.data?.success) {
+        setLearningDashboard(learnRes.value.data.data);
       }
 
       // If every critical call rejected, surface connection error cleanly
@@ -219,6 +241,13 @@ export default function CandidateDashboard({
       <CandidateStats
         overview={dashboardData?.overview}
         loading={loading && !dashboardData}
+      />
+
+      <CareerContinuityWidget
+        careerSummary={careerSummary}
+        recentDebriefs={recentDebriefs}
+        learningDashboard={learningDashboard}
+        loading={loading && !careerSummary && !learningDashboard}
       />
 
       <div ref={launchHubRef}>

@@ -46,6 +46,10 @@ const InterviewerDashboardPage = lazy(() => import('./pages/InterviewerDashboard
 const AdminExpertInterviewersPage = lazy(() => import('./pages/AdminExpertInterviewersPage'));
 const AdminReviewQueuePage = lazy(() => import('./pages/AdminReviewQueuePage'));
 const AdminAssessmentIntegrityPage = lazy(() => import('./pages/AdminAssessmentIntegrityPage'));
+const ApplicationsPage = lazy(() => import('./pages/ApplicationsPage'));
+const ApplicationDetailPage = lazy(() => import('./pages/ApplicationDetailPage'));
+const InterviewDebriefPage = lazy(() => import('./pages/InterviewDebriefPage'));
+const LearningPlannerPage = lazy(() => import('./pages/LearningPlannerPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 function PageLoader() {
@@ -295,6 +299,38 @@ export default function App() {
                 element={
                   <ProtectedRoute rolesAllowed={['CANDIDATE']}>
                     <JobBlueprintPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/applications"
+                element={
+                  <ProtectedRoute rolesAllowed={['CANDIDATE']}>
+                    <ApplicationsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/applications/:id"
+                element={
+                  <ProtectedRoute rolesAllowed={['CANDIDATE']}>
+                    <ApplicationDetailPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/debriefs"
+                element={
+                  <ProtectedRoute rolesAllowed={['CANDIDATE']}>
+                    <InterviewDebriefPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/learning"
+                element={
+                  <ProtectedRoute rolesAllowed={['CANDIDATE']}>
+                    <LearningPlannerPage />
                   </ProtectedRoute>
                 }
               />

@@ -544,9 +544,28 @@ export default function EvaluationReportPage() {
           {aiReport.weaknesses?.length > 0 && (
             <Card>
               <CardContent className="p-5 space-y-3">
-                <h3 className="text-sm font-bold text-amber-600 dark:text-amber-400 flex items-center gap-2">
-                  <HiOutlineExclamationCircle className="w-4 h-4" /> Knowledge Gaps Identified
-                </h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-amber-600 dark:text-amber-400 flex items-center gap-2">
+                    <HiOutlineExclamationCircle className="w-4 h-4" /> Knowledge Gaps Identified
+                  </h3>
+                  <Link
+                    to="/learning"
+                    state={{
+                      prefillPlan: {
+                        skillName: aiReport.category || aiReport.role,
+                        targetRole: aiReport.role,
+                        sourceType: 'mock_interview',
+                        sourceId: String(aiReport.interviewId || activeAiId),
+                        sourceLabel: `AI Mock: ${aiReport.role} (${aiReport.category})`,
+                        baselineScore: aiReport.scores?.overall ?? null,
+                        identifiedGaps: aiReport.weaknesses.slice(0, 5),
+                      },
+                    }}
+                    className="text-xs font-semibold text-[var(--accent-primary)] hover:underline"
+                  >
+                    Build Recovery Plan →
+                  </Link>
+                </div>
                 <ul className="space-y-1.5">
                   {aiReport.weaknesses.map((w, idx) => (
                     <li key={idx} className="text-xs text-surface-700 dark:text-surface-300 flex items-start gap-2">

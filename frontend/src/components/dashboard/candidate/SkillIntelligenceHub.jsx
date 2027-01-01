@@ -741,14 +741,44 @@ export default function SkillIntelligenceHub() {
                             : rec.actionUrl || routing.to;
 
                         return (
-                          <Link
-                            to={targetUrl}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-bold ${routing.color}`}
-                          >
-                            <ActionIcon className="w-3.5 h-3.5" />
-                            <span>{routing.label}</span>
-                            <ArrowRight className="w-3 h-3" />
-                          </Link>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                              to="/applications"
+                              state={{
+                                prefillApplication: {
+                                  jobTitle: rec.targetRole || selectedRole,
+                                  jobDescription: rec.suggestedAction,
+                                  status: 'preparing',
+                                },
+                              }}
+                              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold btn-secondary inline-flex items-center gap-1"
+                            >
+                              <span>Save Role Application</span>
+                            </Link>
+                            <Link
+                              to="/learning"
+                              state={{
+                                prefillPlan: {
+                                  skillName: rec.skillName,
+                                  targetRole: rec.targetRole || selectedRole,
+                                  sourceType: 'skill_gap',
+                                  sourceLabel: `Skill Gap Recommendation (${rec.priority})`,
+                                  identifiedGaps: [rec.suggestedAction],
+                                },
+                              }}
+                              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold btn-secondary inline-flex items-center gap-1"
+                            >
+                              <span>Build Learning Plan</span>
+                            </Link>
+                            <Link
+                              to={targetUrl}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-bold ${routing.color}`}
+                            >
+                              <ActionIcon className="w-3.5 h-3.5" />
+                              <span>{routing.label}</span>
+                              <ArrowRight className="w-3 h-3" />
+                            </Link>
+                          </div>
                         );
                       })()}
                     </div>

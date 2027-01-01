@@ -639,6 +639,15 @@ export default function JobBlueprintPage() {
                       <p className="text-[11px] text-[var(--text-muted)]">
                         {bp.targetRole} · {bp.recommendedQuestions?.length || 0} Qs
                       </p>
+                      {bp.applicationId && (
+                        <Link
+                          to={`/applications/${bp.applicationId}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-block text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
+                        >
+                          View Linked Application →
+                        </Link>
+                      )}
                       <div className="flex items-center justify-between pt-1">
                         {bp.resumeAlignmentSnapshot?.matchPercentage !== null &&
                         bp.resumeAlignmentSnapshot?.matchPercentage !== undefined ? (
