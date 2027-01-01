@@ -6,6 +6,7 @@ const supabaseService = require('../services/supabase.service');
 const userSyncService = require('../services/userSync.service');
 const mysqlService = require('../services/mysql.service');
 const LiveInterviewSession = require('../models/LiveInterviewSession');
+const { evaluateLiveAccess } = require('../services/liveAccess.service');
 const { INTERVIEW_STATUS } = require('../utils/constants');
 const logger = require('../utils/logger');
 
@@ -111,279 +112,73 @@ async function cleanExpiredGracePeriods() {
  * Enforces scheduling windows for future bookings and admin supervisory overrides.
  */
 async function verifyRoomAccess(user, roomId) {
-  if (!roomId) {
-    return { allowed: false, reason: 'roomId is required to join an interview room', code: 'BAD_REQUEST' };
+  const decision = await evaluateLiveAccess({ userId: user.id, userContext: user, roomId });
+
+  if (!decision.allowed) {
+    logger.warn(`Blocked unauthorized socket ${user?.id} from joining room ${roomId}: ${decision.reason}`);
+    return decision;
   }
 
-  const isAdmin = user.role === 'ADMIN' || (user.roles && user.roles.some((r) => ['Admin', 'ADMIN', 'Super Admin'].includes(r)));
-
-  // 0. Pre-flight check against durable live_room_states
+  // Transition accepted bookings/requests to in_progress and persist the durable
+  // ACTIVE state. The decision above is authoritative for authorization.
   try {
-    const durableState = await mysqlService.queryOne(
-      'SELECT lifecycle_status FROM live_room_states WHERE room_id = ?',
-      [roomId]
+    if (decision.type === 'live_connect' && decision.rawStatus === 'accepted') {
+      await mysqlService.query(
+        "UPDATE interview_requests SET status = 'in_progress' WHERE id = ? AND status = 'accepted'",
+        [decision.referenceId]
+      );
+    }
+
+    if (decision.type === 'expert_interview' && decision.rawStatus === 'accepted') {
+      await mysqlService.query(
+        `UPDATE interviewer_bookings
+         SET status = 'in_progress', started_at = COALESCE(started_at, CURRENT_TIMESTAMP)
+         WHERE id = ? AND status = 'accepted'`,
+        [decision.referenceId]
+      );
+    }
+  } catch (err) {
+    logger.warn(`Failed to transition live session to in_progress for room ${roomId}: ${err.message}`);
+  }
+
+  try {
+    await mysqlService.query(
+      `INSERT INTO live_room_states (room_id, session_type, reference_id, lifecycle_status, started_at)
+       VALUES (?, ?, ?, 'ACTIVE', CURRENT_TIMESTAMP)
+       ON DUPLICATE KEY UPDATE
+         lifecycle_status = IF(lifecycle_status = 'COMPLETED', 'COMPLETED', 'ACTIVE'),
+         started_at = IF(started_at IS NULL, CURRENT_TIMESTAMP, started_at)`,
+      [roomId, decision.sessionType || 'expert_interview', decision.referenceId]
     );
-    if (durableState) {
-      if (durableState.lifecycle_status === ROOM_LIFECYCLE.COMPLETED) {
-        return {
-          allowed: false,
-          reason: 'This live interview has been completed and concluded. Re-entry is no longer permitted.',
-          code: 'INTERVIEW_COMPLETED',
-        };
-      }
-      if (durableState.lifecycle_status === ROOM_LIFECYCLE.CANCELLED) {
-        return {
-          allowed: false,
-          reason: 'This interview has been cancelled. Re-entry is not permitted.',
-          code: 'INTERVIEW_CANCELLED',
-        };
-      }
-    }
-  } catch (err) {
-    logger.warn(`Pre-flight check error in live_room_states: ${err.message}`);
+  } catch (dbErr) {
+    logger.warn(`Failed to record active live_room_state for room ${roomId}: ${dbErr.message}`);
   }
 
-  // 1. Check MySQL interview_requests (On-Demand Recruiter - Fresher live interview)
-  try {
-    const liveReq = await mysqlService.queryOne(
-      'SELECT id, fresher_id, assigned_recruiter_id, status FROM interview_requests WHERE room_id = ?',
-      [roomId]
-    );
-
-    if (liveReq) {
-      // Re-entry authorization: verify status is still eligible
-      if (liveReq.status === 'completed') {
-        return {
-          allowed: false,
-          reason: 'This live interview has been completed and concluded. Re-entry is no longer permitted.',
-          code: 'INTERVIEW_COMPLETED',
-        };
-      }
-
-      if (['cancelled', 'expired', 'no_match'].includes(liveReq.status)) {
-        return {
-          allowed: false,
-          reason: `This interview has been ${liveReq.status}. Re-entry is not permitted.`,
-          code: 'INTERVIEW_CANCELLED',
-        };
-      }
-
-      const isFresher = liveReq.fresher_id === user.id;
-      const isRecruiter = liveReq.assigned_recruiter_id === user.id;
-
-      if (isFresher || isRecruiter || isAdmin) {
-        // Automatically transition 'accepted' request to 'in_progress'
-        if (liveReq.status === 'accepted') {
-          await mysqlService.query(
-            "UPDATE interview_requests SET status = 'in_progress' WHERE id = ?",
-            [liveReq.id]
-          );
-        }
-
-        // Persist ACTIVE state to live_room_states
-        try {
-          await mysqlService.query(
-            `INSERT INTO live_room_states (room_id, session_type, reference_id, lifecycle_status, started_at)
-             VALUES (?, 'live_connect', ?, 'ACTIVE', CURRENT_TIMESTAMP)
-             ON DUPLICATE KEY UPDATE
-               lifecycle_status = IF(lifecycle_status = 'COMPLETED', 'COMPLETED', 'ACTIVE'),
-               started_at = IF(started_at IS NULL, CURRENT_TIMESTAMP, started_at)`,
-            [roomId, liveReq.id]
-          );
-        } catch (dbErr) {
-          logger.warn(`Failed to record active live_room_state for connect room ${roomId}: ${dbErr.message}`);
-        }
-
-        return {
-          allowed: true,
-          type: 'live_connect',
-          role: isFresher ? 'fresher' : (isRecruiter ? 'recruiter' : 'admin'),
-          requestId: liveReq.id,
-        };
-      } else {
-        return {
-          allowed: false,
-          reason: 'Unauthorized: You are not an assigned participant for this interview room',
-          code: 'FORBIDDEN',
-        };
-      }
+  if (decision.rawStatus === 'accepted') {
+    decision.status = 'ACTIVE';
+    decision.sessionStatus = 'ACTIVE';
+    decision.rawStatus = 'in_progress';
+    decision.scheduleStatus = 'IN_PROGRESS';
+    decision.connectionStatus = 'CONNECTED';
+    decision.reentryStatus = 'AUTHORIZED';
+    decision.reentry = {
+      authorized: true,
+      status: 'AUTHORIZED',
+      code: 'AUTHORIZED',
+      reason: 'Re-entry authorized for the active interview.',
+    };
+    if (decision.windowValidity) {
+      decision.windowValidity = {
+        ...decision.windowValidity,
+        valid: true,
+        state: 'ACTIVE_SESSION',
+      };
     }
-  } catch (err) {
-    logger.warn(`Error verifying room access in MySQL: ${err.message}`);
+  } else {
+    decision.connectionStatus = 'CONNECTED';
   }
 
-  // 1b. Check MySQL interviewer_bookings (Expert Interviewer - Candidate 1-on-1)
-  try {
-    const booking = await mysqlService.queryOne(
-      `SELECT b.id, b.candidate_id, b.interviewer_id, b.status, b.scheduled_at, b.duration_minutes,
-              ip.user_id AS interviewer_user_id
-       FROM interviewer_bookings b
-       JOIN interviewer_profiles ip ON b.interviewer_id = ip.id
-       WHERE b.room_id = ?`,
-      [roomId]
-    );
-
-    if (booking) {
-      if (booking.status === 'completed') {
-        return {
-          allowed: false,
-          reason: 'This expert interview has been completed and concluded. Re-entry is no longer permitted.',
-          code: 'INTERVIEW_COMPLETED',
-        };
-      }
-
-      if (['rejected', 'cancelled', 'no_show'].includes(booking.status)) {
-        return {
-          allowed: false,
-          reason: `This interview has been ${booking.status}. Re-entry is not permitted.`,
-          code: 'INTERVIEW_CANCELLED',
-        };
-      }
-
-      const isCandidate = booking.candidate_id === user.id;
-      const isInterviewer = booking.interviewer_user_id === user.id;
-
-      if (isCandidate || isInterviewer || isAdmin) {
-        // Scheduling window enforcement:
-        // Window is [-earlyBuffer min before scheduled_at, duration_minutes + lateBuffer min after scheduled_at].
-        // Admins possess supervisory override capability.
-        if (!isAdmin && booking.scheduled_at) {
-          const scheduledTime = new Date(booking.scheduled_at).getTime();
-          const durationMinutes = booking.duration_minutes || 45;
-          const earlyBuffer = env.INTERVIEW_EARLY_JOIN_BUFFER_MINUTES || 15;
-          const lateBuffer = env.INTERVIEW_LATE_JOIN_BUFFER_MINUTES || 60;
-          const windowStart = scheduledTime - earlyBuffer * 60 * 1000;
-          const windowEnd = scheduledTime + (durationMinutes + lateBuffer) * 60 * 1000;
-          const now = Date.now();
-
-          if (booking.status === 'accepted') {
-            if (now < windowStart) {
-              return {
-                allowed: false,
-                reason: `This interview cannot be started yet. The room opens ${earlyBuffer} minutes prior to the scheduled start time.`,
-                code: 'INTERVIEW_NOT_STARTED',
-              };
-            }
-            if (now > windowEnd) {
-              return {
-                allowed: false,
-                reason: 'The scheduled window for this interview has expired.',
-                code: 'WINDOW_EXPIRED',
-              };
-            }
-          } else if (booking.status === 'in_progress') {
-            // For in_progress sessions, verify late boundary hasn't lapsed
-            if (now > windowEnd) {
-              return {
-                allowed: false,
-                reason: 'The scheduled window for this interview has expired.',
-                code: 'WINDOW_EXPIRED',
-              };
-            }
-          }
-        }
-
-        if (booking.status === 'accepted') {
-          await mysqlService.query(
-            "UPDATE interviewer_bookings SET status = 'in_progress', started_at = CURRENT_TIMESTAMP WHERE id = ?",
-            [booking.id]
-          );
-        }
-
-        // Persist ACTIVE state to live_room_states
-        try {
-          await mysqlService.query(
-            `INSERT INTO live_room_states (room_id, session_type, reference_id, lifecycle_status, started_at)
-             VALUES (?, 'expert_interview', ?, 'ACTIVE', CURRENT_TIMESTAMP)
-             ON DUPLICATE KEY UPDATE
-               lifecycle_status = IF(lifecycle_status = 'COMPLETED', 'COMPLETED', 'ACTIVE'),
-               started_at = IF(started_at IS NULL, CURRENT_TIMESTAMP, started_at)`,
-            [roomId, booking.id]
-          );
-        } catch (dbErr) {
-          logger.warn(`Failed to record active live_room_state for expert room ${roomId}: ${dbErr.message}`);
-        }
-
-        return {
-          allowed: true,
-          type: 'expert_interview',
-          role: isCandidate ? 'fresher' : (isInterviewer ? 'recruiter' : 'admin'),
-          bookingId: booking.id,
-        };
-      } else {
-        return {
-          allowed: false,
-          reason: 'Unauthorized: You are not an assigned participant for this expert interview room',
-          code: 'FORBIDDEN',
-        };
-      }
-    }
-  } catch (err) {
-    logger.warn(`Error verifying room access in interviewer_bookings: ${err.message}`);
-  }
-
-  // 2. Check MongoDB LiveInterviewSession (AI Practice Interview)
-  try {
-    const aiSession = await LiveInterviewSession.findOne({ roomId });
-    if (aiSession) {
-      if (aiSession.status === 'completed') {
-        return {
-          allowed: false,
-          reason: 'This AI practice interview has been completed. Re-entry is no longer permitted.',
-          code: 'INTERVIEW_COMPLETED',
-        };
-      }
-
-      if (aiSession.status === 'cancelled') {
-        return {
-          allowed: false,
-          reason: 'This AI practice interview was cancelled.',
-          code: 'INTERVIEW_CANCELLED',
-        };
-      }
-
-      const userMongoId = user.mongoId?.toString();
-      const sessionOwner = aiSession.userId?.toString();
-
-      if (sessionOwner === userMongoId || sessionOwner === user.id || isAdmin) {
-        // Persist ACTIVE state to live_room_states
-        try {
-          await mysqlService.query(
-            `INSERT INTO live_room_states (room_id, session_type, reference_id, lifecycle_status, started_at)
-             VALUES (?, 'ai_practice', ?, 'ACTIVE', CURRENT_TIMESTAMP)
-             ON DUPLICATE KEY UPDATE
-               lifecycle_status = IF(lifecycle_status = 'COMPLETED', 'COMPLETED', 'ACTIVE'),
-               started_at = IF(started_at IS NULL, CURRENT_TIMESTAMP, started_at)`,
-            [roomId, aiSession._id.toString()]
-          );
-        } catch (dbErr) {
-          logger.warn(`Failed to record active live_room_state for AI room ${roomId}: ${dbErr.message}`);
-        }
-
-        return {
-          allowed: true,
-          type: 'ai_practice',
-          role: 'fresher',
-          sessionId: aiSession._id,
-        };
-      } else {
-        return {
-          allowed: false,
-          reason: 'Unauthorized: You are not authorized for this practice room',
-          code: 'FORBIDDEN',
-        };
-      }
-    }
-  } catch (err) {
-    logger.warn(`Error verifying room access in MongoDB: ${err.message}`);
-  }
-
-  // 3. Neither found
-  return {
-    allowed: false,
-    reason: 'Interview room not found or session has expired',
-    code: 'NOT_FOUND',
-  };
+  return decision;
 }
 
 function attachLiveSignal(server) {
@@ -433,8 +228,9 @@ function attachLiveSignal(server) {
       const authResult = await verifyRoomAccess(socket.user, roomId);
 
       if (!authResult.allowed) {
-        logger.warn(`Blocked unauthorized socket ${socket.id} (user ${socket.user.email}) from joining room ${roomId}: ${authResult.reason}`);
-        socket.emit('socket-error', authResult.reason);
+        logger.warn(`Blocked unauthorized socket ${socket.user.id} from joining room ${roomId}: ${authResult.reason}`);
+        // Emit a single authoritative rejection. Emitting both socket-error and
+        // room-error here caused the frontend to display duplicate toasts.
         socket.emit('room-error', {
           code: authResult.code || 'FORBIDDEN',
           message: authResult.reason,
@@ -505,14 +301,16 @@ function attachLiveSignal(server) {
       socket.roomId = roomId;
       socket.participantRole = authResult.role;
 
-      // Discover existing peers in this room
+      // Discover existing peers in this room (exclude self / stale self sockets)
       const roomClients = io.sockets.adapter.rooms.get(roomId);
       const existingPeers = [];
+      const seenPeerUsers = new Set();
       if (roomClients) {
         for (const sId of roomClients) {
           if (sId !== socket.id) {
             const peerSocket = io.sockets.sockets.get(sId);
-            if (peerSocket?.user) {
+            if (peerSocket?.user && peerSocket.user.id !== socket.user.id && !seenPeerUsers.has(peerSocket.user.id)) {
+              seenPeerUsers.add(peerSocket.user.id);
               existingPeers.push({
                 socketId: sId,
                 user: {
@@ -530,6 +328,10 @@ function attachLiveSignal(server) {
         roomId,
         role: authResult.role,
         roomStatus: ROOM_LIFECYCLE.ACTIVE,
+        sessionStatus: authResult.sessionStatus || 'ACTIVE',
+        connectionStatus: 'CONNECTED',
+        reentryStatus: authResult.reentryStatus || 'AUTHORIZED',
+        windowValidity: authResult.windowValidity || null,
         existingPeers,
       });
 
@@ -790,7 +592,9 @@ function attachLiveSignal(server) {
           }
         }
 
-        // If authoritative write failed to find target or threw, never emit fake success
+        // If authoritative write failed to find target or threw, never emit fake success.
+        // Emit only a single authoritative failure event (notes-save-failed) so the
+        // frontend does not render duplicate toasts.
         if (!authoritativeSaved) {
           logger.error(`Authoritative save failed for room ${socket.roomId}: room not found or write failed`);
           socket.emit('notes-save-failed', {
@@ -798,7 +602,6 @@ function attachLiveSignal(server) {
             error: 'Failed to persist notes to authoritative store',
             timestamp: new Date().toISOString(),
           });
-          socket.emit('socket-error', 'Authoritative notes persistence failed');
           return;
         }
 
@@ -826,7 +629,6 @@ function attachLiveSignal(server) {
           error: 'Authoritative notes persistence failed: ' + err.message,
           timestamp: new Date().toISOString(),
         });
-        socket.emit('socket-error', 'Failed to save notes: ' + err.message);
       }
     });
 

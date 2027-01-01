@@ -130,6 +130,21 @@ class LiveController {
       next(error);
     }
   }
+
+  async validateJoin(req, res, next) {
+    try {
+      const { roomId } = req.params;
+      const result = await liveService.validateJoin(req.user.id || req.user._id, roomId, req.user);
+      return ApiResponse.success(
+        res,
+        200,
+        result.allowed ? 'Join authorization verified' : result.reason,
+        result
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new LiveController();

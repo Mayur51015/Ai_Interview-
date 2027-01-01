@@ -5,6 +5,41 @@ const mysqlService = require('./mysql.service');
 const ApiError = require('../utils/apiError');
 const logger = require('../utils/logger');
 const { INTERVIEW_STATUS } = require('../utils/constants');
+const { evaluateLiveAccess } = require('./liveAccess.service');
+
+function applyDecisionToResult(result, decision) {
+  if (!result || !decision) return result;
+  if (decision.status) result.status = decision.status;
+  if (decision.sessionStatus) result.sessionStatus = decision.sessionStatus;
+  if (decision.scheduleStatus) result.scheduleStatus = decision.scheduleStatus;
+  if (decision.connectionStatus) result.connectionStatus = decision.connectionStatus;
+  if (decision.reentryStatus) result.reentryStatus = decision.reentryStatus;
+  if (decision.rawStatus) result.rawStatus = decision.rawStatus;
+  if (decision.type) result.type = decision.type;
+  if (decision.referenceId) {
+    if (result.type === 'expert_interview') result.bookingId = decision.referenceId;
+    if (result.type === 'live_connect') result.requestId = decision.referenceId;
+  }
+  result.canReenter = decision.allowed === true && decision.reentry?.authorized === true;
+  result.reentry = decision.reentry;
+  result.joinEligibility = decision.joinEligibility;
+  result.windowValidity = decision.windowValidity;
+  result.sessionWindow = decision.window;
+  return result;
+}
+
+async function decorateLiveSessionResult(result, userId, userContext) {
+  if (!result || !result.roomId) return result;
+
+  try {
+    const decision = await evaluateLiveAccess({ userId, userContext, roomId: result.roomId });
+    applyDecisionToResult(result, decision);
+  } catch (err) {
+    logger.warn(`Failed to evaluate live access for room ${result.roomId}: ${err.message}`);
+  }
+
+  return result;
+}
 
 class LiveInterviewService {
   async createSession(userId, { category, role, difficulty = 'beginner', totalQuestions = 5 }) {
@@ -433,7 +468,7 @@ class LiveInterviewService {
           throw ApiError.forbidden('You do not have access to this AI live practice session');
         }
 
-        return {
+        return decorateLiveSessionResult({
           type: 'ai_practice',
           roomId: session.roomId,
           targetRole: session.role,
@@ -455,7 +490,7 @@ class LiveInterviewService {
           },
           userRole: 'fresher',
           canReenter: session.status !== INTERVIEW_STATUS.COMPLETED && session.status !== INTERVIEW_STATUS.CANCELLED,
-        };
+        }, userId, userContext);
       }
     } catch (err) {
       if (err.statusCode) throw err;
@@ -558,7 +593,7 @@ class LiveInterviewService {
         expertResult.sessionNotes = expertBooking.session_notes || '';
       }
 
-      return expertResult;
+      return decorateLiveSessionResult(expertResult, userId, userContext);
     }
 
     const isFresher = liveReq.fresher_id === currentUserId;
@@ -611,7 +646,7 @@ class LiveInterviewService {
       liveReqResult.recruiterNotes = liveReq.recruiter_notes || '';
     }
 
-    return liveReqResult;
+    return decorateLiveSessionResult(liveReqResult, userId, userContext);
   }
 
   /**
@@ -1119,8 +1154,9 @@ class LiveInterviewService {
   /**
    * Get active ongoing or scheduled interview for the authenticated user to support seamless re-entry.
    */
-  async getActiveSession(userId, userContext = {}) {
+async getActiveSession(userId, userContext = {}) {
     const currentUserId = userContext?.id || userId;
+    const candidates = [];
 
     // 1. Check MySQL for live recruiter-candidate session
     const activeReq = await mysqlService.queryOne(
@@ -1149,9 +1185,9 @@ class LiveInterviewService {
 
       const otherAvatar = isFresher ? activeReq.recruiter_avatar : activeReq.candidate_avatar;
 
-      return {
-        hasActive: true,
-        activeInterview: {
+      candidates.push({
+        roomId: activeReq.room_id,
+        payload: {
           roomId: activeReq.room_id,
           requestId: activeReq.id,
           type: 'live_connect',
@@ -1169,7 +1205,7 @@ class LiveInterviewService {
           scheduledAt: activeReq.updated_at || activeReq.created_at,
           rejoinUrl: `/live-interview?room=${encodeURIComponent(activeReq.room_id)}`,
         },
-      };
+      });
     }
 
     // 1b. Check MySQL interviewer_bookings for active expert interview
@@ -1199,9 +1235,9 @@ class LiveInterviewService {
 
       const otherAvatar = isCandidate ? activeBooking.interviewer_avatar : activeBooking.candidate_avatar;
 
-      return {
-        hasActive: true,
-        activeInterview: {
+      candidates.push({
+        roomId: activeBooking.room_id,
+        payload: {
           roomId: activeBooking.room_id,
           bookingId: activeBooking.id,
           type: 'expert_interview',
@@ -1219,7 +1255,7 @@ class LiveInterviewService {
           scheduledAt: activeBooking.scheduled_at,
           rejoinUrl: `/live-interview?room=${encodeURIComponent(activeBooking.room_id)}`,
         },
-      };
+      });
     }
 
     // 2. Check MongoDB for active AI mock session
@@ -1231,9 +1267,9 @@ class LiveInterviewService {
       }).sort({ updatedAt: -1 });
 
       if (aiSession) {
-        return {
-          hasActive: true,
-          activeInterview: {
+        candidates.push({
+          roomId: aiSession.roomId,
+          payload: {
             roomId: aiSession.roomId,
             type: 'ai_practice',
             targetRole: aiSession.role,
@@ -1248,15 +1284,59 @@ class LiveInterviewService {
             scheduledAt: aiSession.createdAt,
             rejoinUrl: `/live-interview?room=${encodeURIComponent(aiSession.roomId)}`,
           },
-        };
+        });
       }
     } catch (err) {
       logger.warn(`Error querying active AI session: ${err.message}`);
     }
 
+    // Prioritize genuinely ACTIVE sessions ahead of SCHEDULED ones before checking
+    // re-entry authorization. Expired/terminal records must not masquerade as active.
+    const prioritized = [...candidates].sort((a, b) => {
+      const aActive = a.payload?.status === 'ACTIVE' ? 0 : 1;
+      const bActive = b.payload?.status === 'ACTIVE' ? 0 : 1;
+      return aActive - bActive;
+    });
+
+    for (const candidate of prioritized) {
+      const decision = await evaluateLiveAccess({
+        userId: currentUserId,
+        userContext,
+        roomId: candidate.roomId,
+      });
+
+      if (decision.allowed && decision.reentry?.authorized) {
+        return {
+          hasActive: true,
+          activeInterview: applyDecisionToResult({ ...candidate.payload }, decision),
+        };
+      }
+    }
+
     return {
       hasActive: false,
       activeInterview: null,
+    };
+  }
+
+  async validateJoin(userId, roomId, userContext = {}) {
+    const decision = await evaluateLiveAccess({ userId, userContext, roomId });
+
+    if (!decision.allowed && decision.code === 'NOT_FOUND') {
+      throw ApiError.notFound(decision.reason);
+    }
+    if (!decision.allowed && decision.code === 'FORBIDDEN') {
+      throw ApiError.forbidden(decision.reason);
+    }
+
+    const session = await this.getSession(userId, roomId, userContext);
+
+    return {
+      allowed: Boolean(decision.allowed),
+      code: decision.code,
+      reason: decision.reason,
+      decision,
+      session,
     };
   }
 

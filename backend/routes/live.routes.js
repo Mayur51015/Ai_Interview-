@@ -24,6 +24,7 @@ router.post('/session/:roomId/notes', saveNotesRules, validate, liveController.s
 router.post('/session/:roomId/notes/reconcile', liveSessionIdRules, validate, liveController.reconcileNotes);
 router.get('/session/:roomId/notes', liveSessionIdRules, validate, liveController.getNotes);
 router.get('/session/:roomId/suggested-questions', liveSessionIdRules, validate, liveController.getSuggestedQuestions);
+router.post('/session/:roomId/validate-join', liveSessionIdRules, validate, liveController.validateJoin);
 router.get('/session/:roomId', liveSessionIdRules, validate, liveController.getSession);
 
 module.exports = router;
