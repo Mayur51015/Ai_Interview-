@@ -42,9 +42,14 @@ export default function TopNavigation({ isCollapsed = false, onToggleSidebar, on
       checkActiveInterview();
     }, 0);
     const interval = setInterval(checkActiveInterview, 30000);
+    const handleLiveUpdated = () => {
+      checkActiveInterview();
+    };
+    window.addEventListener('live-session-updated', handleLiveUpdated);
     return () => {
       clearTimeout(timer);
       clearInterval(interval);
+      window.removeEventListener('live-session-updated', handleLiveUpdated);
     };
   }, [checkActiveInterview]);
 

@@ -24,6 +24,10 @@ export const liveAPI = {
     if (!roomId || roomId === 'undefined' || roomId === 'null') return Promise.reject(new Error('Valid room ID is required'));
     return api.get(`/live/session/${encodeURIComponent(roomId)}`);
   },
+  validateJoin: (roomId) => {
+    if (!roomId || roomId === 'undefined' || roomId === 'null') return Promise.reject(new Error('Valid room ID is required'));
+    return api.post(`/live/session/${encodeURIComponent(roomId)}/validate-join`);
+  },
   saveNotes: (roomId, notes) => {
     if (!roomId || roomId === 'undefined' || roomId === 'null') return Promise.reject(new Error('Valid room ID is required'));
     return api.post(`/live/session/${encodeURIComponent(roomId)}/notes`, { notes });

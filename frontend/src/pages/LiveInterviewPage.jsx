@@ -6,7 +6,6 @@ import { supabase } from '../services/supabase';
 import { liveAPI } from '../api/liveApi';
 import { liveConnectAPI } from '../api';
 import { INTERVIEW_CATEGORIES, DIFFICULTY_LEVELS } from '../utils/constants';
-import toast from 'react-hot-toast';
 import {
   HiOutlineMicrophone,
   HiOutlineVideoCamera,
@@ -29,6 +28,7 @@ import Card, { CardHeader, CardTitle, CardDescription, CardContent } from '../co
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import PageHeader from '../components/layout/PageHeader';
+import notifyError, { notifySuccess, notifyInfo } from '../utils/liveNotifications';
 
 const STATES = {
   SETUP: 'setup',
@@ -71,6 +71,7 @@ export default function LiveInterviewPage() {
   const [roomMetadata, setRoomMetadata] = useState(null);
   const [loadingMetadata, setLoadingMetadata] = useState(false);
   const [metadataError, setMetadataError] = useState(null);
+  const [metadataErrorKind, setMetadataErrorKind] = useState(null); // 'forbidden' | 'not_found' | 'transient'
 
   // AI Mock Setup State
   const [setup, setSetup] = useState({ category: '', role: '', difficulty: 'beginner', totalQuestions: 5 });
@@ -91,7 +92,8 @@ export default function LiveInterviewPage() {
   const [matchStatusMsg, setMatchStatusMsg] = useState('');
 
   // WebRTC & Audio/Video State
-  const [_socketConnected, setSocketConnected] = useState(false);
+  const [socketConnected, setSocketConnected] = useState(false);
+  const [networkInterrupted, setNetworkInterrupted] = useState(false);
   const [roomSocket, setRoomSocket] = useState(null);
   const [localStream, setLocalStream] = useState(null);
   const [remoteStream, setRemoteStream] = useState(null);
@@ -131,6 +133,13 @@ export default function LiveInterviewPage() {
   const [customQuestionText, setCustomQuestionText] = useState('');
   const notesAutosaveTimerRef = useRef(null);
 
+  // Single-flight join/reconnect protection. Prevents duplicate sockets,
+  // duplicate join-room emissions and duplicate notifications from repeated clicks.
+  const [isJoining, setIsJoining] = useState(false);
+  const joinInFlightRef = useRef(false);
+  const hasJoinedRef = useRef(false);
+  const intentionalDisconnectRef = useRef(false);
+
   const [statusMessage, setStatusMessage] = useState(() =>
     queryRoomId
       ? `Room ID: ${queryRoomId}. Connect camera and microphone to enter or rejoin.`
@@ -146,6 +155,118 @@ export default function LiveInterviewPage() {
   const screenTrackRef = useRef(null);
   const recognitionRef = useRef(null);
   const chatBottomRef = useRef(null);
+
+  const stopLocalMedia = () => {
+    if (screenTrackRef.current) {
+      try { screenTrackRef.current.stop(); } catch { /* ignore */ }
+      screenTrackRef.current = null;
+    }
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((track) => {
+        try { track.stop(); } catch { /* ignore */ }
+      });
+      localStreamRef.current = null;
+    }
+    setLocalStream(null);
+    setRemoteStream(null);
+    setIsScreenSharing(false);
+  };
+
+  const teardownConnections = (emitLeave = false) => {
+    intentionalDisconnectRef.current = true;
+    if (socketRef.current) {
+      try {
+        if (emitLeave) socketRef.current.emit('leave-room');
+        socketRef.current.removeAllListeners();
+        socketRef.current.disconnect();
+      } catch {
+        // Ignore cleanup errors
+      }
+      socketRef.current = null;
+      setRoomSocket(null);
+      setSocketConnected(false);
+    }
+    if (pcRef.current) {
+      try {
+        pcRef.current.close();
+      } catch {
+        // Ignore peer connection close failure
+      }
+      pcRef.current = null;
+    }
+  };
+
+  // Apply a fresh, backend-authoritative session response. The backend decision
+  // (status + sessionStatus + reentryStatus + windowValidity) always overrides cached UI state.
+  const applySessionData = useCallback((data) => {
+    if (!data) return;
+
+    setRoomMetadata(data);
+    setMetadataError(null);
+    setMetadataErrorKind(null);
+    setSession({ roomId: data.roomId });
+
+    if (data.type === 'ai_practice') {
+      setMode('ai_mock');
+    } else {
+      setMode('live_connect');
+    }
+
+    if (data.userRole) setUserRoleInRoom(data.userRole);
+    if (data.otherParticipant) setRemoteParticipant(data.otherParticipant);
+
+    if (data.durationMinutes) {
+      setSecondsRemaining(data.durationMinutes * 60);
+    }
+    if (data.sessionNotes || data.recruiterNotes) {
+      setPrivateNotes(data.sessionNotes || data.recruiterNotes);
+      setLastNotesSavedAt('Loaded');
+    }
+
+    const effectiveStatus = data.sessionStatus || data.status;
+    const reentryAuthorized = data.reentry?.authorized === true || (data.reentryStatus === 'AUTHORIZED' && data.canReenter === true);
+
+    if (data.status === 'COMPLETED' || effectiveStatus === 'COMPLETED') {
+      setState(STATES.COMPLETE);
+      setStatusMessage('This interview session has concluded.');
+    } else if (data.status === 'CANCELLED' || effectiveStatus === 'CANCELLED') {
+      setStatusMessage(data.reentry?.reason || 'This interview session was cancelled.');
+    } else if (!reentryAuthorized) {
+      setStatusMessage(data.reentry?.reason || 'Re-entry is not authorized for this interview.');
+    } else if (effectiveStatus === 'ACTIVE') {
+      setStatusMessage(`Active session ready for re-entry with ${data.otherParticipant?.name || 'participant'}.`);
+    } else {
+      setStatusMessage(`Ready to join ${data.targetRole || 'interview'} with ${data.otherParticipant?.name || 'participant'}.`);
+    }
+    window.dispatchEvent(new CustomEvent('live-session-updated', { detail: data }));
+  }, []);
+
+  const refreshSessionMetadata = useCallback(async (roomId) => {
+    const targetRoomId = roomId || session?.roomId || queryRoomId;
+    if (!targetRoomId) return null;
+    const res = await liveAPI.getSession(targetRoomId);
+    const data = res.data?.data;
+    if (data) applySessionData(data);
+    return data;
+  }, [applySessionData, queryRoomId, session?.roomId]);
+
+  const handleRefreshStatus = useCallback(async () => {
+    const roomId = session?.roomId || queryRoomId;
+    if (!roomId) return;
+    try {
+      const fresh = await refreshSessionMetadata(roomId);
+      if (fresh && fresh.reentry && !fresh.reentry.authorized) {
+        setStatusMessage(fresh.reentry.reason || 'Re-entry is not authorized for this interview.');
+      } else if (fresh) {
+        setStatusMessage('Session status updated.');
+      }
+    } catch (error) {
+      notifyError(
+        error.response?.data?.message || 'Unable to refresh session status.',
+        { key: 'refresh-status' }
+      );
+    }
+  }, [refreshSessionMetadata, session?.roomId, queryRoomId]);
 
   // 1. Fetch Room Metadata & Verify Authorization on Mount / Query Param Change
   useEffect(() => {
@@ -171,23 +292,7 @@ export default function LiveInterviewPage() {
         if (!isMounted) return;
         const data = res.data?.data;
         if (data) {
-          setRoomMetadata(data);
-          setSession({ roomId: data.roomId });
-          if (data.type === 'ai_practice') {
-            setMode('ai_mock');
-          } else {
-            setMode('live_connect');
-          }
-          if (data.userRole) setUserRoleInRoom(data.userRole);
-          if (data.otherParticipant) setRemoteParticipant(data.otherParticipant);
-
-          if (data.durationMinutes) {
-            setSecondsRemaining(data.durationMinutes * 60);
-          }
-          if (data.sessionNotes || data.recruiterNotes) {
-            setPrivateNotes(data.sessionNotes || data.recruiterNotes);
-            setLastNotesSavedAt('Loaded');
-          }
+          applySessionData(data);
 
           // If current user is interviewer/recruiter, load suggested questions
           if (data.userRole === 'recruiter' || data.userRole === 'admin') {
@@ -197,24 +302,18 @@ export default function LiveInterviewPage() {
               }
             }).catch(() => {});
           }
-
-          if (data.status === 'COMPLETED') {
-            setState(STATES.COMPLETE);
-            setStatusMessage('This interview session has concluded.');
-          } else if (data.status === 'CANCELLED') {
-            setMetadataError('This interview session was cancelled or expired.');
-          } else {
-            setStatusMessage(`Ready to join ${data.targetRole || 'interview'} with ${data.otherParticipant?.name || 'participant'}.`);
-          }
         }
       } catch (err) {
         if (!isMounted) return;
         const status = err.response?.status;
         if (status === 403) {
+          setMetadataErrorKind('forbidden');
           setMetadataError('Access Denied: You are not an assigned participant for this interview room.');
         } else if (status === 404) {
+          setMetadataErrorKind('not_found');
           setMetadataError('Interview room not found or session has expired.');
         } else {
+          setMetadataErrorKind('transient');
           setMetadataError(err.response?.data?.message || 'Unable to retrieve interview room information.');
         }
       } finally {
@@ -227,7 +326,40 @@ export default function LiveInterviewPage() {
     return () => {
       isMounted = false;
     };
-  }, [queryRoomId]);
+  }, [queryRoomId, applySessionData]);
+
+  // Keep the setup banner/server decision fresh while the user is waiting.
+  // Background refreshes update authoritative metadata without firing toast
+  // notifications; focus also forces an immediate check.
+  useEffect(() => {
+    if (!queryRoomId || state !== STATES.SETUP || isJoining) return undefined;
+
+    let cancelled = false;
+
+    const refresh = () => {
+      if (cancelled) return;
+      refreshSessionMetadata(queryRoomId)
+        .then((fresh) => {
+          // A successful authoritative refresh must not leave a stale error
+          // banner visible when the backend now authorizes the session.
+          if (fresh?.reentry?.authorized || fresh?.canReenter === true) {
+            setMetadataError(null);
+          }
+        })
+        .catch(() => {
+          // Background failures must not spam toasts; the next poll/focus retries.
+        });
+    };
+
+    const interval = setInterval(refresh, 30000);
+    window.addEventListener('focus', refresh);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [queryRoomId, state, isJoining, refreshSessionMetadata]);
 
   // Keep localStreamRef in sync
   useEffect(() => {
@@ -262,7 +394,7 @@ export default function LiveInterviewPage() {
       setSecondsRemaining((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
-          toast('Interview session time has elapsed (45 minutes)', { icon: '⏰' });
+          notifyInfo('Interview session time has elapsed.', { icon: '⏰', key: 'session-timer-elapsed' });
           return 0;
         }
         return prev - 1;
@@ -290,9 +422,19 @@ export default function LiveInterviewPage() {
   // Cleanup on genuinely unmounting the component
   useEffect(() => {
     return () => {
+      intentionalDisconnectRef.current = true;
+      if (notesAutosaveTimerRef.current) {
+        clearTimeout(notesAutosaveTimerRef.current);
+      }
       if (socketRef.current) {
-        socketRef.current.emit('leave-room');
-        socketRef.current.disconnect();
+        try {
+          socketRef.current.emit('leave-room');
+          socketRef.current.removeAllListeners();
+          socketRef.current.disconnect();
+        } catch {
+          // Ignore cleanup errors on unmount
+        }
+        socketRef.current = null;
       }
       if (pcRef.current) {
         try {
@@ -300,10 +442,17 @@ export default function LiveInterviewPage() {
         } catch {
           // Ignore cleanup errors on unmount
         }
+        pcRef.current = null;
       }
-      if (screenTrackRef.current) screenTrackRef.current.stop();
+      if (screenTrackRef.current) {
+        try { screenTrackRef.current.stop(); } catch { /* ignore */ }
+        screenTrackRef.current = null;
+      }
       if (localStreamRef.current) {
-        localStreamRef.current.getTracks().forEach((track) => track.stop());
+        localStreamRef.current.getTracks().forEach((track) => {
+          try { track.stop(); } catch { /* ignore */ }
+        });
+        localStreamRef.current = null;
       }
       window.speechSynthesis?.cancel();
       if (recognitionRef.current) {
@@ -329,7 +478,7 @@ export default function LiveInterviewPage() {
         setMatchStatusMsg(`Matched with ${reqData.recruiter?.name || 'Recruiter'} from ${reqData.recruiter?.company || 'Top Tech'}!`);
         setIsMatching(false);
         setSession({ roomId: reqData.roomId });
-        toast.success('Recruiter accepted! You can now join the Live Video Room.');
+        notifySuccess('Recruiter accepted! You can now join the Live Video Room.', { key: `match-accepted-${reqData.roomId}` });
       } else if (reqData.status === 'no_match') {
         setMatchStatusMsg('No verified recruiters are currently online. Please try again shortly or practice with AI.');
         setIsMatching(false);
@@ -353,7 +502,7 @@ export default function LiveInterviewPage() {
   // --- Handlers: Live Connect Matching ---
   const handleRequestLiveRecruiter = async () => {
     if (!targetRole.trim()) {
-      toast.error('Please specify a target role');
+      notifyError('Please specify a target role');
       return;
     }
 
@@ -376,9 +525,9 @@ export default function LiveInterviewPage() {
       const data = res.data?.data;
       setActiveRequest({ requestId: data.requestId, status: data.status });
       setMatchStatusMsg('Request submitted. Scanning online verified recruiters...');
-      toast.success('Live Connect request created! Scanning recruiter queue.');
+      notifySuccess('Live Connect request created! Scanning recruiter queue.', { key: 'live-connect-created' });
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to submit live connect request');
+      notifyError(err.response?.data?.message || 'Failed to submit live connect request', { key: 'live-connect-create-err' });
       setIsMatching(false);
     }
   };
@@ -387,19 +536,19 @@ export default function LiveInterviewPage() {
     if (!activeRequest?.requestId) return;
     try {
       await liveConnectAPI.cancelRequest(activeRequest.requestId);
-      toast('Live connect request cancelled', { icon: 'ℹ️' });
+      notifyInfo('Live connect request cancelled', { icon: 'ℹ️', key: 'live-connect-cancelled' });
       setIsMatching(false);
       setActiveRequest(null);
       setMatchStatusMsg('');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to cancel request');
+      notifyError(err.response?.data?.message || 'Failed to cancel request');
     }
   };
 
   // --- Handlers: AI Mock Interview Session ---
   const handleCreateSession = async () => {
     if (!setup.category || !setup.role.trim()) {
-      toast.error('Please select a category and provide a role.');
+      notifyError('Please select a category and provide a role.');
       return;
     }
 
@@ -412,7 +561,7 @@ export default function LiveInterviewPage() {
       setState(STATES.SETUP);
       setStatusMessage('Room created. Connect your camera and microphone to begin.');
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Unable to create live session');
+      notifyError(error.response?.data?.message || 'Unable to create live session');
       setState(STATES.SETUP);
     }
   };
@@ -423,7 +572,7 @@ export default function LiveInterviewPage() {
   const initializePeerConnection = async (stream) => {
     if (!window.RTCPeerConnection) {
       setStatusMessage('WebRTC is not supported in this browser.');
-      toast.error('WebRTC not supported in this browser');
+      notifyError('WebRTC not supported in this browser');
       return null;
     }
 
@@ -498,7 +647,8 @@ export default function LiveInterviewPage() {
     return pc;
   };
 
-  const connectSocket = async (_pc) => {
+  const connectSocket = async (targetRoomId) => {
+    const activeRoomId = targetRoomId || session?.roomId;
     let token = localStorage.getItem('accessToken');
     if (!token) {
       try {
@@ -509,262 +659,477 @@ export default function LiveInterviewPage() {
       }
     }
     if (!token) {
-      toast.error('Authentication required to join live interview');
-      return;
+      throw new Error('Authentication required to join live interview');
     }
-    if (!session?.roomId) return;
+    if (!activeRoomId) {
+      throw new Error('Valid room ID is required to connect.');
+    }
 
+    // Tear down any previous socket so a retried/rejoined session cannot
+    // register duplicate listeners or emit duplicate join-room events.
+    if (socketRef.current) {
+      intentionalDisconnectRef.current = true;
+      try { socketRef.current.emit('leave-room'); } catch { /* ignore */ }
+      socketRef.current.removeAllListeners();
+      socketRef.current.disconnect();
+      socketRef.current = null;
+      setRoomSocket(null);
+    }
+
+    intentionalDisconnectRef.current = false;
     setRoomLifecycleState('CONNECTING');
     setStatusMessage('Connecting to live room signaling server...');
 
-    const socket = io(SOCKET_BASE_URL, {
-      auth: { token },
-      transports: ['websocket'],
-    });
+    return new Promise((resolve, reject) => {
+      let handshakeSettled = false;
 
-    socket.on('connect', () => {
-      setSocketConnected(true);
-      // Join room with authorization check on backend (AC-VID-1)
-      socket.emit('join-room', { roomId: session.roomId });
-    });
+      const socket = io(SOCKET_BASE_URL, {
+        auth: { token },
+        transports: ['websocket'],
+        reconnection: true,
+        reconnectionAttempts: 4,
+        reconnectionDelay: 1500,
+      });
 
-    socket.on('joined-room', ({ role, existingPeers }) => {
-      setUserRoleInRoom(role);
-      setRoomLifecycleState('WAITING_FOR_PARTICIPANT');
-      setStatusMessage('Joined room successfully. Waiting for other participant...');
-      if (existingPeers && existingPeers.length > 0) {
-        setRemoteParticipant(existingPeers[0].user);
-      }
-    });
-
-    // Handle authorization errors (AC-VID-1)
-    socket.on('room-error', ({ message }) => {
-      toast.error(message || 'Access Denied: You are not authorized for this interview room');
-      setStatusMessage(`Room Error: ${message}`);
-      setRoomLifecycleState('UNABLE_TO_RECONNECT');
-      setState(STATES.SETUP);
-      socket.disconnect();
-    });
-
-    socket.on('socket-error', (msg) => {
-      toast.error(typeof msg === 'string' ? msg : msg?.message || 'Socket connection error');
-    });
-
-    // When an existing peer discovers a new participant joining -> initiate offer (AC-VID-2)
-    socket.on('peer-joined', async ({ user, socketId }) => {
-      setRemoteParticipant(user);
-      setPeerDisconnected(false);
-      setRoomLifecycleState('CONNECTING');
-      setStatusMessage(`${user.name} (${user.role}) joined the interview room!`);
-      toast.success(`${user.name} joined! Establishing peer connection...`);
-
-      let pc = pcRef.current;
-      if (!pc || pc.connectionState === 'closed' || pc.connectionState === 'failed') {
-        pc = await initializePeerConnection(localStreamRef.current);
-      }
-
-      if (pc) {
+      const cleanupFailedHandshake = (errMessage, isAuthDenied = false) => {
+        if (handshakeSettled) return;
+        handshakeSettled = true;
+        intentionalDisconnectRef.current = true;
         try {
-          const offer = await pc.createOffer({ iceRestart: true });
-          await pc.setLocalDescription(offer);
-          socket.emit('signal-offer', { offer, targetId: socketId });
-        } catch (err) {
-          console.error('WebRTC offer error on peer-joined:', err);
+          socket.removeAllListeners();
+          socket.disconnect();
+        } catch {
+          // Ignore disconnect errors
         }
-      }
-    });
+        if (socketRef.current === socket) {
+          socketRef.current = null;
+          setRoomSocket(null);
+          setSocketConnected(false);
+        }
+        const err = new Error(errMessage);
+        err.isRoomRejection = isAuthDenied;
+        reject(err);
+      };
 
-    // When a participant returns from a temporary disconnect within the grace period (AC-VID-5)
-    socket.on('peer-reconnected', async ({ name, socketId }) => {
-      setPeerDisconnected(false);
-      setRoomLifecycleState('RECONNECTED');
-      setStatusMessage(`${name || 'Participant'} reconnected to the room!`);
-      toast.success(`${name || 'Participant'} reconnected to the room!`);
+      const handshakeTimer = setTimeout(() => {
+        cleanupFailedHandshake('Connection to the live room timed out. Please retry.');
+      }, 12000);
 
-      let pc = pcRef.current;
-      if (!pc || pc.connectionState === 'closed' || pc.connectionState === 'failed') {
-        pc = await initializePeerConnection(localStreamRef.current);
-      }
+      socket.on('connect', () => {
+        setSocketConnected(true);
+        socket.emit('join-room', { roomId: activeRoomId });
+      });
 
-      if (pc) {
+      socket.on('joined-room', (payload) => {
+        const { role, existingPeers } = payload || {};
+        clearTimeout(handshakeTimer);
+        setUserRoleInRoom(role);
+        setNetworkInterrupted(false);
+
+        const isAutoReconnect = handshakeSettled && hasJoinedRef.current;
+        hasJoinedRef.current = true;
+
+        setRoomLifecycleState(isAutoReconnect ? 'RECONNECTED' : 'WAITING_FOR_PARTICIPANT');
+
+        if (isAutoReconnect) {
+          setStatusMessage('Successfully reconnected to the live interview.');
+          notifySuccess('Successfully reconnected to the live interview.', { key: `reconnect-${activeRoomId}` });
+        } else {
+          setStatusMessage('Joined room successfully. Waiting for other participant...');
+        }
+
+        if (existingPeers && existingPeers.length > 0) {
+          setRemoteParticipant(existingPeers[0].user);
+        }
+
+        if (!handshakeSettled) {
+          handshakeSettled = true;
+          resolve(payload);
+        }
+      });
+
+      // Room rejection is a single join decision. Show it once, clean up socket/media,
+      // and reconcile UI state with fresh backend truth.
+      const handleRoomFailure = (payload) => {
+        clearTimeout(handshakeTimer);
+        const message = typeof payload === 'string'
+          ? payload
+          : payload?.message || payload?.error || 'Access Denied: You are not authorized for this interview room';
+
+        setRoomLifecycleState('UNABLE_TO_RECONNECT');
+        setNetworkInterrupted(false);
+
+        if (!handshakeSettled) {
+          cleanupFailedHandshake(message, true);
+          return;
+        }
+
+        intentionalDisconnectRef.current = true;
+        notifyError(message, { key: `join-${activeRoomId}` });
+        setStatusMessage(`Room Error: ${message}`);
+
         try {
-          const offer = await pc.createOffer({ iceRestart: true });
-          await pc.setLocalDescription(offer);
-          socket.emit('signal-offer', { offer, targetId: socketId });
-        } catch (err) {
-          console.error('WebRTC offer error on peer-reconnected:', err);
+          socket.removeAllListeners();
+          socket.disconnect();
+        } catch {
+          // Ignore disconnect errors
         }
-      }
-    });
-
-    // Handle incoming offer (AC-VID-2)
-    socket.on('signal-offer', async ({ offer, senderId, user }) => {
-      if (user) setRemoteParticipant(user);
-
-      let pc = pcRef.current;
-      if (!pc || pc.connectionState === 'closed' || pc.connectionState === 'failed') {
-        pc = await initializePeerConnection(localStreamRef.current);
-      }
-      if (!pc) return;
-
-      try {
-        await pc.setRemoteDescription(new RTCSessionDescription(offer));
-        // Flush any buffered candidates
-        while (pendingCandidatesRef.current.length > 0) {
-          const cand = pendingCandidatesRef.current.shift();
-          await pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+        if (socketRef.current === socket) {
+          socketRef.current = null;
+          setRoomSocket(null);
+          setSocketConnected(false);
         }
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        socket.emit('signal-answer', { answer, targetId: senderId });
-      } catch (err) {
-        console.error('WebRTC answer error:', err);
-      }
-    });
+        stopLocalMedia();
+        setState(STATES.SETUP);
 
-    // Handle incoming answer (AC-VID-2)
-    socket.on('signal-answer', async ({ answer }) => {
-      const pc = pcRef.current;
-      if (!pc) return;
-      try {
-        await pc.setRemoteDescription(new RTCSessionDescription(answer));
-        // Flush any buffered candidates
-        while (pendingCandidatesRef.current.length > 0) {
-          const cand = pendingCandidatesRef.current.shift();
-          await pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+        refreshSessionMetadata(activeRoomId)
+          .then((fresh) => {
+            if (fresh && !fresh.reentry?.authorized) {
+              setStatusMessage(fresh.reentry?.reason || message);
+            }
+          })
+          .catch(() => {
+            setMetadataErrorKind('transient');
+            setMetadataError(message);
+          });
+      };
+
+      socket.on('room-error', (payload) => handleRoomFailure(payload));
+
+      // Non-join socket errors (timer, notes, console actions) should not tear
+      // down the room; deduplicated by centralized notification helper.
+      socket.on('socket-error', (msg) => {
+        const message = typeof msg === 'string' ? msg : msg?.message || 'Socket operation failed';
+        notifyError(message, { key: `socket-${activeRoomId}:${message}` });
+      });
+
+      socket.on('connect_error', (err) => {
+        const errMessage = err?.message || 'Unable to connect to the live room.';
+        if (!handshakeSettled) {
+          clearTimeout(handshakeTimer);
+          cleanupFailedHandshake(errMessage);
+          return;
         }
-      } catch (err) {
-        console.error('WebRTC setRemoteDescription error:', err);
-      }
-    });
+        setNetworkInterrupted(true);
+        setRoomLifecycleState('RECONNECTING');
+        notifyError(errMessage, { key: `connect-${activeRoomId}` });
+      });
 
-    // Handle incoming ICE candidate (AC-VID-2)
-    socket.on('signal-candidate', async ({ candidate }) => {
-      const pc = pcRef.current;
-      if (!candidate) return;
-      if (pc && pc.remoteDescription && pc.remoteDescription.type) {
+      // When an existing peer discovers a new participant joining -> initiate offer (AC-VID-2)
+      socket.on('peer-joined', async ({ user, socketId }) => {
+        setRemoteParticipant(user);
+        setPeerDisconnected(false);
+        setRoomLifecycleState('CONNECTING');
+        setStatusMessage(`${user.name} (${user.role}) joined the interview room!`);
+        notifySuccess(`${user.name} joined! Establishing peer connection...`, { key: `peer-join-${user.id}` });
+
+        let pc = pcRef.current;
+        if (!pc || pc.connectionState === 'closed' || pc.connectionState === 'failed') {
+          pc = await initializePeerConnection(localStreamRef.current);
+        }
+
+        if (pc) {
+          try {
+            const offer = await pc.createOffer({ iceRestart: true });
+            await pc.setLocalDescription(offer);
+            socket.emit('signal-offer', { offer, targetId: socketId });
+          } catch (err) {
+            console.error('WebRTC offer error on peer-joined:', err);
+          }
+        }
+      });
+
+      // When a participant returns from a temporary disconnect within the grace period (AC-VID-5)
+      socket.on('peer-reconnected', async ({ name, socketId }) => {
+        setPeerDisconnected(false);
+        setRoomLifecycleState('RECONNECTED');
+        setStatusMessage(`${name || 'Participant'} reconnected to the room!`);
+        notifySuccess(`${name || 'Participant'} reconnected to the room!`, { key: `peer-reconnect-${activeRoomId}` });
+
+        let pc = pcRef.current;
+        if (!pc || pc.connectionState === 'closed' || pc.connectionState === 'failed') {
+          pc = await initializePeerConnection(localStreamRef.current);
+        }
+
+        if (pc) {
+          try {
+            const offer = await pc.createOffer({ iceRestart: true });
+            await pc.setLocalDescription(offer);
+            socket.emit('signal-offer', { offer, targetId: socketId });
+          } catch (err) {
+            console.error('WebRTC offer error on peer-reconnected:', err);
+          }
+        }
+      });
+
+      // Handle incoming offer (AC-VID-2)
+      socket.on('signal-offer', async ({ offer, senderId, user }) => {
+        if (user) setRemoteParticipant(user);
+
+        let pc = pcRef.current;
+        if (!pc || pc.connectionState === 'closed' || pc.connectionState === 'failed') {
+          pc = await initializePeerConnection(localStreamRef.current);
+        }
+        if (!pc) return;
+
         try {
-          await pc.addIceCandidate(new RTCIceCandidate(candidate));
+          await pc.setRemoteDescription(new RTCSessionDescription(offer));
+          while (pendingCandidatesRef.current.length > 0) {
+            const cand = pendingCandidatesRef.current.shift();
+            await pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+          }
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          socket.emit('signal-answer', { answer, targetId: senderId });
         } catch (err) {
-          console.warn('WebRTC addIceCandidate error:', err);
+          console.error('WebRTC answer error:', err);
         }
-      } else {
-        pendingCandidatesRef.current.push(candidate);
-      }
-    });
+      });
 
-    // Peer media toggle indicators
-    socket.on('peer-media-toggled', ({ type, enabled }) => {
-      setRemoteMediaStatus((prev) => ({ ...prev, [type]: enabled }));
-    });
+      // Handle incoming answer (AC-VID-2)
+      socket.on('signal-answer', async ({ answer }) => {
+        const pc = pcRef.current;
+        if (!pc) return;
+        try {
+          await pc.setRemoteDescription(new RTCSessionDescription(answer));
+          while (pendingCandidatesRef.current.length > 0) {
+            const cand = pendingCandidatesRef.current.shift();
+            await pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+          }
+        } catch (err) {
+          console.error('WebRTC setRemoteDescription error:', err);
+        }
+      });
 
-    // In-room chat messages
-    socket.on('receive-chat-message', (msg) => {
-      setChatMessages((prev) => [...prev, msg]);
-      if (!chatOpen) {
-        setUnreadChatCount((prev) => prev + 1);
-      }
-    });
+      // Handle incoming ICE candidate (AC-VID-2)
+      socket.on('signal-candidate', async ({ candidate }) => {
+        const pc = pcRef.current;
+        if (!candidate) return;
+        if (pc && pc.remoteDescription && pc.remoteDescription.type) {
+          try {
+            await pc.addIceCandidate(new RTCIceCandidate(candidate));
+          } catch (err) {
+            console.warn('WebRTC addIceCandidate error:', err);
+          }
+        } else {
+          pendingCandidatesRef.current.push(candidate);
+        }
+      });
 
-    // In-room Interviewer Console Events (Phase 6.3)
-    socket.on('question-pushed', (question) => {
-      setActivePushedQuestion(question);
-      toast.success(`Interviewer pushed Question #${question.questionNumber}: ${question.topic || question.category}`);
-    });
+      socket.on('peer-media-toggled', ({ type, enabled }) => {
+        setRemoteMediaStatus((prev) => ({ ...prev, [type]: enabled }));
+      });
 
-    socket.on('timer-synced', ({ remainingSeconds }) => {
-      if (typeof remainingSeconds === 'number') {
-        setSecondsRemaining(remainingSeconds);
-        toast('Meeting timer synced by interviewer', { icon: '⏱️' });
-      }
-    });
+      socket.on('receive-chat-message', (msg) => {
+        setChatMessages((prev) => [...prev, msg]);
+        if (!chatOpen) {
+          setUnreadChatCount((prev) => prev + 1);
+        }
+      });
 
-    socket.on('notes-saved', () => {
-      setNotesSaveStatus('saved');
-      setLastNotesSavedAt(new Date().toLocaleTimeString());
-    });
+      socket.on('question-pushed', (question) => {
+        setActivePushedQuestion(question);
+        notifySuccess(`Interviewer pushed Question #${question.questionNumber}: ${question.topic || question.category}`, {
+          key: `question-pushed-${question.questionNumber}`,
+        });
+      });
 
-    socket.on('notes-save-failed', (err) => {
-      setNotesSaveStatus('failed');
-      toast.error(err?.error || 'Notes save failed. Click Save to retry.');
-    });
+      socket.on('timer-synced', ({ remainingSeconds }) => {
+        if (typeof remainingSeconds === 'number') {
+          setSecondsRemaining(remainingSeconds);
+          notifyInfo('Meeting timer synced by interviewer', { icon: '⏱️', key: 'timer-synced' });
+        }
+      });
 
-    socket.on('timer-extended', ({ additionalMinutes, totalExtensionMinutes, extendedBy }) => {
-      setSecondsRemaining((prev) => prev + additionalMinutes * 60);
-      toast.success(`Meeting extended by +${additionalMinutes}m (total: ${totalExtensionMinutes}m) by ${extendedBy}`);
-    });
+      socket.on('notes-saved', () => {
+        setNotesSaveStatus('saved');
+        setLastNotesSavedAt(new Date().toLocaleTimeString());
+      });
 
-    // Interview ended by peer
-    socket.on('interview-ended', ({ endedBy }) => {
-      toast(`${endedBy || 'The other participant'} has ended the interview session.`, { icon: '🏁' });
-      setRoomLifecycleState('COMPLETED');
-      handleTeardownAndExit();
-    });
+      socket.on('notes-save-failed', (err) => {
+        setNotesSaveStatus('failed');
+        notifyError(err?.error || 'Notes save failed. Click Save to retry.', { key: `notes-save-fail-${activeRoomId}` });
+      });
 
-    // Reconnection Grace Period Handling (AC-VID-5)
-    socket.on('peer-disconnected', ({ name, graceSeconds = 60 }) => {
-      setPeerDisconnected(true);
-      setGraceSecondsLeft(graceSeconds);
-      setRoomLifecycleState('PARTICIPANT_DISCONNECTED');
-      toast.error(`${name || 'Participant'} lost connection. Waiting up to ${graceSeconds}s to reconnect...`);
-    });
+      socket.on('timer-extended', ({ additionalMinutes, totalExtensionMinutes, extendedBy }) => {
+        setSecondsRemaining((prev) => prev + additionalMinutes * 60);
+        notifySuccess(`Meeting extended by +${additionalMinutes}m (total: ${totalExtensionMinutes}m) by ${extendedBy}`, {
+          key: `timer-extended-${totalExtensionMinutes}`,
+        });
+      });
 
-    socket.on('peer-left', ({ name, reason }) => {
-      setPeerDisconnected(false);
-      setRemoteStream(null);
-      setRemoteParticipant(null);
-      setRoomLifecycleState('WAITING_FOR_PARTICIPANT');
-      toast(
-        `${name || 'Participant'} left the room (${
-          reason === 'temporary_navigation' ? 'temporarily stepped out' : reason === 'grace_period_expired' ? 'grace expired' : 'concluded'
-        }).`,
-        { icon: '🚪' }
-      );
-    });
+      socket.on('interview-ended', ({ endedBy }) => {
+        notifyInfo(`${endedBy || 'The other participant'} has ended the interview session.`, { icon: '🏁', key: `ended-${activeRoomId}` });
+        setRoomLifecycleState('COMPLETED');
+        handleTeardownAndExit();
+      });
 
-    socket.on('disconnect', () => {
-      setSocketConnected(false);
-      setRoomSocket(null);
-      setRoomLifecycleState('RECONNECTING');
-      setStatusMessage('Disconnected from live room signaling.');
-    });
+      socket.on('peer-disconnected', ({ name, graceSeconds = 60 }) => {
+        setPeerDisconnected(true);
+        setGraceSecondsLeft(graceSeconds);
+        setRoomLifecycleState('PARTICIPANT_DISCONNECTED');
+        notifyError(`${name || 'Participant'} lost connection. Waiting up to ${graceSeconds}s to reconnect...`, {
+          key: `peer-disc-${activeRoomId}`,
+        });
+      });
 
-    socketRef.current = socket;
-    setRoomSocket(socket);
+      socket.on('peer-left', ({ name, reason }) => {
+        setPeerDisconnected(false);
+        setRemoteStream(null);
+        setRemoteParticipant(null);
+        setRoomLifecycleState('WAITING_FOR_PARTICIPANT');
+        notifyInfo(
+          `${name || 'Participant'} left the room (${
+            reason === 'temporary_navigation' ? 'temporarily stepped out' : reason === 'grace_period_expired' ? 'grace expired' : 'concluded'
+          }).`,
+          { icon: '🚪', key: `peer-left-${activeRoomId}-${reason}` }
+        );
+      });
+
+      socket.on('disconnect', () => {
+        setSocketConnected(false);
+        if (!intentionalDisconnectRef.current) {
+          setNetworkInterrupted(true);
+          setRoomLifecycleState('RECONNECTING');
+          setStatusMessage('Connection interrupted. Attempting authorized recovery while preserving your session state...');
+        }
+      });
+
+      socketRef.current = socket;
+      setRoomSocket(socket);
+    });
   };
 
   const handleStartLiveInterview = async () => {
-    if (!session?.roomId) {
-      toast.error('No active room ID found. Create or accept an interview first.');
+    if (joinInFlightRef.current) return;
+
+    const roomId = session?.roomId || queryRoomId;
+    if (!roomId) {
+      notifyError('No active room ID found. Create or accept an interview first.');
       return;
     }
 
-    setState(STATES.PREPARING);
+    const wasActiveSession = (roomMetadata?.sessionStatus || roomMetadata?.status) === 'ACTIVE' || hasJoinedRef.current;
+
+    // Always validate the current session before establishing WebRTC. The
+    // backend decision is authoritative and prevents stale cached UI data from
+    // authorizing a join.
+    joinInFlightRef.current = true;
+    setIsJoining(true);
     setRoomLifecycleState('CONNECTING');
-    setStatusMessage('Initializing camera, microphone, and secure room...');
+    setStatusMessage(wasActiveSession ? 'Reconnecting to your interview room...' : 'Validating your session and re-entry authorization...');
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-      localStreamRef.current = stream;
-      setLocalStream(stream);
+      const validation = await liveAPI.validateJoin(roomId);
+      const payload = validation.data?.data;
+      const fresh = payload?.session;
 
-      const pc = await initializePeerConnection(stream);
-      await connectSocket(pc);
+      if (fresh) applySessionData(fresh);
 
-      // If in AI Mock mode, fetch first question; if Human Recruiter, open video room
-      if (mode === 'ai_mock') {
-        const response = await liveAPI.startSession(session.roomId);
+      if (!payload?.allowed) {
+        const deniedReason = payload?.reason || 'Re-entry is not authorized for this interview.';
+        notifyError(deniedReason, { key: `join-${roomId}` });
+        setStatusMessage(deniedReason);
+        if (fresh?.status === 'COMPLETED' || payload?.decision?.sessionStatus === 'COMPLETED') {
+          setState(STATES.COMPLETE);
+        } else {
+          setState(STATES.SETUP);
+        }
+        setRoomLifecycleState('UNABLE_TO_RECONNECT');
+        return;
+      }
+
+      setStatusMessage(
+        (fresh?.sessionStatus || fresh?.status) === 'ACTIVE'
+          ? 'Reconnecting to your interview room...'
+          : 'Connecting to your interview room...'
+      );
+
+      let stream = localStreamRef.current;
+      const hasLiveTracks = Boolean(stream && stream.getTracks().some((t) => t.readyState === 'live'));
+      if (!hasLiveTracks) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+          localStreamRef.current = stream;
+          setLocalStream(stream);
+        } catch (mediaErr) {
+          const mediaMsg = mediaErr?.name === 'NotAllowedError'
+            ? 'Camera and microphone permissions are required to join the live room.'
+            : 'Unable to access your camera or microphone. Please check device permissions and retry.';
+          notifyError(mediaMsg, { key: `media-${roomId}` });
+          setStatusMessage(mediaMsg);
+          setState(STATES.SETUP);
+          setRoomLifecycleState('UNABLE_TO_RECONNECT');
+          return;
+        }
+      }
+
+      await initializePeerConnection(stream);
+      await connectSocket(roomId);
+
+      // Refresh authoritative status now that socket join transitioned accepted -> in_progress
+      refreshSessionMetadata(roomId).catch(() => {});
+
+      // If in AI Mock mode, start session when pending
+      if (mode === 'ai_mock' && fresh?.rawStatus === 'pending') {
+        const response = await liveAPI.startSession(roomId);
         setCurrentQuestion(response.data.data.currentQuestion);
         speakText(response.data.data.currentQuestion.questionText);
       }
 
+      const isRejoinSuccess = wasActiveSession || (fresh?.sessionStatus || fresh?.status) === 'ACTIVE';
+      hasJoinedRef.current = true;
+      setNetworkInterrupted(false);
       setState(STATES.ACTIVE);
-      setRoomLifecycleState('WAITING_FOR_PARTICIPANT');
-      setStatusMessage('Live room connected. Interview is now in session.');
+      setRoomLifecycleState(isRejoinSuccess ? 'RECONNECTED' : 'WAITING_FOR_PARTICIPANT');
+      setStatusMessage(
+        isRejoinSuccess
+          ? 'Successfully reconnected to the live interview.'
+          : 'Live room connected. Interview is now in session.'
+      );
+      if (isRejoinSuccess) {
+        notifySuccess('Successfully reconnected to the live interview.', { key: `join-success-${roomId}` });
+      }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to start live room media. Ensure camera/mic permissions are granted.');
+      const status = error.response?.status;
+      let message = error.response?.data?.message || error.message || 'Failed to validate or join the live room.';
+
+      if (status === 403) {
+        message = 'Access Denied: You are not an assigned participant for this interview room.';
+      } else if (status === 404) {
+        message = 'Interview room not found or session has expired.';
+      } else if (status === 401) {
+        message = 'Your session has expired. Please sign in again.';
+      }
+
+      notifyError(message, { key: `join-${roomId}` });
+      teardownConnections(false);
+      stopLocalMedia();
+
+      // Reconcile with authoritative backend state so expired/completed
+      // sessions are not left showing a stale active or rejoin state.
+      try {
+        const freshRes = await liveAPI.getSession(roomId);
+        const freshData = freshRes.data?.data;
+        if (freshData) {
+          applySessionData(freshData);
+        }
+      } catch (refreshErr) {
+        const rStatus = refreshErr.response?.status;
+        if (rStatus === 403 || rStatus === 404) {
+          setMetadataErrorKind(rStatus === 403 ? 'forbidden' : 'not_found');
+          setMetadataError(message);
+        } else {
+          setMetadataErrorKind('transient');
+          setMetadataError(message);
+        }
+      }
+
       setState(STATES.SETUP);
       setRoomLifecycleState('UNABLE_TO_RECONNECT');
+    } finally {
+      joinInFlightRef.current = false;
+      setIsJoining(false);
     }
   };
 
@@ -785,8 +1150,9 @@ export default function LiveInterviewPage() {
     if (socketRef.current) {
       socketRef.current.emit('media-toggle', { type: 'audio', enabled: !nextState });
     }
-    toast(nextState ? 'Microphone muted' : 'Microphone unmuted', {
+    notifyInfo(nextState ? 'Microphone muted' : 'Microphone unmuted', {
       icon: nextState ? '🔇' : '🎙️',
+      key: 'media-mic-toggle',
     });
   };
 
@@ -804,8 +1170,9 @@ export default function LiveInterviewPage() {
     if (socketRef.current) {
       socketRef.current.emit('media-toggle', { type: 'video', enabled: !nextState });
     }
-    toast(nextState ? 'Camera stopped' : 'Camera resumed', {
+    notifyInfo(nextState ? 'Camera stopped' : 'Camera resumed', {
       icon: nextState ? '📷' : '📹',
+      key: 'media-video-toggle',
     });
   };
 
@@ -837,14 +1204,14 @@ export default function LiveInterviewPage() {
         if (socketRef.current) {
           socketRef.current.emit('media-toggle', { type: 'screen', enabled: true });
         }
-        toast.success('Screen sharing started');
+        notifySuccess('Screen sharing started', { key: 'media-screen-start' });
 
         screenTrack.onended = () => {
           handleStopScreenShare();
         };
       } catch (err) {
         if (err.name !== 'NotAllowedError') {
-          toast.error('Failed to initiate screen share');
+          notifyError('Failed to initiate screen share');
         }
       }
     } else {
@@ -876,7 +1243,7 @@ export default function LiveInterviewPage() {
     if (socketRef.current) {
       socketRef.current.emit('media-toggle', { type: 'screen', enabled: false });
     }
-    toast('Screen sharing stopped', { icon: '🖥️' });
+    notifyInfo('Screen sharing stopped', { icon: '🖥️', key: 'media-screen-stop' });
   };
 
   const handleSendChatMessage = (e) => {
@@ -897,7 +1264,7 @@ export default function LiveInterviewPage() {
       difficulty: q.difficulty,
     });
     setActivePushedQuestion(q);
-    toast.success(`Question #${q.questionNumber} pushed to candidate!`);
+    notifySuccess(`Question #${q.questionNumber} pushed to candidate!`, { key: `push-q-${q.questionNumber}` });
   }, [roomSocket]);
 
   const handlePushCustomQuestion = (e) => {
@@ -955,7 +1322,7 @@ export default function LiveInterviewPage() {
       clearTimeout(notesAutosaveTimerRef.current);
     }
     await saveNotesToBackend(privateNotes);
-    toast.success('Private notes saved securely!');
+    notifySuccess('Private notes saved securely!', { key: 'notes-saved-manual' });
   };
 
   const handleSyncTimer = (secs) => {
@@ -966,34 +1333,18 @@ export default function LiveInterviewPage() {
         status: 'running',
       });
     }
-    toast.success(`Timer synchronized to ${formatCountdown(secs)}`);
+    notifySuccess(`Timer synchronized to ${formatCountdown(secs)}`, { key: 'timer-sync-manual' });
   };
 
   // Leave room temporarily (returns to dashboard without terminating interview)
   const handleLeaveTemporarily = () => {
-    if (socketRef.current) {
-      socketRef.current.emit('leave-room');
-      socketRef.current.disconnect();
-    }
-    if (pcRef.current) {
-      try {
-        pcRef.current.close();
-      } catch {
-        // Ignore close failure on leave
-      }
-      pcRef.current = null;
-    }
-    if (screenTrackRef.current) screenTrackRef.current.stop();
-    if (localStreamRef.current) {
-      localStreamRef.current.getTracks().forEach((t) => t.stop());
-      localStreamRef.current = null;
-    }
-    setLocalStream(null);
-    setRemoteStream(null);
+    teardownConnections(true);
+    stopLocalMedia();
     setState(STATES.SETUP);
-    toast('You stepped out of the room. The interview remains active and can be rejoined at any time.', {
+    notifyInfo('You stepped out of the room. The interview remains active and can be rejoined at any time.', {
       icon: '🚪',
       duration: 5000,
+      key: 'stepped-out-room',
     });
     navigate(userRoleInRoom === 'recruiter' ? '/recruiter/dashboard' : '/candidate/dashboard');
   };
@@ -1008,25 +1359,10 @@ export default function LiveInterviewPage() {
       }
     }
     if (socketRef.current) {
-      socketRef.current.emit('end-interview');
-      socketRef.current.emit('leave-room');
-      socketRef.current.disconnect();
+      try { socketRef.current.emit('end-interview'); } catch { /* ignore */ }
     }
-    if (pcRef.current) {
-      try {
-        pcRef.current.close();
-      } catch {
-        // Ignore close failure on teardown
-      }
-      pcRef.current = null;
-    }
-    if (screenTrackRef.current) screenTrackRef.current.stop();
-    if (localStreamRef.current) {
-      localStreamRef.current.getTracks().forEach((t) => t.stop());
-      localStreamRef.current = null;
-    }
-    setLocalStream(null);
-    setRemoteStream(null);
+    teardownConnections(true);
+    stopLocalMedia();
 
     setEndModalOpen(false);
     setState(STATES.COMPLETE);
@@ -1043,7 +1379,7 @@ export default function LiveInterviewPage() {
   const handleStartListening = () => {
     const SpeechRecognition = getSpeechRecognition();
     if (!SpeechRecognition) {
-      toast.error('Voice transcription is not supported in this browser. Please type your answer.');
+      notifyError('Voice transcription is not supported in this browser. Please type your answer.');
       return;
     }
 
@@ -1067,7 +1403,7 @@ export default function LiveInterviewPage() {
 
   const handleSubmitAnswer = async () => {
     if (!answer.trim()) {
-      toast.error('Please provide an answer before submitting.');
+      notifyError('Please provide an answer before submitting.');
       return;
     }
 
@@ -1092,14 +1428,36 @@ export default function LiveInterviewPage() {
         speakText(nextQuestion.questionText);
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to submit response');
+      notifyError(error.response?.data?.message || 'Failed to submit response');
       setState(STATES.ACTIVE);
     }
   };
 
-  // ==========================================
   // RENDER: SETUP VIEW & RE-ENTRY BANNER
   // ==========================================
+  const reentry = roomMetadata?.reentry || null;
+  const sessionStatusLabel = roomMetadata?.sessionStatus || roomMetadata?.status || 'SCHEDULED';
+  const reentryStatusLabel = roomMetadata?.reentryStatus || reentry?.status || (reentry?.authorized ? 'AUTHORIZED' : 'NOT_AUTHORIZED');
+  const connectionStatusLabel = roomMetadata?.connectionStatus || null;
+  const isExpiredSession =
+    roomMetadata?.status === 'EXPIRED' ||
+    reentryStatusLabel === 'EXPIRED' ||
+    ['WINDOW_EXPIRED', 'SESSION_EXPIRED'].includes(reentry?.code);
+  const canRejoin = Boolean(roomMetadata && reentry?.authorized === true && !isExpiredSession && !metadataError);
+  const reentryBlocked = Boolean(roomMetadata && !canRejoin);
+  const reentryReason = reentry?.reason || 'Unable to determine re-entry authorization. Please refresh to try again.';
+  const reentryTitle = reentry?.code === 'INTERVIEW_COMPLETED' || sessionStatusLabel === 'COMPLETED'
+    ? 'Interview completed'
+    : reentry?.code === 'INTERVIEW_CANCELLED' || sessionStatusLabel === 'CANCELLED'
+      ? 'Interview cancelled'
+      : isExpiredSession
+        ? 'Interview session expired'
+        : reentry?.code === 'INTERVIEW_NOT_STARTED'
+          ? 'Interview not open yet'
+          : reentry
+            ? 'Re-entry not authorized'
+            : 'Session status unavailable';
+
   const renderSetup = () => (
     <div className="max-w-5xl mx-auto space-y-6 pb-16">
       <PageHeader
@@ -1151,67 +1509,178 @@ export default function LiveInterviewPage() {
                 </p>
               </div>
             </div>
-            <Button
-              variant="outline"
-              onClick={() => navigate('/dashboard')}
-              className="shrink-0"
-            >
-              Return to Dashboard
-            </Button>
+            <div className="flex flex-wrap gap-2 shrink-0">
+              {metadataErrorKind === 'transient' && (
+                <Button
+                  variant="outline"
+                  onClick={handleStartLiveInterview}
+                  disabled={isJoining}
+                  className="shrink-0"
+                >
+                  {isJoining ? 'Reconnecting...' : 'Retry'}
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                onClick={() => navigate('/dashboard')}
+                className="shrink-0"
+              >
+                Return to Dashboard
+              </Button>
+            </div>
           </CardContent>
         </Card>
       )}
 
       {/* Recruiter / Direct Room Access & Re-entry Banner */}
-      {queryRoomId && !metadataError && (
+      {queryRoomId && !metadataError && roomMetadata && (
         <Card className="glass-surface-strong">
-          <CardContent className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <Badge variant="primary" dot size="sm">
-                  {roomMetadata?.status || 'Assigned Room Ready'}
-                </Badge>
-                {userRoleInRoom === 'recruiter' ? (
-                  <Badge variant="success" size="sm">Recruiter / Interviewer Mode</Badge>
-                ) : (
-                  <Badge variant="neutral" size="sm">Candidate Mode</Badge>
+          <CardContent className="p-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Badge
+                    variant={
+                      isExpiredSession
+                        ? 'danger'
+                        : sessionStatusLabel === 'ACTIVE'
+                          ? 'success'
+                          : sessionStatusLabel === 'COMPLETED' || sessionStatusLabel === 'CANCELLED'
+                            ? 'neutral'
+                            : 'primary'
+                    }
+                    dot
+                    size="sm"
+                  >
+                    {isExpiredSession ? 'EXPIRED' : sessionStatusLabel}
+                  </Badge>
+                  {userRoleInRoom === 'recruiter' ? (
+                    <Badge variant="success" size="sm">Recruiter / Interviewer Mode</Badge>
+                  ) : (
+                    <Badge variant="neutral" size="sm">Candidate Mode</Badge>
+                  )}
+                  {canRejoin ? (
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                      Re-entry: AUTHORIZED
+                    </span>
+                  ) : (
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                        isExpiredSession
+                          ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                      }`}
+                    >
+                      Re-entry: {reentryStatusLabel}
+                    </span>
+                  )}
+                  {sessionStatusLabel === 'ACTIVE' && connectionStatusLabel && (
+                    <Badge variant="neutral" size="sm">
+                      Connection: {connectionStatusLabel}
+                    </Badge>
+                  )}
+                </div>
+
+                <p className="text-lg font-bold text-surface-900 dark:text-white mt-2">
+                  {roomMetadata.targetRole || 'Live 1-on-1 Mock Interview'}
+                </p>
+
+                {roomMetadata.otherParticipant && (
+                  <p className="text-xs text-surface-600 dark:text-surface-300 mt-1 flex items-center gap-1.5">
+                    <span className="font-semibold">With:</span>
+                    <span>{roomMetadata.otherParticipant.name}</span>
+                    {roomMetadata.otherParticipant.company && (
+                      <span className="text-surface-400">({roomMetadata.otherParticipant.company})</span>
+                    )}
+                  </p>
                 )}
-                {roomMetadata?.canReenter && (
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                    Re-entry Authorized
-                  </span>
+
+                <p className="text-xs text-surface-500 font-mono mt-1">
+                  Room ID: {queryRoomId}
+                </p>
+
+                {reentryBlocked && (
+                  <div className="mt-4 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/30 p-4">
+                    <div className="flex items-start gap-3">
+                      <HiOutlineExclamationCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-sm font-bold text-rose-900 dark:text-rose-100">
+                          {reentryTitle}
+                        </p>
+                        <p className="text-xs text-rose-700 dark:text-rose-300 mt-1">
+                          {reentryReason}
+                        </p>
+                        {roomMetadata.windowValidity?.windowEnd && isExpiredSession && (
+                          <p className="text-[11px] text-rose-700/80 dark:text-rose-300/80 mt-1">
+                            Scheduled join window ended: {new Date(roomMetadata.windowValidity.windowEnd).toLocaleString()}
+                          </p>
+                        )}
+                        {roomMetadata.sessionWindow?.sessionDeadline && (
+                          <p className="text-[11px] text-rose-700/80 dark:text-rose-300/80 mt-1">
+                            Session deadline: {new Date(roomMetadata.sessionWindow.sessionDeadline).toLocaleString()}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {!['INTERVIEW_COMPLETED', 'INTERVIEW_CANCELLED'].includes(reentry?.code) && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={handleRefreshStatus}
+                          disabled={isJoining}
+                        >
+                          {isJoining ? 'Refreshing...' : 'Refresh Status'}
+                        </Button>
+                      )}
+                      {isExpiredSession && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => navigate('/candidate/interviewers')}
+                        >
+                          Book Another Session
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => navigate('/dashboard')}
+                      >
+                        Return to Dashboard
+                      </Button>
+                    </div>
+                  </div>
                 )}
               </div>
 
-              <p className="text-lg font-bold text-surface-900 dark:text-white mt-2">
-                {roomMetadata?.targetRole || 'Live 1-on-1 Mock Interview'}
-              </p>
-
-              {roomMetadata?.otherParticipant && (
-                <p className="text-xs text-surface-600 dark:text-surface-300 mt-1 flex items-center gap-1.5">
-                  <span className="font-semibold">With:</span>
-                  <span>{roomMetadata.otherParticipant.name}</span>
-                  {roomMetadata.otherParticipant.company && (
-                    <span className="text-surface-400">({roomMetadata.otherParticipant.company})</span>
-                  )}
-                </p>
-              )}
-
-              <p className="text-xs text-surface-500 font-mono mt-1">
-                Room ID: {queryRoomId}
-              </p>
+              <div className="shrink-0 flex flex-col items-stretch sm:items-end gap-2">
+                {canRejoin ? (
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    disabled={loadingMetadata || isJoining}
+                    onClick={handleStartLiveInterview}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                  >
+                    <HiOutlineVideoCamera className="w-5 h-5 mr-2" />
+                    {isJoining ? (
+                      <>
+                        <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                        Reconnecting to your interview room...
+                      </>
+                    ) : (
+                      sessionStatusLabel === 'ACTIVE' ? 'Rejoin Live Room' : 'Join Video Interview'
+                    )}
+                  </Button>
+                ) : (
+                  <div className="rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/30 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
+                    <p className="font-bold">Rejoin unavailable</p>
+                    <p className="text-xs mt-0.5">{reentryTitle}</p>
+                  </div>
+                )}
+              </div>
             </div>
-
-            <Button
-              variant="primary"
-              size="lg"
-              disabled={loadingMetadata}
-              onClick={handleStartLiveInterview}
-              className="shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white"
-            >
-              <HiOutlineVideoCamera className="w-5 h-5 mr-2" />
-              {roomMetadata?.status === 'ACTIVE' ? 'Rejoin Live Room' : 'Join Video Interview'}
-            </Button>
           </CardContent>
         </Card>
       )}
@@ -1351,10 +1820,12 @@ export default function LiveInterviewPage() {
                     <Button
                       variant="primary"
                       size="lg"
+                      disabled={isJoining}
                       onClick={handleStartLiveInterview}
                       className="w-full justify-center bg-emerald-600 hover:bg-emerald-700 text-white"
                     >
-                      <HiOutlineVideoCamera className="w-5 h-5 mr-2" /> Enter Video Interview Room
+                      <HiOutlineVideoCamera className="w-5 h-5 mr-2" />
+                      {isJoining ? 'Reconnecting to your interview room...' : 'Enter Video Interview Room'}
                     </Button>
                   </div>
                 )}
@@ -1459,8 +1930,13 @@ export default function LiveInterviewPage() {
                 <p className="text-xs text-surface-500">
                   Room Ready: <span className="font-mono font-bold text-surface-900 dark:text-white">{session.roomId}</span>
                 </p>
-                <Button onClick={handleStartLiveInterview} className="w-full justify-center">
-                  <HiOutlineVideoCamera className="w-4 h-4 mr-2" /> Launch Camera & Start
+                <Button
+                  onClick={handleStartLiveInterview}
+                  disabled={isJoining}
+                  className="w-full justify-center"
+                >
+                  <HiOutlineVideoCamera className="w-4 h-4 mr-2" />
+                  {isJoining ? 'Reconnecting to your interview room...' : 'Launch Camera & Start'}
                 </Button>
               </div>
             )}
@@ -1601,6 +2077,27 @@ export default function LiveInterviewPage() {
           </Button>
         </div>
       </div>
+
+      {/* Network Interruption & Authorized Recovery Banner (Case E) */}
+      {(networkInterrupted || !socketConnected) && roomLifecycleState !== 'CONNECTING' && (
+        <div className="p-3.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-amber-900 dark:text-amber-200 text-xs sm:text-sm">
+          <div className="flex items-center gap-2 font-medium">
+            <HiOutlineExclamationCircle className="w-5 h-5 text-amber-600 shrink-0" />
+            <span>
+              Network connection interrupted. Your session messages and notes are preserved — attempting authorized recovery.
+            </span>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={isJoining}
+            onClick={handleStartLiveInterview}
+            className="shrink-0"
+          >
+            {isJoining ? 'Reconnecting...' : 'Reconnect Room'}
+          </Button>
+        </div>
+      )}
 
       {/* Reconnection Grace Period Warning Banner (AC-VID-5) */}
       {peerDisconnected && (
@@ -2190,6 +2687,9 @@ export default function LiveInterviewPage() {
         <HiOutlineCheckCircle className="w-10 h-10" />
       </div>
       <div>
+        <div className="mb-2">
+          <Badge variant="neutral" size="sm">COMPLETED</Badge>
+        </div>
         <h2 className="text-2xl font-bold text-[var(--text-primary)]">
           Interview Session Concluded
         </h2>
