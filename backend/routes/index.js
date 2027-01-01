@@ -32,6 +32,7 @@ const integrityRoutes = require('./integrity.routes');
 const applicationRoutes = require('./application.routes');
 const debriefRoutes = require('./debrief.routes');
 const learningRoutes = require('./learning.routes');
+const opportunityRoutes = require('./opportunity.routes');
 
 /**
  * Route Aggregator — mounts all sub-routers under /api/v1.
@@ -91,5 +92,6 @@ router.use('/integrity', integrityRoutes);
 router.use('/applications', applicationRoutes);
 router.use('/debriefs', debriefRoutes);
 router.use('/learning', learningRoutes);
+router.use('/opportunities', opportunityRoutes);
 
 module.exports = router;

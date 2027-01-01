@@ -114,6 +114,12 @@ const startServer = async () => {
       } catch (remErr) {
         logger.warn(`[Startup] Reminder scheduler notice: ${remErr.message}`);
       }
+      try {
+        const opportunityScheduler = require('./services/opportunityScheduler.service');
+        opportunityScheduler.start(60000);
+      } catch (oppSchedErr) {
+        logger.warn(`[Startup] Opportunity scheduler notice: ${oppSchedErr.message}`);
+      }
     });
   } catch (error) {
     logger.error(`Failed to start server: ${error.message}`);
