@@ -97,6 +97,12 @@ const jobBlueprintSchema = new mongoose.Schema(
         ref: 'Interview',
       },
     ],
+    applicationId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'JobApplication',
+      default: null,
+      index: true,
+    },
   },
   { timestamps: true }
 );

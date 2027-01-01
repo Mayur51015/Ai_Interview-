@@ -153,6 +153,7 @@ class JobBlueprintService {
       companyName = '',
       jobDescriptionText = '',
       roleId = '',
+      applicationId = null,
     } = payload;
 
     const cleanJd = String(jobDescriptionText || '').trim();
@@ -306,6 +307,7 @@ class JobBlueprintService {
       recommendedQuestions,
       resumeAlignmentSnapshot,
       skillGapSnapshot,
+      applicationId: applicationId || null,
     });
 
     logger.info(`[JobBlueprint] Created blueprint ${blueprint._id} for role="${finalRole}" (${sourceType})`);
@@ -321,7 +323,7 @@ class JobBlueprintService {
 
     const [blueprints, total] = await Promise.all([
       JobBlueprint.find({ userId })
-        .select('title targetRole companyName sourceType requiredTechnicalSkills technicalCompetencies behavioralCompetencies recommendedQuestions resumeAlignmentSnapshot.matchPercentage linkedInterviewIds createdAt updatedAt')
+        .select('title targetRole companyName sourceType requiredTechnicalSkills technicalCompetencies behavioralCompetencies recommendedQuestions resumeAlignmentSnapshot.matchPercentage linkedInterviewIds applicationId createdAt updatedAt')
         .sort({ createdAt: -1 })
         .skip((safePage - 1) * safeLimit)
         .limit(safeLimit)
