@@ -87,8 +87,9 @@ export default function Sidebar({
     {
       group: 'Career Intelligence',
       items: [
+        { label: 'Opportunities', path: '/opportunities', icon: Compass },
         { label: 'Career Applications', path: '/applications', icon: Briefcase },
-        { label: 'Job Blueprints', path: '/blueprints', icon: Compass },
+        { label: 'Job Blueprints', path: '/blueprints', icon: BookOpen },
         { label: 'Interview Debriefs', path: '/debriefs', icon: MessageSquare },
         { label: 'Learning Planner', path: '/learning', icon: BookOpen },
         { label: 'Resume AI Analyzer', path: '/resume', icon: FileText },
@@ -114,6 +115,7 @@ export default function Sidebar({
     {
       group: 'Pipeline & Interviews',
       items: [
+        { label: 'Opportunity Postings', path: '/recruiter/opportunities', icon: Compass },
         { label: 'Candidate Pipeline', path: '/recruiter/candidates', icon: Users },
         { label: 'Live Interview Rooms', path: '/live-interview', icon: Video },
         { label: 'Evaluations & Reports', path: '/reports', icon: BarChart3 },
@@ -148,6 +150,7 @@ export default function Sidebar({
     {
       group: 'Operations & System',
       items: [
+        { label: 'Opportunity Hub', path: '/admin/opportunities', icon: Compass },
         { label: 'Interview Monitoring', path: '/admin/interviews', icon: Video },
         { label: 'Assessment Integrity', path: '/admin/assessment-integrity', icon: ShieldAlert },
         { label: 'Evaluation Reports', path: '/reports', icon: FileText },

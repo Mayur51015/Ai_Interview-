@@ -50,6 +50,10 @@ const ApplicationsPage = lazy(() => import('./pages/ApplicationsPage'));
 const ApplicationDetailPage = lazy(() => import('./pages/ApplicationDetailPage'));
 const InterviewDebriefPage = lazy(() => import('./pages/InterviewDebriefPage'));
 const LearningPlannerPage = lazy(() => import('./pages/LearningPlannerPage'));
+const OpportunitiesPage = lazy(() => import('./pages/OpportunitiesPage'));
+const OpportunityDetailPage = lazy(() => import('./pages/OpportunityDetailPage'));
+const RecruiterOpportunitiesPage = lazy(() => import('./pages/RecruiterOpportunitiesPage'));
+const AdminOpportunitiesPage = lazy(() => import('./pages/AdminOpportunitiesPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 function PageLoader() {
@@ -173,6 +177,14 @@ export default function App() {
                 }
               />
               <Route
+                path="/recruiter/opportunities"
+                element={
+                  <ProtectedRoute rolesAllowed={['RECRUITER']} adminGovernance>
+                    <RecruiterOpportunitiesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/recruiter/pending"
                 element={
                   <ProtectedRoute rolesAllowed={['RECRUITER']}>
@@ -268,6 +280,14 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route
+                path="/admin/opportunities"
+                element={
+                  <ProtectedRoute rolesAllowed={['ADMIN']}>
+                    <AdminOpportunitiesPage />
+                  </ProtectedRoute>
+                }
+              />
 
               {/* Feature Workspaces */}
               <Route
@@ -331,6 +351,22 @@ export default function App() {
                 element={
                   <ProtectedRoute rolesAllowed={['CANDIDATE']}>
                     <LearningPlannerPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/opportunities"
+                element={
+                  <ProtectedRoute rolesAllowed={['CANDIDATE']}>
+                    <OpportunitiesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/opportunities/:id"
+                element={
+                  <ProtectedRoute rolesAllowed={['CANDIDATE']}>
+                    <OpportunityDetailPage />
                   </ProtectedRoute>
                 }
               />

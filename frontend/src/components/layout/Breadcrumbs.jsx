@@ -29,6 +29,7 @@ const ROUTE_LABELS = {
   candidates: 'Candidate Pipeline',
   users: 'User Directory',
   pending: 'Application Status',
+  opportunities: 'Opportunities',
 };
 
 /**

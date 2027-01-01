@@ -385,4 +385,49 @@ export const learningAPI = {
   deletePlan: (id) => api.delete(`/learning/plans/${encodeURIComponent(id)}`),
 };
 
+export const opportunitiesAPI = {
+  // Candidate Hub
+  list: (params) => api.get('/opportunities', { params }),
+  getDetail: (id) => api.get(`/opportunities/${encodeURIComponent(id)}`),
+  getSkillGap: (id) => api.get(`/opportunities/${encodeURIComponent(id)}/skill-gap`),
+  getPreferences: () => api.get('/opportunities/preferences'),
+  updatePreferences: (data) => api.put('/opportunities/preferences', data),
+  listSaved: (params) => api.get('/opportunities/saved', { params }),
+  save: (id, data = {}) => api.post(`/opportunities/saved/${encodeURIComponent(id)}`, data),
+  updateSaved: (id, data) => api.patch(`/opportunities/saved/${encodeURIComponent(id)}`, data),
+  removeSaved: (id) => api.delete(`/opportunities/saved/${encodeURIComponent(id)}`),
+  recordFeedback: (id, data) => api.post(`/opportunities/${encodeURIComponent(id)}/feedback`, data),
+  importExternalLink: (data) => api.post('/opportunities/external-import', data),
+  deleteManualExternalLink: (id) => api.delete(`/opportunities/external-import/${encodeURIComponent(id)}`),
+  apply: (id, data = {}) => api.post(`/opportunities/${encodeURIComponent(id)}/apply`, data),
+  checkAlerts: () => api.post('/opportunities/alerts/check'),
+
+  // Recruiter Internal Postings
+  listRecruiterListings: () => api.get('/opportunities/recruiter/listings'),
+  createRecruiterListing: (data) => api.post('/opportunities/recruiter/listings', data),
+  updateRecruiterListing: (id, data) => api.put(`/opportunities/recruiter/listings/${encodeURIComponent(id)}`, data),
+  updateRecruiterListingStatus: (id, status) =>
+    api.patch(`/opportunities/recruiter/listings/${encodeURIComponent(id)}/status`, { status }),
+  getRecruiterListingApplicants: (id) =>
+    api.get(`/opportunities/recruiter/listings/${encodeURIComponent(id)}/applicants`),
+
+  // Admin Governance & Source Sync
+  listAdminSources: () => api.get('/opportunities/admin/sources'),
+  createAdminSource: (data) => api.post('/opportunities/admin/sources', data),
+  updateAdminSource: (sourceId, data) =>
+    api.patch(`/opportunities/admin/sources/${encodeURIComponent(sourceId)}`, data),
+  triggerAdminSync: (sourceId) =>
+    api.post(`/opportunities/admin/sources/${encodeURIComponent(sourceId)}/sync`),
+  testAdminSource: (sourceId) =>
+    api.post(`/opportunities/admin/sources/${encodeURIComponent(sourceId)}/test`),
+  importApprovedFeed: (data) => api.post('/opportunities/admin/import', data),
+  listSyncLogs: () => api.get('/opportunities/admin/sync-logs'),
+  listDuplicates: () => api.get('/opportunities/admin/duplicates'),
+  resolveDuplicate: (id, resolution) =>
+    api.patch(`/opportunities/admin/duplicates/${encodeURIComponent(id)}/resolve`, { resolution }),
+  listAdminListings: (params) => api.get('/opportunities/admin/listings', { params }),
+  updateListingGovernance: (id, data) =>
+    api.patch(`/opportunities/admin/listings/${encodeURIComponent(id)}/governance`, data),
+};
+
 export { liveAPI } from './liveApi';
